@@ -1,5 +1,5 @@
-import { db, particleFile } from '../gamedata.js';
 import { designHull } from './shiphooks.js'; // ship builder
+import { db, particleFile } from '../gamedata.js';
 import { abilityLocked } from './blackmarket.js';
 import { powerSwitchedOff } from './battlepowers.js';
 import { swapped } from './weaponswap.js';

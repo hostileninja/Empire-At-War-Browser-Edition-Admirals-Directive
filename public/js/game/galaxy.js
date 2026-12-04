@@ -1,5 +1,5 @@
-import { db, ObjType, loadFileList } from '../gamedata.js';
 import { clearDesigns, registerDesigns } from './shipdesign.js'; // ship builder
+import { db, ObjType, loadFileList } from '../gamedata.js';
 import { fetchText } from '../vfs.js';
 import { parseXML } from '../xml.js';
 import { advisorHintFlags } from './advisorhints.js';

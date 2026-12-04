@@ -1,5 +1,5 @@
-import { expansion } from '../edition.js';
 import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
+import { expansion } from '../edition.js';
 import { refreshModEffects } from '../d3d9/material.js';
 import { ridesFlagship } from './campaignbattle.js';
 import { readLinkedTactical, tacticalMapLoad, takeStoryMap } from './linktactical.js';

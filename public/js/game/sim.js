@@ -1,5 +1,5 @@
-import { ScanAhead } from './scanjobs.js';
 import { addMountBones } from './shiphooks.js'; // ship builder
+import { ScanAhead } from './scanjobs.js';
 import { TacticalMarker } from './tacticalobjects.js';
 import { FighterMoves } from './fightermoves.js';
 import { FighterDecisions } from './fighterdecisions.js';

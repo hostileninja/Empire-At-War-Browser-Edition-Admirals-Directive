@@ -1,5 +1,5 @@
-import * as THREE from '../../vendor/three/build/three.module.js';
 import { activeDesigns } from './shipdesign.js'; // ship builder
+import * as THREE from '../../vendor/three/build/three.module.js';
 import { db } from '../gamedata.js';
 import { buildListFor, Player, Team } from './sim.js';
 import { UNIT, SHOT, POINT, ABILITY, beamFromMessage } from './spacerecord.js';

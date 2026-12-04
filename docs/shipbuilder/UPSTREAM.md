@@ -37,7 +37,7 @@ Almost everything is in **new files** that upstream never touches:
 | `docs/shipbuilder/` | Docs |
 | `shelved/ground-designer/` | The shelved ground designer |
 
-Upstream files carry only **small hooks** (about 120 lines in 10 files). Each hook import is its **own line right after the file's first import** (never an edit of an upstream import line, and away from the end of the import list where upstream adds its own); code that needs nothing private lives in our own files instead. Every hook is marked with a comment that
+Upstream files carry only **small hooks** (about 120 lines in 10 files). Each hook import is its **own line at the very top of the file** (in `spacebattleworker.js` right after `import './workeroverlay.js'`, which must load first). Never edit an upstream import line, and keep away from the rest of the import list, where upstream adds its own: in a rehearsal merging 100 real upstream commits (75 of them touching hooked files) this layout merged with **no conflicts**; code that needs nothing private lives in our own files instead. Every hook is marked with a comment that
 mentions the ship builder, a design, or `Ship_Design_Id`, so `git grep -n -i "ship builder\|design"` in a
 conflicted file finds them quickly.
 

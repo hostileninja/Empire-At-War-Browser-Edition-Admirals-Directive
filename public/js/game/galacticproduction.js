@@ -1,5 +1,5 @@
-import { db } from '../gamedata.js';
 import { designHull } from './shiphooks.js'; // ship builder
+import { db } from '../gamedata.js';
 import { techFactor } from './planetabilities.js';
 import { forceKind, placeStartingForce, isHumanFaction } from './galaxy.js';
 import { planetAllowsCompany } from './invasion.js';

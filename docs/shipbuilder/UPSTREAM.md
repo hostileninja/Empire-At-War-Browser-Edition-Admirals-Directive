@@ -60,10 +60,11 @@ conflicted file finds them quickly.
 | `public/js/game/spacebattleworker.js` | import `registerDesigns`; `registerDesigns(m.designs)` after `loadGameData` in `setUp` | Same |
 | `public/js/game/combatmods.js` | `bonusTypeFits`: also match the design's hull name | Hero auras / buffs that name ships |
 | `public/js/game/abilities.js` | `import { designHull } from ./shiphooks.js`; `validTarget`: also match the hull name | Ability targets that name ships |
-| `public/js/game/campaignbattle.js` | `import { applyCondition, battleConditions } from ./shipcondition.js` (top); in `placeCampaignBattle` after `book.entity.set(u.gid, e)`: `applyCondition(w, e, u.cond)`; in `battleResult`'s returned object: `condition: battleConditions(book)` | Damage carried into and out of space battles |
+| `public/js/game/campaignbattle.js` | `import { applyCondition, battleConditions } from ./shipcondition.js` (top); in `placeCampaignBattle` after `book.entity.set(u.gid, e)`: `applyCondition(w, e, u.cond)`; in `battleResult`'s returned object: `condition: battleConditions(book, w)` | Damage carried into and out of space battles (reinforcements included) |
 | `public/js/game/galacticautoresolve.js` | `import { conditionOf } from ./shipcondition.js` (top); `autoCombatant` power × `conditionOf(record)` when the record has `cond` | Damaged ships count for less |
 | `public/js/game/galacticbattles.js` | `import { spreadAutoDamage } from ./shipcondition.js` (top); in `resolve()` after `resolveAutoBattle(...)`: `if (space) spreadAutoDamage(result)` | Auto-resolve survivors come out damaged |
-| `public/js/game/planetoverview.js` | `import { conditionBadge } from ./shipcondition.js` (top); first line of `badge(slot, record)`'s body after the pointer line: `conditionBadge(slot, record)` | Damage colors on unit icons |
+| `public/js/game/planetoverview.js` | `import { conditionBadge } from ./shipcondition.js` (top); first line of `badge(slot, record)`'s body after the pointer line: `conditionBadge(slot, record)` | Damage health bars on unit icons |
+| `public/js/game/spacecampaignworker.js` | `import { conditionReinforcement } from ./shipcondition.js` (top); in the `'built'` event handler after `called.get(team).push(data.entity)`: `conditionReinforcement(game.campaignBook, w, data.entity, team)` | Reinforcements arrive with their damage |
 
 ## Resolving a conflict
 

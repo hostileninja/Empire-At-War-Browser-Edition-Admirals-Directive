@@ -676,7 +676,7 @@ export function battleResult(w, book, cb, winnerTeam) {
     stationFought: cb.defender.station || null,
     orbitalFought: [...(book.orbital || new Map()).keys()],
     winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
-    condition: battleConditions(book), // ship builder: persistent damage
+    condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
     ...linked
   };
 }

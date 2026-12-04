@@ -33,7 +33,8 @@ const HOOKED = [
   'public/js/game/campaignbattle.js',
   'public/js/game/galacticautoresolve.js',
   'public/js/game/galacticbattles.js',
-  'public/js/game/planetoverview.js'
+  'public/js/game/planetoverview.js',
+  'public/js/game/spacecampaignworker.js'
 ];
 const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-module-graph.mjs'];
 

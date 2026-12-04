@@ -1,3 +1,4 @@
+import { conditionReinforcement } from './shipcondition.js'; // ship builder: persistent damage
 // A campaign (galactic conquest) space battle on the battle thread: rebuilds what the page set up around the battle
 // (the book of who fought, the treasury, retreat, victory, tactical superweapons, the story plots) and steps it with
 // the battle. What the player sees or hears is passed to the page as game events.
@@ -161,6 +162,7 @@ export async function campaignBattle(game, m, refs, thing, events) {
       team = data.player.team.id;
     if (!called.has(team)) called.set(team, []);
     called.get(team).push(data.entity);
+    conditionReinforcement(game.campaignBook, w, data.entity, team); // ship builder: reinforcements keep their damage
   };
   await installTacticalBattle(game);
   // Tactical superweapons: the targets are map objects (scenery on the page), in map order on both sides.

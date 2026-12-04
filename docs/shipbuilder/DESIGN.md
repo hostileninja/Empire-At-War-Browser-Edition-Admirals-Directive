@@ -229,9 +229,12 @@ saves look exactly as before.
 - **AI:** once a day, a computer player's fleet averaging below 50% that is sitting at a planet without its own station
   heads for its nearest planet with one (`fallBack`, through the game's `moveFleet`). Its plans may send it out again;
   the rule repeats daily. Not in network games yet.
-- **Colors:** unit icons in the planet overview get an outline. None at full strength, green ≥ 75%, yellow ≥ 40%, red
-  below. A stacked slot shows its worst ship, and hovering shows the percentage.
-- **Not yet:** reinforcements called in during a battle arrive at full strength; multiplayer galactic battles don't
+- **On screen:** a damaged ship's icon in the planet overview has a small health bar under it, filled to its hull
+  share and colored green (≥ 75%), yellow (≥ 40%) or red. Undamaged ships show none; a stacked slot shows its worst
+  ship. Hovering the bar spells out the hull %, destroyed hardpoints, and where repairs happen.
+- **Reinforcements** called in from the reserve arrive with the damage of the galaxy ship they stand for (paired the
+  way the battle result pairs them), and their new damage goes back to that ship.
+- **Not yet:** multiplayer galactic battles don't
   carry damage; stations aren't tracked (they aren't fleet ships); no color on the galaxy map's fleet markers yet.
 - Tested in `tools/test-shipcondition.mjs`, including the real `placeCampaignBattle` / `battleResult` path.
 

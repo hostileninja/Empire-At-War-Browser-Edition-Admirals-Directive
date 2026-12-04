@@ -75,13 +75,46 @@ export function readCondition(e) {
 
 // Every fielded ship's condition by galaxy id, for the battle result. A ship missing from it (not fielded) keeps
 // its record as it was; null means repaired to full (can't happen in a battle, kept for clarity).
-export function battleConditions(book) {
+export function battleConditions(book, w = null) {
   const out = {};
   for (const [gid, e] of book.entity || []) {
     if (!e || e.isSquad || e.fighters) continue;
     out[gid] = readCondition(e);
   }
+  // Reinforcements called in from the reserve: paired with their galaxy ships the way battleResult pairs them (by
+  // type, in order; the first of a type still in reserve stay there, the called ones match the rest).
+  if (w && book.waiting?.length) {
+    for (const team of new Set(book.waiting.map(u => u.team))) {
+      const t = w.teams[team],
+        left = new Map(),
+        matched = new Set();
+      for (const p of t?.players || []) for (const ty of p.reinforcements || []) left.set(ty.name, (left.get(ty.name) || 0) + 1);
+      for (const u of book.waiting.filter(x => x.team === team)) {
+        const n = u.type.name;
+        if ((left.get(n) || 0) > 0) {
+          left.set(n, left.get(n) - 1);
+          continue; // never came: its record stays as it was
+        }
+        const e = book.called?.get(team)?.find(x => x.type === u.type && !matched.has(x));
+        if (!e) continue;
+        matched.add(e);
+        if (!e.isSquad && !e.fighters && (!e.dead || e.retreated)) out[u.gid] = readCondition(e);
+      }
+    }
+  }
   return out;
+}
+
+// A reinforcement arrives from the reserve: it starts with the condition of the galaxy ship it stands for — the
+// last not-yet-called waiting ship of its type, the one battleResult pairs it with when it is the only one called.
+export function conditionReinforcement(book, w, e, team) {
+  if (!book || !e || e.isSquad || e.fighters) return;
+  const used = (book.conditionUsed ||= new Set());
+  const list = (book.waiting || []).filter(u => u.team === team && u.type && u.type.name === e.type.name && !used.has(u.gid));
+  const u = list[list.length - 1];
+  if (!u) return;
+  used.add(u.gid);
+  applyCondition(w, e, u.cond);
 }
 
 // The galaxy takes the result: before it drops the dead, while battle ids ("fleet:unit") still match its fleets.
@@ -194,14 +227,55 @@ export function conditionColor(value) {
   for (const [at, color] of COLOR_BANDS) if (value >= at) return color;
   return COLOR_BANDS[COLOR_BANDS.length - 1][1];
 }
-// The planet overview's unit icons: an outline in the condition color (the worst ship of a stacked slot).
+// What a ship's condition means, in words, for the hover text.
+export function conditionText(recs) {
+  const worst = recs.reduce((a, r) => Math.min(a, conditionOf(r)), 1);
+  const destroyed = recs.reduce((a, r) => a + (r.cond?.hp ? r.cond.hp.filter(x => !(x > 0)).length : 0), 0);
+  const parts = [`${recs.length > 1 ? 'Most damaged ship: hull' : 'Hull'} ${Math.round(worst * 100)}%`];
+  if (destroyed) parts.push(`${destroyed} hardpoint${destroyed > 1 ? 's' : ''} destroyed (rebuilt only at a space station)`);
+  parts.push('Repairs each day at your planets, faster at a space station (more at higher levels); not in deep space or enemy territory');
+  return parts.join(' · ');
+}
+
+// The planet overview's unit icons: a small health bar along the bottom of a damaged ship's icon, filled to its
+// condition and colored green / yellow / red (the worst ship of a stacked slot). Undamaged ships show none. Hovering
+// the bar says what it means.
 export function conditionBadge(slot, record) {
-  if (!slot || !slot.img) return;
+  if (!slot || !slot.img || typeof document === 'undefined') return;
   const recs = slot.source?.records?.length ? slot.source.records : record ? [record] : [];
   const worst = recs.reduce((a, r) => Math.min(a, conditionOf(r)), 1);
   const color = conditionColor(worst);
-  slot.img.style.outline = color ? `2px solid ${color}` : '';
-  slot.img.style.outlineOffset = color ? '-2px' : '';
-  if (color) slot.img.title = `Condition ${Math.round(worst * 100)}%`;
-  else if (slot.img.title?.startsWith('Condition ')) slot.img.title = '';
+  slot.img.style.outline = '';
+  if (!color) {
+    if (slot.conditionEl) slot.conditionEl.hidden = true;
+    return;
+  }
+  let bar = slot.conditionEl;
+  if (!bar) {
+    bar = slot.conditionEl = document.createElement('div');
+    Object.assign(bar.style, {
+      position: 'absolute',
+      height: '5px',
+      background: 'rgba(0,0,0,0.75)',
+      border: '1px solid rgba(0,0,0,0.9)',
+      boxSizing: 'border-box',
+      zIndex: 3,
+      cursor: 'help'
+    });
+    bar.appendChild(document.createElement('div')).style.height = '100%';
+    slot.el.appendChild(bar);
+  }
+  bar.hidden = false;
+  // Right under the icon, in the slot's own coordinates (the icon may sit inside nested boxes).
+  const host = bar.offsetParent || slot.el,
+    a = slot.img.getBoundingClientRect(),
+    h = host.getBoundingClientRect(),
+    sx = host.offsetWidth ? h.width / host.offsetWidth : 1,
+    sy = host.offsetHeight ? h.height / host.offsetHeight : 1;
+  bar.style.left = (a.left - h.left) / sx + 1 + 'px';
+  bar.style.width = Math.max(10, a.width / sx - 2) + 'px';
+  bar.style.top = (a.bottom - h.top) / sy - 2 + 'px';
+  bar.firstChild.style.width = Math.round(worst * 100) + '%';
+  bar.firstChild.style.background = color;
+  bar.title = conditionText(recs);
 }

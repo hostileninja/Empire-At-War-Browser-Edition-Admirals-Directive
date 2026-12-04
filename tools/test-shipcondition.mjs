@@ -256,6 +256,33 @@ const fleetAt = (p, owner = empire) => {
   }
 }
 
+// 4c. reinforcements: two damaged ISDs wait in reserve; one is called in. It arrives with the condition of the ship
+// the result pairs it with, and its new damage goes back to that same galaxy ship; the other stays as it was.
+{
+  const { w, a } = setup(23);
+  const book = {
+    entity: new Map(),
+    waiting: [
+      { gid: '0:1', team: 0, type: isd, cond: { hull: 0.4 } },
+      { gid: '0:2', team: 0, type: isd, cond: { hull: 0.7 } }
+    ],
+    called: new Map()
+  };
+  a.reinforcements = [isd]; // one still in reserve after the call
+  const e = w.spawn(isd, a, 0, 0, 0);
+  book.called.set(0, [e]);
+  C.conditionReinforcement(book, w, e, 0);
+  near(e.health / e.maxHealth, 0.7, 'the called ISD arrives with its ship’s damage');
+  e.health = e.maxHealth * 0.5;
+  const out = C.battleConditions(book, w);
+  near(out['0:2'].hull, 0.5, 'its new damage goes back to that ship');
+  assert.ok(!('0:1' in out), 'the one still in reserve is left as it was');
+  // a second call takes the other ship's damage
+  const e2 = w.spawn(isd, a, 3000, 0, 0);
+  C.conditionReinforcement(book, w, e2, 0);
+  near(e2.health / e2.maxHealth, 0.4, 'the next one called arrives with the other ship’s damage');
+}
+
 // 5. colors: none at full, then green, yellow, red
 assert.equal(C.conditionColor(1), null);
 assert.equal(C.conditionColor(0.8), '#5fe067');

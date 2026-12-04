@@ -48,6 +48,7 @@ import { humanReach, allied as routeAllied } from './humanroute.js';
 import { iconCanvasRect, iconAtlas } from '../icons.js';
 import { loadHudAssets } from './hud.js';
 import { GalacticBar, loadGalacticHudAssets } from './galactichud.js';
+import { attachShipBuilder } from './shipbuilderpanel.js';
 import { PlanetOverview, loadOverviewAssets } from './planetoverview.js';
 import { BaseLayout, loadBaseLayoutAssets } from './baselayout.js';
 import { MarketPanel, loadMarketAssets } from './blackmarketpanel.js';
@@ -484,6 +485,7 @@ export class GalacticGame {
       document.body.classList.add('original-hud');
       await prepareComponentFonts(hud.comps, uiTextHeight());
       this.ui = new GalacticBar(this, hud);
+      this.shipBuilder = attachShipBuilder(this, this.ui);
       this.scriptUI = new ScriptUI(this, hud);
       // an open battle prompt is not saved as a dead shell: the battle is asked again after the load
       g.scriptUISnapshot = () => this.scriptUI.snapshot().map(s => (PENDING_SHELLS.includes(s.name) ? { ...s, visible: false } : s));
@@ -4264,6 +4266,16 @@ export class GalacticGame {
           this.ai?.productionHooks,
           i => this.battle?.p === i || this.pendingBattle?.request?.p === i
         );
+        // ship builder refits: not new ships, so no production events; a log line for the player
+        for (const r of completed.refits || [])
+          if (r.owner === (this.localFaction ?? this.me)) {
+            const name = t => db.t(t?.str?.('Text_ID')) || t?.name || '';
+            this.galacticLog?.locate(
+              r.planet,
+              r.ok ? `${name(db.type(r.from))} refitted as ${name(r.type)}` : `Refit to ${name(r.type)} refunded: the ship left orbit`,
+              'production'
+            );
+          }
         for (const x of completed.interrupted || [])
           if (x.owner === this.me)
             this.galacticLog?.message(

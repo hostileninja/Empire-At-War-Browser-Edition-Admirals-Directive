@@ -1,4 +1,4 @@
-import { db } from '../gamedata.js';
+import { db, designHull } from '../gamedata.js';
 import { techFactor } from './planetabilities.js';
 import { forceKind, placeStartingForce, isHumanFaction } from './galaxy.js';
 import { planetAllowsCompany } from './invasion.js';
@@ -292,14 +292,16 @@ export function productionContext(g, p, owner) {
 function discount(type, context, price) {
   if (!context.length) return 1;
   const categories = type.categories(),
-    groups = new Map();
+    groups = new Map(),
+    // a ship builder design counts as its hull for discounts that name types
+    names = [type.name.toUpperCase(), designHull(type).name.toUpperCase()];
   let cap = 0.999999;
   for (const a of context) {
     if (a.price !== price) continue;
-    const explicit = a.types.includes(type.name.toUpperCase());
+    const explicit = names.some(n => a.types.includes(n));
     const category =
       a.categories.some(c => c === 'ALL' || categories.has(c)) &&
-      !a.excludedTypes.includes(type.name.toUpperCase()) &&
+      !names.some(n => a.excludedTypes.includes(n)) &&
       !a.excludedCategories.some(c => c === 'ALL' || categories.has(c));
     if (!explicit && !category) continue;
     if (a.wide) cap = Math.min(cap, 0.99);
@@ -379,8 +381,10 @@ function prerequisite(g, p, owner, type, strategic = false, snap = null) {
   if (type.num('Tech_Level', 0) > player.tech) return 'Requires a higher tech level';
   if (techAdvance(type) > 0 && !(player.tech === type.num('Tech_Level', 0) && player.maxTech >= techAdvance(type)))
     return 'Cannot be produced';
-  if (listed(player.disabledTypes, type) && !isHumanFaction(g, owner)) return 'Cannot be produced';
-  if (listed(player.lockedTypes, type) || (type.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, type)))
+  // A ship builder design is locked, unlocked and disabled together with the hull it is built on.
+  const lockOf = designHull(type);
+  if (listed(player.disabledTypes, lockOf) && !isHumanFaction(g, owner)) return 'Cannot be produced';
+  if (listed(player.lockedTypes, lockOf) || (lockOf.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, lockOf)))
     return 'Requires an unlock';
   if (groundLevel(p, owner) < type.num('Required_Ground_Base_Level', 0)) return 'Requires a ground base';
   const stationLevel = p.station && (p.stationOwner || p.owner) === owner ? p.spaceLevel : 0;
@@ -452,8 +456,9 @@ export function aiTypeBlocked(g, owner, type, room = null, snap = null) {
   if (type.num('Build_Cost_Credits', 0) <= 0 || type.num('Build_Time_Seconds', -1) < 0) return true;
   if (type.num('Tech_Level', 0) > player.tech) return true;
   if (techAdvance(type) > 0 && !(player.tech === type.num('Tech_Level', 0) && player.maxTech >= techAdvance(type))) return true;
-  if (listed(player.disabledTypes, type) && !isHumanFaction(g, owner)) return true;
-  if (listed(player.lockedTypes, type) || (type.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, type))) return true;
+  const lockOf = designHull(type); // a design is locked and disabled with its hull
+  if (listed(player.disabledTypes, lockOf) && !isHumanFaction(g, owner)) return true;
+  if (listed(player.lockedTypes, lockOf) || (lockOf.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, lockOf))) return true;
   const current = type.num('Build_Limit_Current_Per_Player', -1),
     lifetime = type.num('Build_Limit_Lifetime_Per_Player', -1);
   if (current >= 0 && limitCount(g, owner, type, snap) >= current) return true;
@@ -502,6 +507,8 @@ export function onProductionEvent(fn) {
 const tell = (...args) => listener?.(...args);
 
 const candidates = new Map();
+// Ship builder designs add and remove buildable types mid-game; the candidate lists are rebuilt after that.
+let candidatesVersion = 0;
 const BUILD_TABS = [
   'Build_Tab_Land_Units',
   'Build_Tab_Space_Units',
@@ -518,6 +525,10 @@ const spaceProduced = t =>
   (t.num('Required_Star_Base_Level', 0) !== 0 || (hasBehavior(t, 'DUMMY_STAR_BASE') && t.num('Base_Level', 0) === 1));
 export function availableUnits(g, planet, owner, kind) {
   const key = owner + ':' + kind;
+  if (candidatesVersion !== db.typesVersion) {
+    candidates.clear();
+    candidatesVersion = db.typesVersion;
+  }
   if (!candidates.has(key))
     candidates.set(
       key,
@@ -576,6 +587,11 @@ export function cancelProduction(g, planet, owner, item) {
   }
   return false;
 }
+
+// The ship a refit job works on: still in the owner's fleets in orbit of that planet (not travelling, not dead).
+export const refitRecord = (g, p, q) =>
+  g.fleets.filter(f => f.planet === p.index && !f.leg && f.owner === q.owner).flatMap(f => f.units).find(u => u.nid === q.refit.nid && !u.dead) ||
+  null;
 
 const PLACED_ELSEWHERE = ['DUMMY_STAR_BASE', 'DUMMY_GROUND_BASE', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_GROUND_STRUCTURE'];
 const ORBITAL_PRODUCT = ['FLEET', 'DUMMY_SPACE_FIGHTER_SQUADRON', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_STARSHIP'];
@@ -646,6 +662,22 @@ enemyInOrbit(g, p, q.owner)
       q.left = next;
       if (q.left > 1e-7) continue;
       list.shift();
+      if (q.refit) {
+        // Ship builder refit: the ship (or the planet's station) becomes the new variant; gone by then = refund.
+        let rec = null;
+        if (q.refit.station) {
+          if (p.station && (p.stationOwner || p.owner) === q.owner && designHull(p.station) === designHull(q.type)) {
+            p.station = q.type;
+            rec = { type: q.type, station: true };
+          }
+        } else {
+          rec = refitRecord(g, p, q);
+          if (rec) rec.type = q.type;
+        }
+        if (!rec) adjustCredits(g, q.owner, q.ai || q.payg ? q.paid || 0 : q.cost, true);
+        (completed.refits ||= []).push({ planet: p.index, type: q.type, from: q.refit.from, owner: q.owner, record: rec, ok: !!rec });
+        continue;
+      }
       const advance = techAdvance(q.type);
       if (forceKind(q.type) === 'station' && q.type.num('Base_Level', 0) < 2) {
         for (const u of p.orbitalStructures) u.dead = true;

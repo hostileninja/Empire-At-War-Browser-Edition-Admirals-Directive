@@ -1,0 +1,6067 @@
+[
+  {
+    "hull": "CIN_Star_Destroyer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 45000,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": [
+      "spawn_00",
+      "HP_Trac_Bone"
+    ]
+  },
+  {
+    "hull": "CIN_Calamari_Cruiser",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 42500,
+    "model": "RV_MONCALCRUISER.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 420,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 420,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 490,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_MonCalCruiser_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Executor_Super_Star_Destroyer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 15000,
+    "model": "EV_ExecutorStarDestroyer.ALO",
+    "totalBones": 294,
+    "stock": [
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB00_BONE",
+        "fire": [
+          "FP_L_TRB00",
+          "FP_L_TRB01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB01_BONE",
+        "fire": [
+          "FP_L_TRB02",
+          "FP_L_TRB03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB02_BONE",
+        "fire": [
+          "FP_L_TRB04",
+          "FP_L_TRB05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB03_BONE",
+        "fire": [
+          "FP_L_TRB06",
+          "FP_L_TRB07"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb03.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB04_BONE",
+        "fire": [
+          "FP_L_TRB08",
+          "FP_L_TRB09"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb04.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION00_BONE",
+        "fire": [
+          "FP_L_ION00",
+          "FP_L_ION01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION01_BONE",
+        "fire": [
+          "FP_L_ION02",
+          "FP_L_ION03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_02",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION02_BONE",
+        "fire": [
+          "FP_L_ION04",
+          "FP_L_ION05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_CONM_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_L_ConM00_Bone",
+        "fire": [
+          "FP_L_ConM00",
+          "FP_L_ConM01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_CONM_01",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_L_ConM01_Bone",
+        "fire": [
+          "FP_L_ConM02",
+          "FP_L_ConM03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Conm01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_L_TORP_Bone",
+        "fire": [
+          "FP_L_Torp00",
+          "FP_L_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB00_BONE",
+        "fire": [
+          "FP_R_TRB00",
+          "FP_R_TRB01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB01_BONE",
+        "fire": [
+          "FP_R_TRB02",
+          "FP_R_TRB03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB02_BONE",
+        "fire": [
+          "FP_R_TRB04",
+          "FP_R_TRB05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB03_BONE",
+        "fire": [
+          "FP_R_TRB06",
+          "FP_R_TRB07"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb03.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB04_BONE",
+        "fire": [
+          "FP_R_TRB08",
+          "FP_R_TRB09"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb04.alo",
+        "bonesMissing": [
+          "HP_R_TRB04_COLL"
+        ]
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION00_BONE",
+        "fire": [
+          "FP_R_ION00",
+          "FP_R_ION01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION01_BONE",
+        "fire": [
+          "FP_R_ION02",
+          "FP_R_ION03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_02",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION02_BONE",
+        "fire": [
+          "FP_R_ION04",
+          "FP_R_ION05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_CONM_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_R_ConM00_Bone",
+        "fire": [
+          "FP_R_ConM00",
+          "FP_R_ConM01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_CONM_01",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_R_ConM01_Bone",
+        "fire": [
+          "FP_R_ConM02",
+          "FP_R_ConM03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_R_TORP_Bone",
+        "fire": [
+          "FP_R_Torp00",
+          "FP_R_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_CENTER_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_M_TORP_Bone",
+        "fire": [
+          "FP_M_Torp00",
+          "FP_M_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_M_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_TRACTOR_00",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Trac.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_00",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD00_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_01",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD01_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_02",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD02_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_ENGINES_00",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_e.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_ENGINES_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E2_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_e2.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_FIGHTER_BAY_00",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 1000,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_L_Ion00",
+      "HP_L_Ion01",
+      "HP_L_Ion02",
+      "HP_L_Trb00",
+      "HP_L_Trb01",
+      "HP_L_Trb02",
+      "HP_L_Trb03",
+      "HP_R_Ion00",
+      "HP_R_Ion01",
+      "HP_R_Ion02",
+      "HP_R_Trb00",
+      "HP_R_Trb01",
+      "HP_R_Trb02",
+      "HP_R_Trb03"
+    ]
+  },
+  {
+    "hull": "Executor_Super_Star_Destroyer_No_Tractor_Beam",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 15000,
+    "model": "EV_ExecutorStarDestroyer.ALO",
+    "totalBones": 294,
+    "stock": [
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB00_BONE",
+        "fire": [
+          "FP_L_TRB00",
+          "FP_L_TRB01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB01_BONE",
+        "fire": [
+          "FP_L_TRB02",
+          "FP_L_TRB03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB02_BONE",
+        "fire": [
+          "FP_L_TRB04",
+          "FP_L_TRB05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB03_BONE",
+        "fire": [
+          "FP_L_TRB06",
+          "FP_L_TRB07"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb03.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB04_BONE",
+        "fire": [
+          "FP_L_TRB08",
+          "FP_L_TRB09"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb04.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION00_BONE",
+        "fire": [
+          "FP_L_ION00",
+          "FP_L_ION01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION01_BONE",
+        "fire": [
+          "FP_L_ION02",
+          "FP_L_ION03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_02",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION02_BONE",
+        "fire": [
+          "FP_L_ION04",
+          "FP_L_ION05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_CONM_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_L_ConM00_Bone",
+        "fire": [
+          "FP_L_ConM00",
+          "FP_L_ConM01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_CONM_01",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_L_ConM01_Bone",
+        "fire": [
+          "FP_L_ConM02",
+          "FP_L_ConM03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Conm01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_L_TORP_Bone",
+        "fire": [
+          "FP_L_Torp00",
+          "FP_L_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB00_BONE",
+        "fire": [
+          "FP_R_TRB00",
+          "FP_R_TRB01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB01_BONE",
+        "fire": [
+          "FP_R_TRB02",
+          "FP_R_TRB03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB02_BONE",
+        "fire": [
+          "FP_R_TRB04",
+          "FP_R_TRB05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB03_BONE",
+        "fire": [
+          "FP_R_TRB06",
+          "FP_R_TRB07"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb03.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB04_BONE",
+        "fire": [
+          "FP_R_TRB08",
+          "FP_R_TRB09"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb04.alo",
+        "bonesMissing": [
+          "HP_R_TRB04_COLL"
+        ]
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION00_BONE",
+        "fire": [
+          "FP_R_ION00",
+          "FP_R_ION01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION01_BONE",
+        "fire": [
+          "FP_R_ION02",
+          "FP_R_ION03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_02",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION02_BONE",
+        "fire": [
+          "FP_R_ION04",
+          "FP_R_ION05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_CONM_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_R_ConM00_Bone",
+        "fire": [
+          "FP_R_ConM00",
+          "FP_R_ConM01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_CONM_01",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_R_ConM01_Bone",
+        "fire": [
+          "FP_R_ConM02",
+          "FP_R_ConM03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_R_TORP_Bone",
+        "fire": [
+          "FP_R_Torp00",
+          "FP_R_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_CENTER_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_M_TORP_Bone",
+        "fire": [
+          "FP_M_Torp00",
+          "FP_M_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_M_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_00",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD00_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_01",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD01_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_02",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD02_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_ENGINES_00",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_e.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_ENGINES_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E2_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_e2.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_FIGHTER_BAY_00",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 1000,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_Trac_Bone",
+      "HP_L_Ion00",
+      "HP_L_Ion01",
+      "HP_L_Ion02",
+      "HP_L_Trb00",
+      "HP_L_Trb01",
+      "HP_L_Trb02",
+      "HP_L_Trb03",
+      "HP_R_Ion00",
+      "HP_R_Ion01",
+      "HP_R_Ion02",
+      "HP_R_Trb00",
+      "HP_R_Trb01",
+      "HP_R_Trb02",
+      "HP_R_Trb03"
+    ]
+  },
+  {
+    "hull": "UM12_SUPER_STAR_DESTROYER",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 15000,
+    "model": "EV_ExecutorStarDestroyer.ALO",
+    "totalBones": 294,
+    "stock": [
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB00_BONE",
+        "fire": [
+          "FP_L_TRB00",
+          "FP_L_TRB01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB01_BONE",
+        "fire": [
+          "FP_L_TRB02",
+          "FP_L_TRB03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB02_BONE",
+        "fire": [
+          "FP_L_TRB04",
+          "FP_L_TRB05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB03_BONE",
+        "fire": [
+          "FP_L_TRB06",
+          "FP_L_TRB07"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb03.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TURBO_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_L_TRB04_BONE",
+        "fire": [
+          "FP_L_TRB08",
+          "FP_L_TRB09"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_trb04.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION00_BONE",
+        "fire": [
+          "FP_L_ION00",
+          "FP_L_ION01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION01_BONE",
+        "fire": [
+          "FP_L_ION02",
+          "FP_L_ION03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_ION_02",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_L_ION02_BONE",
+        "fire": [
+          "FP_L_ION04",
+          "FP_L_ION05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_ion02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_CONM_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_L_ConM00_Bone",
+        "fire": [
+          "FP_L_ConM00",
+          "FP_L_ConM01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_CONM_01",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_L_ConM01_Bone",
+        "fire": [
+          "FP_L_ConM02",
+          "FP_L_ConM03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Conm01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_LEFT_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_L_TORP_Bone",
+        "fire": [
+          "FP_L_Torp00",
+          "FP_L_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_L_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB00_BONE",
+        "fire": [
+          "FP_R_TRB00",
+          "FP_R_TRB01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB01_BONE",
+        "fire": [
+          "FP_R_TRB02",
+          "FP_R_TRB03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB02_BONE",
+        "fire": [
+          "FP_R_TRB04",
+          "FP_R_TRB05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB03_BONE",
+        "fire": [
+          "FP_R_TRB06",
+          "FP_R_TRB07"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb03.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TURBO_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green_SSD",
+        "health": 1000,
+        "attach": "HP_R_TRB04_BONE",
+        "fire": [
+          "FP_R_TRB08",
+          "FP_R_TRB09"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_trb04.alo",
+        "bonesMissing": [
+          "HP_R_TRB04_COLL"
+        ]
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION00_BONE",
+        "fire": [
+          "FP_R_ION00",
+          "FP_R_ION01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION01_BONE",
+        "fire": [
+          "FP_R_ION02",
+          "FP_R_ION03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_ION_02",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_SSD",
+        "health": 1000,
+        "attach": "HP_R_ION02_BONE",
+        "fire": [
+          "FP_R_ION04",
+          "FP_R_ION05"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_ion02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_CONM_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_R_ConM00_Bone",
+        "fire": [
+          "FP_R_ConM00",
+          "FP_R_ConM01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_CONM_01",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile_SSD",
+        "health": 1000,
+        "attach": "HP_R_ConM01_Bone",
+        "fire": [
+          "FP_R_ConM02",
+          "FP_R_ConM03"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Conm00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_RIGHT_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_R_TORP_Bone",
+        "fire": [
+          "FP_R_Torp00",
+          "FP_R_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_R_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_CENTER_TORP_00",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_SSD",
+        "health": 1000,
+        "attach": "HP_M_TORP_Bone",
+        "fire": [
+          "FP_M_Torp00",
+          "FP_M_Torp01"
+        ],
+        "model": "EV_ExecutorStarDestroyer_hp_M_Torp.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_TRACTOR_00",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Trac.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_00",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD00_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_01",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD01_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_SHIELD_02",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1200,
+        "attach": "HP_SHLD02_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_Shld02.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_ENGINES_00",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_e.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_ENGINES_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E2_BONE",
+        "fire": [],
+        "model": "EV_ExecutorStarDestroyer_hp_e2.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_EXECUTOR_FIGHTER_BAY_00",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 1000,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_L_Ion00",
+      "HP_L_Ion01",
+      "HP_L_Ion02",
+      "HP_L_Trb00",
+      "HP_L_Trb01",
+      "HP_L_Trb02",
+      "HP_L_Trb03",
+      "HP_R_Ion00",
+      "HP_R_Ion01",
+      "HP_R_Ion02",
+      "HP_R_Trb00",
+      "HP_R_Trb01",
+      "HP_R_Trb02",
+      "HP_R_Trb03"
+    ]
+  },
+  {
+    "hull": "Arc_Hammer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 6000,
+    "model": "EV_archammer.alo",
+    "totalBones": 62,
+    "stock": [
+      {
+        "name": "HP_ARC_HAMMER_CON_MISSILE",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 250,
+        "attach": "HP_F_ConM00_Bone",
+        "fire": [
+          "FP_F_ConM00_00",
+          "FP_F_ConM00_00"
+        ],
+        "model": null,
+        "bonesMissing": [
+          "HP_F_CONM00_COLL"
+        ]
+      },
+      {
+        "name": "HP_ARC_HAMMER_LASER_CANNON_LEFT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 250,
+        "attach": "HP_LC_L_00_BONE",
+        "fire": [
+          "FP_LC_L_00_00",
+          "FP_LC_L_00_01"
+        ],
+        "model": "EV_ARCHAMMER_HP_LC_L_00.ALO",
+        "bonesMissing": [
+          "HP_LC_L_00_COLL"
+        ]
+      },
+      {
+        "name": "HP_ARC_HAMMER_LASER_CANNON_RIGHT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 250,
+        "attach": "HP_LC_R_00_BONE",
+        "fire": [
+          "FP_LC_R_00_00",
+          "FP_LC_R_00_01"
+        ],
+        "model": "EV_ARCHAMMER_HP_LC_R_00.ALO",
+        "bonesMissing": [
+          "HP_LC_R_00_COLL"
+        ]
+      },
+      {
+        "name": "HP_ARC_HAMMER_TURBOLASER_LEFT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 250,
+        "attach": "HP_TLC_L_00_BONE",
+        "fire": [
+          "FP_TLC_L_00_00",
+          "FP_TLC_L_00_00"
+        ],
+        "model": null,
+        "bonesMissing": [
+          "HP_TLC_L_00_COLL"
+        ]
+      },
+      {
+        "name": "HP_ARC_HAMMER_TURBOLASER_RIGHT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 250,
+        "attach": "HP_TLC_R_00_BONE",
+        "fire": [
+          "FP_TLC_R_00_01",
+          "FP_TLC_R_00_01"
+        ],
+        "model": null,
+        "bonesMissing": [
+          "HP_TLC_R_00_COLL"
+        ]
+      },
+      {
+        "name": "HP_ARC_HAMMER_ENGINES",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 300,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_ARC_HAMMER_SHIELD_GEN",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 200,
+        "attach": "HP_SHLD_00_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": [
+          "HP_SHLD_00_COLL"
+        ]
+      },
+      {
+        "name": "HP_ARC_HAMMER_FIGHTER_BAY",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 175,
+        "attach": "HP_HB_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_E_Col",
+      "HP_F_ConM00_Col",
+      "HP_HB_Col",
+      "HP_LC_L_00_Col",
+      "HP_LC_L_00",
+      "HP_LC_R_00_Col",
+      "HP_LC_R_00",
+      "HP_Shld_00_Col",
+      "HP_TLC_L_00_Col",
+      "HP_TLC_R_00_Col",
+      "spawn_00"
+    ]
+  },
+  {
+    "hull": "Kedalbe_Battleship",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 6000,
+    "model": "UV_KedalbeBattleship.alo",
+    "totalBones": 111,
+    "stock": [
+      {
+        "name": "HP_KEDALBE_LEFT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_LFT_00_BONE",
+        "fire": [
+          "FP_TB_LFT_00",
+          "FP_TB_LFT_01"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_LFT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_LEFT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_LFT_01_BONE",
+        "fire": [
+          "FP_TB_LFT_02",
+          "FP_TB_LFT_03"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_LFT_01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_RIGHT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_RGT_00_BONE",
+        "fire": [
+          "FP_TB_RGT_00",
+          "FP_TB_RGT_01"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_RGT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_RIGHT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_RGT_01_BONE",
+        "fire": [
+          "FP_TB_RGT_02",
+          "FP_TB_RGT_03"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_RGT_01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_LEFT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 425,
+        "attach": "HP_ION_LFT_00_BONE",
+        "fire": [
+          "FP_ION_LFT_00",
+          "FP_ION_LFT_00"
+        ],
+        "model": "UV_KedalbeBattleship_HP_ION_LFT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_RIGHT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 425,
+        "attach": "HP_ION_RGT_00_BONE",
+        "fire": [
+          "FP_ION_RGT_00",
+          "FP_ION_RGT_00"
+        ],
+        "model": "UV_KedalbeBattleship_HP_ION_RGT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_MASS_DRIVER_FRONT",
+        "type": "HARD_POINT_WEAPON_MASS_DRIVER",
+        "projectile": "Proj_Kedalbe_Mass_Driver",
+        "health": 425,
+        "attach": "HP_MDB_FRNT_00_BONE",
+        "fire": [
+          "FP_MDB_FRNT_00",
+          "FP_MDB_FRNT_01"
+        ],
+        "model": "UV_KedalbeBattleship_HP_MDB_FRNT_00.alo",
+        "bonesMissing": [
+          "HP_MDB_FRNT_00_COLL"
+        ]
+      },
+      {
+        "name": "HP_KEDALBE_MASS_DRIVER_BACK",
+        "type": "HARD_POINT_WEAPON_MASS_DRIVER",
+        "projectile": "Proj_Kedalbe_Mass_Driver",
+        "health": 425,
+        "attach": "HP_MDB_BCK_00_BONE",
+        "fire": [
+          "FP_MDB_BCK_00",
+          "FP_MDB_BCK_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_SHIELD_LEECH_00",
+        "type": "HARD_POINT_WEAPON_SPECIAL",
+        "projectile": "",
+        "health": 250,
+        "attach": "HP_SHL_00_BONE",
+        "fire": [
+          "HP_SHL_00_BONE"
+        ],
+        "model": "UV_KedalbeBattleship_HP_SHL_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_ENGINES_00",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 200,
+        "attach": "HP_E_00_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_ENGINES_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 200,
+        "attach": "HP_E_01_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_MDB_00",
+      "HP_SHL_00",
+      "HP_SHL_00_shadow",
+      "HP_TB_LFT_00",
+      "HP_ION_LFT_00",
+      "HP_TB_LFT_01",
+      "HP_TB_RGT_01",
+      "HP_ION_RGT_00",
+      "HP_TB_RGT_00",
+      "FP_ION_RGT_01",
+      "FP_ION_LFT_01"
+    ]
+  },
+  {
+    "hull": "Keldalbe_Prototype",
+    "affiliation": [
+      "Rebel",
+      "Empire",
+      "Hutts"
+    ],
+    "cost": 6000,
+    "model": "UV_KedalbeBattleship.alo",
+    "totalBones": 111,
+    "stock": [
+      {
+        "name": "HP_KEDALBE_LEFT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_LFT_00_BONE",
+        "fire": [
+          "FP_TB_LFT_00",
+          "FP_TB_LFT_01"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_LFT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_LEFT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_LFT_01_BONE",
+        "fire": [
+          "FP_TB_LFT_02",
+          "FP_TB_LFT_03"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_LFT_01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_RIGHT_TURBO_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_RGT_00_BONE",
+        "fire": [
+          "FP_TB_RGT_00",
+          "FP_TB_RGT_01"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_RGT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_RIGHT_TURBO_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 425,
+        "attach": "HP_TB_RGT_01_BONE",
+        "fire": [
+          "FP_TB_RGT_02",
+          "FP_TB_RGT_03"
+        ],
+        "model": "UV_KedalbeBattleship_HP_TB_RGT_01.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_LEFT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 425,
+        "attach": "HP_ION_LFT_00_BONE",
+        "fire": [
+          "FP_ION_LFT_00",
+          "FP_ION_LFT_00"
+        ],
+        "model": "UV_KedalbeBattleship_HP_ION_LFT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_RIGHT_ION_00",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 425,
+        "attach": "HP_ION_RGT_00_BONE",
+        "fire": [
+          "FP_ION_RGT_00",
+          "FP_ION_RGT_00"
+        ],
+        "model": "UV_KedalbeBattleship_HP_ION_RGT_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_MASS_DRIVER_FRONT",
+        "type": "HARD_POINT_WEAPON_MASS_DRIVER",
+        "projectile": "Proj_Kedalbe_Mass_Driver",
+        "health": 425,
+        "attach": "HP_MDB_FRNT_00_BONE",
+        "fire": [
+          "FP_MDB_FRNT_00",
+          "FP_MDB_FRNT_01"
+        ],
+        "model": "UV_KedalbeBattleship_HP_MDB_FRNT_00.alo",
+        "bonesMissing": [
+          "HP_MDB_FRNT_00_COLL"
+        ]
+      },
+      {
+        "name": "HP_KEDALBE_MASS_DRIVER_BACK",
+        "type": "HARD_POINT_WEAPON_MASS_DRIVER",
+        "projectile": "Proj_Kedalbe_Mass_Driver",
+        "health": 425,
+        "attach": "HP_MDB_BCK_00_BONE",
+        "fire": [
+          "FP_MDB_BCK_00",
+          "FP_MDB_BCK_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_SHIELD_LEECH_00",
+        "type": "HARD_POINT_WEAPON_SPECIAL",
+        "projectile": "",
+        "health": 250,
+        "attach": "HP_SHL_00_BONE",
+        "fire": [
+          "HP_SHL_00_BONE"
+        ],
+        "model": "UV_KedalbeBattleship_HP_SHL_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_ENGINES_00",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 200,
+        "attach": "HP_E_00_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KEDALBE_ENGINES_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 200,
+        "attach": "HP_E_01_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_MDB_00",
+      "HP_SHL_00",
+      "HP_SHL_00_shadow",
+      "HP_TB_LFT_00",
+      "HP_ION_LFT_00",
+      "HP_TB_LFT_01",
+      "HP_TB_RGT_01",
+      "HP_ION_RGT_00",
+      "HP_TB_RGT_00",
+      "FP_ION_RGT_01",
+      "FP_ION_LFT_01"
+    ]
+  },
+  {
+    "hull": "Generic_Star_Destroyer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 5900,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Tractor_Beam",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 225,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Star_Destroyer_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 250,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Star_Destroyer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 5900,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Tractor_Beam",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 225,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Star_Destroyer_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 250,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Star_Destroyer_Tractor_Fighters",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 5900,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Tractor_Beam",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 225,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Star_Destroyer_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 250,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Star_Destroyer_E3",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 5900,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Tractor_Beam",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 225,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Star_Destroyer_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 250,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Moff_Falast_Star_Destroyer",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 5900,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Tractor_Beam",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 225,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Star_Destroyer_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 250,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Fin_Star_Destroyer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 5900,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Tractor_Beam",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 225,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Star_Destroyer_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 250,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Accuser_Star_Destroyer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 5000,
+    "model": "EV_StarDestroyer.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Star_Destroyer_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_L-F.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 350,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_StarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Shield_Generator",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 375,
+        "attach": "HP_M-C_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_M-C.alo",
+        "bonesMissing": [
+          "HP_M-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 325,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_StarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Star_Destroyer_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 250,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Star_Destroyer_Tractor_Beam",
+        "type": "HARD_POINT_TRACTOR_BEAM",
+        "projectile": "",
+        "health": 225,
+        "attach": "HP_trac_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Krayt_Class_Destroyer",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 4500,
+    "model": "UV_KRAYTCLASSDESTROYER.ALO",
+    "totalBones": 57,
+    "stock": [
+      {
+        "name": "HP_KRAYT_SHIELD_GEN",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_SHLD_00_BONE",
+        "fire": [],
+        "model": "UV_KraytClassDestroyer_hp_Shld_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_MEGAWEAPON_ION",
+        "type": "HARD_POINT_WEAPON_SPECIAL",
+        "projectile": "Proj_Ship_Krayt_Megaweapon_Ion",
+        "health": 1000,
+        "attach": "HP_ION_00_BONE",
+        "fire": [
+          "MUZZLEA_00",
+          "MUZZLEA_00"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_ION_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_MEGAWEAPON_DAMAGE",
+        "type": "HARD_POINT_WEAPON_SPECIAL",
+        "projectile": "Proj_Ship_Krayt_Megaweapon_Damage",
+        "health": 1000,
+        "attach": "HP_SW_00_BONE",
+        "fire": [
+          "MUZZLEA_01",
+          "MUZZLEA_01"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_SW_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_TURBOLASER_LEFT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 1000,
+        "attach": "HP_LC_L_00_BONE",
+        "fire": [
+          "MUZZLEB_01",
+          "MUZZLEB_01"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_LC_L_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_TURBOLASER_RIGHT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 1000,
+        "attach": "HP_LC_R_00_BONE",
+        "fire": [
+          "MUZZLEB_00",
+          "MUZZLEB_00"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_LC_R_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_TRACTOR_DUMMY",
+        "type": "HARD_POINT_DUMMY_ART",
+        "projectile": "",
+        "health": 0,
+        "attach": "HP_trac_00_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_ENGINES",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_Ion_00",
+      "HP_SW_00",
+      "HP_Shld_00",
+      "HP_LC_R_00",
+      "HP_LC_L_00"
+    ]
+  },
+  {
+    "hull": "The_Peacebringer",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 4500,
+    "model": "UV_KRAYTCLASSDESTROYER_TYBER.ALO",
+    "totalBones": 62,
+    "stock": [
+      {
+        "name": "HP_KRAYT_SHIELD_GEN",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_SHLD_00_BONE",
+        "fire": [],
+        "model": "UV_KraytClassDestroyer_hp_Shld_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_MEGAWEAPON_ION",
+        "type": "HARD_POINT_WEAPON_SPECIAL",
+        "projectile": "Proj_Ship_Krayt_Megaweapon_Ion",
+        "health": 1000,
+        "attach": "HP_ION_00_BONE",
+        "fire": [
+          "MUZZLEA_00",
+          "MUZZLEA_00"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_ION_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_MEGAWEAPON_DAMAGE",
+        "type": "HARD_POINT_WEAPON_SPECIAL",
+        "projectile": "Proj_Ship_Krayt_Megaweapon_Damage",
+        "health": 1000,
+        "attach": "HP_SW_00_BONE",
+        "fire": [
+          "MUZZLEA_01",
+          "MUZZLEA_01"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_SW_00.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_TURBOLASER_LEFT_PEACEBRINGER",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 1000,
+        "attach": "HP_LC_L_00_BONE",
+        "fire": [
+          "MUZZLEB_01",
+          "MUZZLEB_01"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_LC_L_00_Tyber.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_TURBOLASER_RIGHT_PEACEBRINGER",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 1000,
+        "attach": "HP_LC_R_00_BONE",
+        "fire": [
+          "MUZZLEB_00",
+          "MUZZLEB_00"
+        ],
+        "model": "UV_KraytClassDestroyer_HP_LC_R_00_Tyber.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_TRACTOR_DUMMY",
+        "type": "HARD_POINT_DUMMY_ART",
+        "projectile": "",
+        "health": 0,
+        "attach": "HP_trac_00_bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_KRAYT_ENGINES",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 1000,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_Ion_00",
+      "HP_SW_00",
+      "HP_Shld_00",
+      "HP_LC_R_00",
+      "HP_LC_L_00"
+    ]
+  },
+  {
+    "hull": "Calamari_Cruiser",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 4000,
+    "model": "RV_MONCALCRUISER.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 420,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 420,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 490,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_MonCalCruiser_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Fin_Calamari",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 4000,
+    "model": "RV_MONCALCRUISER.ALO",
+    "totalBones": 71,
+    "stock": [
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 420,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon_Large",
+        "health": 420,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_ML",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Weapon_MR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 420,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "RV_MonCalCruiser_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Calamari_Cruiser_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 490,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_MonCalCruiser_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Victory_Destroyer_No_Fighters",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 3800,
+    "model": "EV_VictoryStarDestroyer.alo",
+    "totalBones": 52,
+    "stock": [
+      {
+        "name": "HP_Victory_Weapon_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon",
+        "health": 1000,
+        "attach": "HP_C-F_BONE",
+        "fire": [
+          "FP_C-F_00",
+          "FP_C-F_01"
+        ],
+        "model": "EV_VictoryStarDestroyer_HP00_C-F.alo",
+        "bonesMissing": [
+          "HP_C-F_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Weapon_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 800,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_VictoryStarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Weapon_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 800,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_VictoryStarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Shields_01",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 330,
+        "attach": "HP_C-B_BONE",
+        "fire": [],
+        "model": "EV_VictoryStarDestroyer_HP00_C-B.alo",
+        "bonesMissing": [
+          "HP_C-B_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Engines_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 330,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_VictoryStarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 100,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Victory_Destroyer",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 3800,
+    "model": "EV_VictoryStarDestroyer.alo",
+    "totalBones": 52,
+    "stock": [
+      {
+        "name": "HP_Victory_Weapon_01",
+        "type": "HARD_POINT_WEAPON_ION_CANNON",
+        "projectile": "Proj_Ship_Ion_Cannon",
+        "health": 1000,
+        "attach": "HP_C-F_BONE",
+        "fire": [
+          "FP_C-F_00",
+          "FP_C-F_01"
+        ],
+        "model": "EV_VictoryStarDestroyer_HP00_C-F.alo",
+        "bonesMissing": [
+          "HP_C-F_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Weapon_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 800,
+        "attach": "HP_M-R_BONE",
+        "fire": [
+          "FP_M-R_00",
+          "FP_M-R_01"
+        ],
+        "model": "EV_VictoryStarDestroyer_HP00_M-R.alo",
+        "bonesMissing": [
+          "HP_M-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Weapon_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 800,
+        "attach": "HP_M-L_BONE",
+        "fire": [
+          "FP_M-L_00",
+          "FP_M-L_01"
+        ],
+        "model": "EV_VictoryStarDestroyer_HP00_M-L.alo",
+        "bonesMissing": [
+          "HP_M-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Shields_01",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 330,
+        "attach": "HP_C-B_BONE",
+        "fire": [],
+        "model": "EV_VictoryStarDestroyer_HP00_C-B.alo",
+        "bonesMissing": [
+          "HP_C-B_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Engines_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 330,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_VictoryStarDestroyer_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Victory_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 100,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Interdictor_Cruiser",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 3000,
+    "model": "EV_Interdictor.alo",
+    "totalBones": 68,
+    "stock": [
+      {
+        "name": "HP_Interdictor_Weapon_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 50,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_Interdictor_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interdictor_Weapon_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 50,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_Interdictor_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interdictor_Weapon_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 50,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_Interdictor_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interdictor_Weapon_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 50,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_Interdictor_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interdictor_GravWell_01",
+        "type": "HARD_POINT_GRAVITY_WELL",
+        "projectile": "",
+        "health": 125,
+        "attach": "HP_C-M_BONE",
+        "fire": [],
+        "model": "EV_Interdictor_HP00_C-M.alo",
+        "bonesMissing": [
+          "HP_C-M_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interdictor_Shields_01",
+        "type": "HARD_POINT_SHIELD_GENERATOR",
+        "projectile": "",
+        "health": 100,
+        "attach": "HP_C-B_BONE",
+        "fire": [],
+        "model": "EV_Interdictor_HP00_C-B.alo",
+        "bonesMissing": [
+          "HP_C-B_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interdictor_Engines_01",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 50,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "EV_Interdictor_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Vengeance_Frigate",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 2800,
+    "model": "UV_VENGEANCE.ALO",
+    "totalBones": 53,
+    "stock": [
+      {
+        "name": "HP_VENGEANCE_MASS_DRIVER_LEFT",
+        "type": "HARD_POINT_WEAPON_MASS_DRIVER",
+        "projectile": "Proj_Vengeance_Mass_Driver",
+        "health": 800,
+        "attach": "HP_LFT_MDC_BONE",
+        "fire": [
+          "MUZZLEA_00",
+          "MUZZLEA_01"
+        ],
+        "model": "UV_Vengeance_HP_LFT_MDC.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_VENGEANCE_MASS_DRIVER_RIGHT",
+        "type": "HARD_POINT_WEAPON_MASS_DRIVER",
+        "projectile": "Proj_Vengeance_Mass_Driver",
+        "health": 800,
+        "attach": "HP_RGT_MDC_BONE",
+        "fire": [
+          "MUZZLEA_02",
+          "MUZZLEA_03"
+        ],
+        "model": "UV_Vengeance_HP_RGT_MDC.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_VENGEANCE_TURBOLASER_LEFT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 300,
+        "attach": "HP_LFT_TB_BONE",
+        "fire": [
+          "MUZZLEB_00",
+          "MUZZLEB_00"
+        ],
+        "model": "UV_Vengeance_HP_LFT_TB.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_VENGEANCE_TURBOLASER_RIGHT",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 300,
+        "attach": "HP_RGT_TB_BONE",
+        "fire": [
+          "MUZZLEB_01",
+          "MUZZLEB_01"
+        ],
+        "model": "UV_Vengeance_HP_LFT_TB.alo",
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_VENGEANCE_ENGINES",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 300,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "HP_Lft_MDC",
+      "HP_Lft_MDC_shadow",
+      "HP_Rgt_MDC",
+      "HP_Rgt_MDC_shadow",
+      "HP_Rgt_TB",
+      "HP_Rgt_TB_shadow",
+      "HP_Lft_TB",
+      "HP_Lft_TB_shadow"
+    ]
+  },
+  {
+    "hull": "MC30_Frigate",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 2700,
+    "model": "RV_MC30CMONCAL.ALO",
+    "totalBones": 40,
+    "stock": [
+      {
+        "name": "HP_MC30_LASER_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 400,
+        "attach": "HP_LC_BONE",
+        "fire": [
+          "FP_LC_00",
+          "FP_LC_00"
+        ],
+        "model": null,
+        "bonesMissing": [
+          "HP_LC_COLL"
+        ]
+      },
+      {
+        "name": "HP_MC30_TORP_REAR_DUMMY",
+        "type": "HARD_POINT_DUMMY_ART",
+        "projectile": "",
+        "health": 0,
+        "attach": "HP_PT_B_Bone",
+        "fire": [],
+        "model": null,
+        "bonesMissing": [
+          "HP_PT_B_COLL"
+        ]
+      },
+      {
+        "name": "HP_MC30_TORP_LEFT_FRONT",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo",
+        "health": 400,
+        "attach": "HP_PT_L_Bone",
+        "fire": [
+          "FP_PT_L_00",
+          "FP_PT_L_01"
+        ],
+        "model": null,
+        "bonesMissing": [
+          "HP_PT_L_COLL"
+        ]
+      },
+      {
+        "name": "HP_MC30_TORP_RIGHT_FRONT",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo",
+        "health": 400,
+        "attach": "HP_PT_R_Bone",
+        "fire": [
+          "FP_PT_R_00",
+          "FP_PT_R_01"
+        ],
+        "model": null,
+        "bonesMissing": [
+          "HP_PT_R_COLL"
+        ]
+      },
+      {
+        "name": "HP_MC30_ENGINES_00",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 400,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": null,
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": [
+      "FP_PT_B_00"
+    ]
+  },
+  {
+    "hull": "Acclamator_Underworld",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 2700,
+    "model": "EV_ACCLAMATOR.ALO",
+    "totalBones": 66,
+    "stock": [
+      {
+        "name": "HP_Acclamator_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-L_Bone",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-R_Bone",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FC",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 160,
+        "attach": "HP_F-C_Bone",
+        "fire": [
+          "FP_F-C_00",
+          "FP_F-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-C.alo",
+        "bonesMissing": [
+          "HP_F-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-L_Bone",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-R_Bone",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BC",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_Light",
+        "health": 160,
+        "attach": "HP_B-C_Bone",
+        "fire": [
+          "FP_B-C_00",
+          "FP_B-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-C.alo",
+        "bonesMissing": [
+          "HP_B-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 170,
+        "attach": "HP_E_Bone",
+        "fire": [],
+        "model": "EV_Acclamator_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 100,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Alliance_Assault_Frigate",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 2500,
+    "model": "RV_ASSAULTFRIGATE.ALO",
+    "totalBones": 52,
+    "stock": [
+      {
+        "name": "HP_Assault_Frigate_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red_Heavy",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red_Heavy",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 350,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_AssaultFrigate_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Acclamator_Assault_Ship",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 2500,
+    "model": "EV_ACCLAMATOR.ALO",
+    "totalBones": 66,
+    "stock": [
+      {
+        "name": "HP_Acclamator_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-L_Bone",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-R_Bone",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FC",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 160,
+        "attach": "HP_F-C_Bone",
+        "fire": [
+          "FP_F-C_00",
+          "FP_F-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-C.alo",
+        "bonesMissing": [
+          "HP_F-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-L_Bone",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-R_Bone",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BC",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_Light",
+        "health": 160,
+        "attach": "HP_B-C_Bone",
+        "fire": [
+          "FP_B-C_00",
+          "FP_B-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-C.alo",
+        "bonesMissing": [
+          "HP_B-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 170,
+        "attach": "HP_E_Bone",
+        "fire": [],
+        "model": "EV_Acclamator_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 100,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Fin_A_Assault_Frigate",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 2500,
+    "model": "RV_ASSAULTFRIGATE.ALO",
+    "totalBones": 52,
+    "stock": [
+      {
+        "name": "HP_Assault_Frigate_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red_Heavy",
+        "health": 350,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red_Heavy",
+        "health": 350,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 350,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 350,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_AssaultFrigate_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Assault_Frigate_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 350,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_AssaultFrigate_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Fin_Acclamator",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 2500,
+    "model": "EV_ACCLAMATOR.ALO",
+    "totalBones": 66,
+    "stock": [
+      {
+        "name": "HP_Acclamator_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-L_Bone",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-R_Bone",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FC",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 160,
+        "attach": "HP_F-C_Bone",
+        "fire": [
+          "FP_F-C_00",
+          "FP_F-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-C.alo",
+        "bonesMissing": [
+          "HP_F-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-L_Bone",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-R_Bone",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BC",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_Light",
+        "health": 160,
+        "attach": "HP_B-C_Bone",
+        "fire": [
+          "FP_B-C_00",
+          "FP_B-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-C.alo",
+        "bonesMissing": [
+          "HP_B-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 170,
+        "attach": "HP_E_Bone",
+        "fire": [],
+        "model": "EV_Acclamator_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 100,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Intro2_Acclamator",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 2500,
+    "model": "EV_ACCLAMATOR.ALO",
+    "totalBones": 66,
+    "stock": [
+      {
+        "name": "HP_Acclamator_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-L_Bone",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Green",
+        "health": 140,
+        "attach": "HP_F-R_Bone",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_FC",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 160,
+        "attach": "HP_F-C_Bone",
+        "fire": [
+          "FP_F-C_00",
+          "FP_F-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_F-C.alo",
+        "bonesMissing": [
+          "HP_F-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-L_Bone",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 140,
+        "attach": "HP_B-R_Bone",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Weapon_BC",
+        "type": "HARD_POINT_WEAPON_TORPEDO",
+        "projectile": "Proj_Ship_Proton_Torpedo_Light",
+        "health": 160,
+        "attach": "HP_B-C_Bone",
+        "fire": [
+          "FP_B-C_00",
+          "FP_B-C_01"
+        ],
+        "model": "EV_Acclamator_HP00_B-C.alo",
+        "bonesMissing": [
+          "HP_B-C_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 170,
+        "attach": "HP_E_Bone",
+        "fire": [],
+        "model": "EV_Acclamator_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      },
+      {
+        "name": "HP_Acclamator_Fighter_Bay",
+        "type": "HARD_POINT_FIGHTER_BAY",
+        "projectile": "",
+        "health": 100,
+        "attach": "SPAWN_00",
+        "fire": [],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Interceptor4_Frigate",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 2400,
+    "model": "UV_InterceptorIV.alo",
+    "totalBones": 28,
+    "stock": [
+      {
+        "name": "HP_Interceptor_Frigate_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 425,
+        "attach": "HP00_F_Bone",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-L_00"
+        ],
+        "model": "UV_InterceptorIV_HP00_F.alo",
+        "bonesMissing": [
+          "HP_F_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interceptor_Frigate_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP00_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "UV_InterceptorIV_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interceptor_Frigate_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP00_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "UV_InterceptorIV_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Nebulon_B_Underworld",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 2400,
+    "model": "RV_NEBULONB.ALO",
+    "totalBones": 39,
+    "stock": [
+      {
+        "name": "HP_Nebulon_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 260,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_nebulonb_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "UM01_TYBER_INTERCEPTOR",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 2400,
+    "model": "UV_InterceptorIV.alo",
+    "totalBones": 28,
+    "stock": [
+      {
+        "name": "HP_Interceptor_Frigate_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 425,
+        "attach": "HP00_F_Bone",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-L_00"
+        ],
+        "model": "UV_InterceptorIV_HP00_F.alo",
+        "bonesMissing": [
+          "HP_F_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interceptor_Frigate_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP00_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "UV_InterceptorIV_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interceptor_Frigate_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP00_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "UV_InterceptorIV_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "COR_TYBER_INTERCEPTOR",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 2400,
+    "model": "UV_InterceptorIV.alo",
+    "totalBones": 28,
+    "stock": [
+      {
+        "name": "HP_Interceptor_Frigate_00",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 425,
+        "attach": "HP00_F_Bone",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-L_00"
+        ],
+        "model": "UV_InterceptorIV_HP00_F.alo",
+        "bonesMissing": [
+          "HP_F_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interceptor_Frigate_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP00_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "UV_InterceptorIV_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Interceptor_Frigate_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Green",
+        "health": 350,
+        "attach": "HP00_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "UV_InterceptorIV_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Nebulon_B_Frigate",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 2200,
+    "model": "RV_NEBULONB.ALO",
+    "totalBones": 39,
+    "stock": [
+      {
+        "name": "HP_Nebulon_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 260,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_nebulonb_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Cin_Nebulon_B_Warp",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 2200,
+    "model": "RV_NEBULONB.ALO",
+    "totalBones": 39,
+    "stock": [
+      {
+        "name": "HP_Nebulon_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 260,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_nebulonb_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Fin_Nebulon_B",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 2200,
+    "model": "RV_NEBULONB.ALO",
+    "totalBones": 39,
+    "stock": [
+      {
+        "name": "HP_Nebulon_Weapon_FL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-L_BONE",
+        "fire": [
+          "FP_F-L_00",
+          "FP_F-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-L.alo",
+        "bonesMissing": [
+          "HP_F-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_FR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 260,
+        "attach": "HP_F-R_BONE",
+        "fire": [
+          "FP_F-R_00",
+          "FP_F-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_F-R.alo",
+        "bonesMissing": [
+          "HP_F-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BL",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-L_BONE",
+        "fire": [
+          "FP_B-L_00",
+          "FP_B-L_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-L.alo",
+        "bonesMissing": [
+          "HP_B-L_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Weapon_BR",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Large_Laser_Cannon_Red",
+        "health": 260,
+        "attach": "HP_B-R_BONE",
+        "fire": [
+          "FP_B-R_00",
+          "FP_B-R_01"
+        ],
+        "model": "RV_nebulonb_HP00_B-R.alo",
+        "bonesMissing": [
+          "HP_B-R_COLL"
+        ]
+      },
+      {
+        "name": "HP_Nebulon_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 260,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_nebulonb_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Tartan_Underworld",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 1500,
+    "model": "EV_TartanCruiser.alo",
+    "totalBones": 19,
+    "stock": [
+      {
+        "name": "HP_Tartan_Cruiser_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Corellian_Corvette_Underworld",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 1500,
+    "model": "RV_CORVETTE.ALO",
+    "totalBones": 17,
+    "stock": [
+      {
+        "name": "HP_Corellian_Corvette_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_02",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_03"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_05",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_04",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_06",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_07",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_08",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_07",
+          "MuzzleA_07"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Crusader_Gunship",
+    "affiliation": [
+      "Underworld"
+    ],
+    "cost": 1400,
+    "model": "UV_CrusaderClassCorvette.alo",
+    "totalBones": 20,
+    "stock": [
+      {
+        "name": "HP_Crusader_Gunship_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_02",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_03"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_04",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_05",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_06",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_07",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_07",
+          "MuzzleA_07"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_08",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_08",
+          "MuzzleA_08"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_09",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_09",
+          "MuzzleA_09"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_10",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_10",
+          "MuzzleA_10"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Crusader_Gunship_11",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_11",
+          "MuzzleA_11"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": [
+      "MuzzleB_00"
+    ]
+  },
+  {
+    "hull": "Corellian_Gunboat",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 1350,
+    "model": "RV_GUNSHIP.ALO",
+    "totalBones": 12,
+    "stock": [
+      {
+        "name": "HP_Corellian_Gunship_01",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Gunship_02",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_07",
+          "MuzzleA_07"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Gunship_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_02",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Gunship_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_03"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Gunship_05",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_04",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Gunship_06",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Turbolaser_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Gunship_07",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Gunship_08",
+        "type": "HARD_POINT_WEAPON_MISSILE",
+        "projectile": "Proj_Ship_Concussion_Missile",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Tartan_Patrol_Cruiser",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 1250,
+    "model": "EV_TartanCruiser.alo",
+    "totalBones": 19,
+    "stock": [
+      {
+        "name": "HP_Tartan_Cruiser_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Tartan_Patrol_Cruiser_Easy",
+    "affiliation": [
+      "Empire"
+    ],
+    "cost": 1250,
+    "model": "EV_TartanCruiser.alo",
+    "totalBones": 19,
+    "stock": [
+      {
+        "name": "HP_Tartan_Cruiser_00",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tartan_Cruiser_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Green",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Corellian_Corvette",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 1250,
+    "model": "RV_CORVETTE.ALO",
+    "totalBones": 17,
+    "stock": [
+      {
+        "name": "HP_Corellian_Corvette_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_02",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_03"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_05",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_04",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_06",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_07",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_08",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_07",
+          "MuzzleA_07"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Tantive_IV",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 1250,
+    "model": "RV_Corvette_Leia.ALO",
+    "totalBones": 22,
+    "stock": [
+      {
+        "name": "HP_Corellian_Corvette_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tantive_IV_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 50,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_Corvette_Leia_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": [
+      "MuzzleA_02",
+      "MuzzleA_03",
+      "MuzzleA_04",
+      "MuzzleA_05",
+      "MuzzleA_06",
+      "MuzzleA_07"
+    ]
+  },
+  {
+    "hull": "MOV_Princess_Leia",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 1250,
+    "model": "RV_CORVETTE.ALO",
+    "totalBones": 17,
+    "stock": [
+      {
+        "name": "HP_Corellian_Corvette_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Tantive_IV_Engines",
+        "type": "HARD_POINT_ENGINE",
+        "projectile": "",
+        "health": 50,
+        "attach": "HP_E_BONE",
+        "fire": [],
+        "model": "RV_Corvette_Leia_HP00_E.alo",
+        "bonesMissing": [
+          "HP_E_BONE",
+          "HP_E_COLL"
+        ]
+      }
+    ],
+    "unusedMountBones": [
+      "MuzzleA_02",
+      "MuzzleA_03",
+      "MuzzleA_04",
+      "MuzzleA_05",
+      "MuzzleA_06",
+      "MuzzleA_07"
+    ]
+  },
+  {
+    "hull": "CIN_Corvette_fast",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 1250,
+    "model": "RV_CORVETTE.ALO",
+    "totalBones": 17,
+    "stock": [
+      {
+        "name": "HP_Corellian_Corvette_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_02",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_03"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_05",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_04",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_06",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_07",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_08",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_07",
+          "MuzzleA_07"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "Fin_Corvette",
+    "affiliation": [
+      "Rebel"
+    ],
+    "cost": 1250,
+    "model": "RV_CORVETTE.ALO",
+    "totalBones": 17,
+    "stock": [
+      {
+        "name": "HP_Corellian_Corvette_01",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_00",
+          "MuzzleA_00"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_02",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_01",
+          "MuzzleA_01"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_03",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_02",
+          "MuzzleA_02"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_04",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_03",
+          "MuzzleA_03"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_05",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_04",
+          "MuzzleA_04"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_06",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_05",
+          "MuzzleA_05"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_07",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_06",
+          "MuzzleA_06"
+        ],
+        "model": null,
+        "bonesMissing": []
+      },
+      {
+        "name": "HP_Corellian_Corvette_08",
+        "type": "HARD_POINT_WEAPON_LASER",
+        "projectile": "Proj_Ship_Medium_Laser_Cannon_Red",
+        "health": 0,
+        "attach": "",
+        "fire": [
+          "MuzzleA_07",
+          "MuzzleA_07"
+        ],
+        "model": null,
+        "bonesMissing": []
+      }
+    ],
+    "unusedMountBones": []
+  },
+  {
+    "hull": "CIN_Star_Destroyer3X",
+    "model": "CINE_EV_StarDestroyer.ALO",
+    "missingModel": true
+  }
+]

@@ -1,4 +1,4 @@
-import { db, particleFile } from '../gamedata.js';
+import { db, particleFile, designHull } from '../gamedata.js';
 import { abilityLocked } from './blackmarket.js';
 import { powerSwitchedOff } from './battlepowers.js';
 import { swapped } from './weaponswap.js';
@@ -380,9 +380,10 @@ function validTarget(def, target) {
     .toUpperCase()
     .split(/[\s,]+/)
     .filter(Boolean);
-  const name = target.type.name.toUpperCase();
-  if (excluded.includes(name)) return false;
-  if (!cats.length || cats.includes('ALL') || types.includes(name)) return true;
+  const name = target.type.name.toUpperCase(),
+    hull = designHull(target.type).name.toUpperCase(); // a ship builder design counts as its hull
+  if (excluded.includes(name) || excluded.includes(hull)) return false;
+  if (!cats.length || cats.includes('ALL') || types.includes(name) || types.includes(hull)) return true;
   const tc = target.type.categories();
   return cats.some(c => tc.has(c));
 }

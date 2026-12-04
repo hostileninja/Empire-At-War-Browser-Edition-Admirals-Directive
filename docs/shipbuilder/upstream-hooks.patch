@@ -1,0 +1,413 @@
+diff --git a/public/js/game/abilities.js b/public/js/game/abilities.js
+index fca682f..1f908aa 100644
+--- a/public/js/game/abilities.js
++++ b/public/js/game/abilities.js
+@@ -1,4 +1,4 @@
+-import { db, particleFile } from '../gamedata.js';
++import { db, particleFile, designHull } from '../gamedata.js';
+ import { abilityLocked } from './blackmarket.js';
+ import { powerSwitchedOff } from './battlepowers.js';
+ import { swapped } from './weaponswap.js';
+@@ -380,9 +380,10 @@ function validTarget(def, target) {
+     .toUpperCase()
+     .split(/[\s,]+/)
+     .filter(Boolean);
+-  const name = target.type.name.toUpperCase();
+-  if (excluded.includes(name)) return false;
+-  if (!cats.length || cats.includes('ALL') || types.includes(name)) return true;
++  const name = target.type.name.toUpperCase(),
++    hull = designHull(target.type).name.toUpperCase(); // a ship builder design counts as its hull
++  if (excluded.includes(name) || excluded.includes(hull)) return false;
++  if (!cats.length || cats.includes('ALL') || types.includes(name) || types.includes(hull)) return true;
+   const tc = target.type.categories();
+   return cats.some(c => tc.has(c));
+ }
+diff --git a/public/js/game/combatmods.js b/public/js/game/combatmods.js
+index 6038109..c049850 100644
+--- a/public/js/game/combatmods.js
++++ b/public/js/game/combatmods.js
+@@ -223,10 +223,12 @@ export function bonusSourceDefs(type, mode) {
+ export function bonusTypeFits(def, type, alias = '') {
+   const cats = type.categories();
+   if (!cats.size) return false;
+-  const name = type.name.toUpperCase();
++  const name = type.name.toUpperCase(),
++    // a ship builder design (Ship_Design_Id, parent = hull) counts as its hull for rules that name types
++    hull = type.parent && type.str('Ship_Design_Id') ? type.parent.name.toUpperCase() : name;
+   if (def.unique.has(name)) return false;
+-  if (def.types.has(name) || (alias && def.types.has(alias))) return true;
+-  if (!def.cats.length || def.exTypes.has(name)) return false;
++  if (def.types.has(name) || def.types.has(hull) || (alias && def.types.has(alias))) return true;
++  if (!def.cats.length || def.exTypes.has(name) || def.exTypes.has(hull)) return false;
+   let any = false;
+   for (const c of def.cats) if (cats.has(c)) any = true;
+   if (!any) return false;
+diff --git a/public/js/game/galactic.js b/public/js/game/galactic.js
+index 74da633..0760033 100644
+--- a/public/js/game/galactic.js
++++ b/public/js/game/galactic.js
+@@ -48,6 +48,7 @@ import { humanReach, allied as routeAllied } from './humanroute.js';
+ import { iconCanvasRect, iconAtlas } from '../icons.js';
+ import { loadHudAssets } from './hud.js';
+ import { GalacticBar, loadGalacticHudAssets } from './galactichud.js';
++import { attachShipBuilder } from './shipbuilderpanel.js';
+ import { PlanetOverview, loadOverviewAssets } from './planetoverview.js';
+ import { BaseLayout, loadBaseLayoutAssets } from './baselayout.js';
+ import { MarketPanel, loadMarketAssets } from './blackmarketpanel.js';
+@@ -484,6 +485,7 @@ export class GalacticGame {
+       document.body.classList.add('original-hud');
+       await prepareComponentFonts(hud.comps, uiTextHeight());
+       this.ui = new GalacticBar(this, hud);
++      this.shipBuilder = attachShipBuilder(this, this.ui);
+       this.scriptUI = new ScriptUI(this, hud);
+       // an open battle prompt is not saved as a dead shell: the battle is asked again after the load
+       g.scriptUISnapshot = () => this.scriptUI.snapshot().map(s => (PENDING_SHELLS.includes(s.name) ? { ...s, visible: false } : s));
+@@ -4264,6 +4266,16 @@ export class GalacticGame {
+           this.ai?.productionHooks,
+           i => this.battle?.p === i || this.pendingBattle?.request?.p === i
+         );
++        // ship builder refits: not new ships, so no production events; a log line for the player
++        for (const r of completed.refits || [])
++          if (r.owner === (this.localFaction ?? this.me)) {
++            const name = t => db.t(t?.str?.('Text_ID')) || t?.name || '';
++            this.galacticLog?.locate(
++              r.planet,
++              r.ok ? `${name(db.type(r.from))} refitted as ${name(r.type)}` : `Refit to ${name(r.type)} refunded: the ship left orbit`,
++              'production'
++            );
++          }
+         for (const x of completed.interrupted || [])
+           if (x.owner === this.me)
+             this.galacticLog?.message(
+diff --git a/public/js/game/galactichud.js b/public/js/game/galactichud.js
+index 1b3ecc3..832c805 100644
+--- a/public/js/game/galactichud.js
++++ b/public/js/game/galactichud.js
+@@ -1,5 +1,5 @@
+ import { setComponentText } from './componenttext.js';
+-import { db } from '../gamedata.js';
++import { db, typeListed } from '../gamedata.js';
+ import { LANGUAGES, activeLanguage } from '../language.js';
+ import { iconUrl, iconCanvasRect } from '../icons.js';
+ import { CommandBar, loadHudAssets, loadFactionModel, loadShellModel, uiMeshes } from './hud.js';
+@@ -583,7 +583,8 @@ export class GalacticBar extends CommandBar {
+     const queueRoom = (p?.production?.[this.tab]?.length || 0) < db.constants.num('Max_Build_Queue', 5);
+     this.optionCount = options.length;
+     const layout = this.layoutSlots(options),
+-      disabled = n => !!player?.disabledTypes?.some(d => String(d).toUpperCase() === String(n).toUpperCase());
++      // a ship builder design is greyed out with its hull (mod research systems disable the hull by name)
++      disabled = t => typeListed(player?.disabledTypes, t);
+     const pad = this.tab === 'space' ? 1 : 0;
+     this.slots.forEach((b, i) => {
+       const t = (b._type = layout[i]);
+@@ -607,7 +608,7 @@ export class GalacticBar extends CommandBar {
+         'icon',
+         t.str('Icon_Name') || db.type(t.list('Company_Units')[0] || t.list('Squadron_Units')[0])?.str('Icon_Name')
+       );
+-      b._barDisabled = !!why || disabled(t.name);
++      b._barDisabled = !!why || disabled(t);
+       b.classList.toggle('dis', b._barDisabled || !!game.scriptUI?.scriptDisabled(b.dataset.control));
+       const bright = queueRoom && t.num('Population_Value', 0) <= Math.max(0, popCap - popUsed),
+         v = bright ? 255 : 128,
+diff --git a/public/js/game/galacticproduction.js b/public/js/game/galacticproduction.js
+index 1005ab3..262d55b 100644
+--- a/public/js/game/galacticproduction.js
++++ b/public/js/game/galacticproduction.js
+@@ -1,4 +1,4 @@
+-import { db } from '../gamedata.js';
++import { db, designHull } from '../gamedata.js';
+ import { techFactor } from './planetabilities.js';
+ import { forceKind, placeStartingForce, isHumanFaction } from './galaxy.js';
+ import { planetAllowsCompany } from './invasion.js';
+@@ -292,14 +292,16 @@ export function productionContext(g, p, owner) {
+ function discount(type, context, price) {
+   if (!context.length) return 1;
+   const categories = type.categories(),
+-    groups = new Map();
++    groups = new Map(),
++    // a ship builder design counts as its hull for discounts that name types
++    names = [type.name.toUpperCase(), designHull(type).name.toUpperCase()];
+   let cap = 0.999999;
+   for (const a of context) {
+     if (a.price !== price) continue;
+-    const explicit = a.types.includes(type.name.toUpperCase());
++    const explicit = names.some(n => a.types.includes(n));
+     const category =
+       a.categories.some(c => c === 'ALL' || categories.has(c)) &&
+-      !a.excludedTypes.includes(type.name.toUpperCase()) &&
++      !names.some(n => a.excludedTypes.includes(n)) &&
+       !a.excludedCategories.some(c => c === 'ALL' || categories.has(c));
+     if (!explicit && !category) continue;
+     if (a.wide) cap = Math.min(cap, 0.99);
+@@ -379,8 +381,10 @@ function prerequisite(g, p, owner, type, strategic = false, snap = null) {
+   if (type.num('Tech_Level', 0) > player.tech) return 'Requires a higher tech level';
+   if (techAdvance(type) > 0 && !(player.tech === type.num('Tech_Level', 0) && player.maxTech >= techAdvance(type)))
+     return 'Cannot be produced';
+-  if (listed(player.disabledTypes, type) && !isHumanFaction(g, owner)) return 'Cannot be produced';
+-  if (listed(player.lockedTypes, type) || (type.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, type)))
++  // A ship builder design is locked, unlocked and disabled together with the hull it is built on.
++  const lockOf = designHull(type);
++  if (listed(player.disabledTypes, lockOf) && !isHumanFaction(g, owner)) return 'Cannot be produced';
++  if (listed(player.lockedTypes, lockOf) || (lockOf.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, lockOf)))
+     return 'Requires an unlock';
+   if (groundLevel(p, owner) < type.num('Required_Ground_Base_Level', 0)) return 'Requires a ground base';
+   const stationLevel = p.station && (p.stationOwner || p.owner) === owner ? p.spaceLevel : 0;
+@@ -452,8 +456,9 @@ export function aiTypeBlocked(g, owner, type, room = null, snap = null) {
+   if (type.num('Build_Cost_Credits', 0) <= 0 || type.num('Build_Time_Seconds', -1) < 0) return true;
+   if (type.num('Tech_Level', 0) > player.tech) return true;
+   if (techAdvance(type) > 0 && !(player.tech === type.num('Tech_Level', 0) && player.maxTech >= techAdvance(type))) return true;
+-  if (listed(player.disabledTypes, type) && !isHumanFaction(g, owner)) return true;
+-  if (listed(player.lockedTypes, type) || (type.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, type))) return true;
++  const lockOf = designHull(type); // a design is locked and disabled with its hull
++  if (listed(player.disabledTypes, lockOf) && !isHumanFaction(g, owner)) return true;
++  if (listed(player.lockedTypes, lockOf) || (lockOf.bool('Build_Initially_Locked') && !listed(player.unlockedTypes, lockOf))) return true;
+   const current = type.num('Build_Limit_Current_Per_Player', -1),
+     lifetime = type.num('Build_Limit_Lifetime_Per_Player', -1);
+   if (current >= 0 && limitCount(g, owner, type, snap) >= current) return true;
+@@ -502,6 +507,8 @@ export function onProductionEvent(fn) {
+ const tell = (...args) => listener?.(...args);
+ 
+ const candidates = new Map();
++// Ship builder designs add and remove buildable types mid-game; the candidate lists are rebuilt after that.
++let candidatesVersion = 0;
+ const BUILD_TABS = [
+   'Build_Tab_Land_Units',
+   'Build_Tab_Space_Units',
+@@ -518,6 +525,10 @@ const spaceProduced = t =>
+   (t.num('Required_Star_Base_Level', 0) !== 0 || (hasBehavior(t, 'DUMMY_STAR_BASE') && t.num('Base_Level', 0) === 1));
+ export function availableUnits(g, planet, owner, kind) {
+   const key = owner + ':' + kind;
++  if (candidatesVersion !== db.typesVersion) {
++    candidates.clear();
++    candidatesVersion = db.typesVersion;
++  }
+   if (!candidates.has(key))
+     candidates.set(
+       key,
+@@ -577,6 +588,11 @@ export function cancelProduction(g, planet, owner, item) {
+   return false;
+ }
+ 
++// The ship a refit job works on: still in the owner's fleets in orbit of that planet (not travelling, not dead).
++export const refitRecord = (g, p, q) =>
++  g.fleets.filter(f => f.planet === p.index && !f.leg && f.owner === q.owner).flatMap(f => f.units).find(u => u.nid === q.refit.nid && !u.dead) ||
++  null;
++
+ const PLACED_ELSEWHERE = ['DUMMY_STAR_BASE', 'DUMMY_GROUND_BASE', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_GROUND_STRUCTURE'];
+ const ORBITAL_PRODUCT = ['FLEET', 'DUMMY_SPACE_FIGHTER_SQUADRON', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_STARSHIP'];
+ const baseLevels = new WeakMap();
+@@ -646,6 +662,22 @@ enemyInOrbit(g, p, q.owner)
+       q.left = next;
+       if (q.left > 1e-7) continue;
+       list.shift();
++      if (q.refit) {
++        // Ship builder refit: the ship (or the planet's station) becomes the new variant; gone by then = refund.
++        let rec = null;
++        if (q.refit.station) {
++          if (p.station && (p.stationOwner || p.owner) === q.owner && designHull(p.station) === designHull(q.type)) {
++            p.station = q.type;
++            rec = { type: q.type, station: true };
++          }
++        } else {
++          rec = refitRecord(g, p, q);
++          if (rec) rec.type = q.type;
++        }
++        if (!rec) adjustCredits(g, q.owner, q.ai || q.payg ? q.paid || 0 : q.cost, true);
++        (completed.refits ||= []).push({ planet: p.index, type: q.type, from: q.refit.from, owner: q.owner, record: rec, ok: !!rec });
++        continue;
++      }
+       const advance = techAdvance(q.type);
+       if (forceKind(q.type) === 'station' && q.type.num('Base_Level', 0) < 2) {
+         for (const u of p.orbitalStructures) u.dead = true;
+diff --git a/public/js/game/galaxy.js b/public/js/game/galaxy.js
+index 76eff39..7032087 100644
+--- a/public/js/game/galaxy.js
++++ b/public/js/game/galaxy.js
+@@ -9,6 +9,7 @@ import { overrideState } from './abilityoverride.js';
+ import { unlockBelowTech } from './galacticproduction.js';
+ import { surfaceReachable } from './galacticpolitics.js';
+ import { unitNameFor, unitNamesState, restoreUnitNames } from './unitnames.js';
++import { clearDesigns, registerDesigns } from './shipdesign.js';
+ 
+ let orbitListener = null;
+ export function onOrbit(fn) {
+@@ -174,6 +175,7 @@ const startAllied = (a, b) =>
+ 
+ export function startingGalaxy(data, campaign) {
+   setDiplomacy(null);
++  clearDesigns(); // ship builder designs belong to one campaign
+   const c = campaign;
+   const planets = [],
+     byName = new Map();
+@@ -427,7 +429,8 @@ export function snapshotGalaxy(g) {
+       ...(p.abilityOverrides ? { abilityOverrides: { ...p.abilityOverrides } } : {}),
+       ...(p.blackMarketTutorial ? { blackMarketTutorial: true } : {}),
+       ...(p.sabotageTutorial ? { sabotageTutorial: true } : {}),
+-      corruptionMissions: (p.corruptionMissions || Array(8).fill(0)).slice()
++      corruptionMissions: (p.corruptionMissions || Array(8).fill(0)).slice(),
++      ...(p.designs?.length ? { designs: structuredClone(p.designs) } : {})
+     })),
+     planets: g.planets.map(p => ({
+       owner: p.owner,
+@@ -567,9 +570,13 @@ export function applyGalaxy(g, s) {
+   g.visibilityByFaction = s.visibility?.byFaction
+     ? Object.fromEntries(Object.entries(s.visibility.byFaction).map(([k, v]) => [k, visibilityState(v)]))
+     : undefined;
++  // Ship builder designs are types; register them before planets and fleets look their units up by name.
++  clearDesigns();
+   for (const saved of s.players || []) {
+     const player = g.players.find(p => p.faction === saved.faction);
+     if (player) {
++      player.designs = structuredClone(saved.designs || []);
++      registerDesigns(player.designs);
+       if (Object.hasOwn(saved, 'ai')) player.ai = saved.ai;
+       player.lastSpaceDefense = saved.lastSpaceDefense ?? undefined;
+       player.lastGroundDefense = saved.lastGroundDefense ?? undefined;
+diff --git a/public/js/game/sim.js b/public/js/game/sim.js
+index e5e0b94..0667145 100644
+--- a/public/js/game/sim.js
++++ b/public/js/game/sim.js
+@@ -13,7 +13,7 @@ import { Pathfinder, layerMask, ASTEROID_LAYERS } from './pathfind.js';
+ import { prioritySet, priorityOf, setOf } from './priorities.js';
+ import { BountyBook, bountyValue } from './bounty.js';
+ import { losingSideBonus } from './losingbonus.js';
+-import { getModelData, buildModel, flattenModel, PartGroup } from '../model.js';
++import { getModelData, buildModel, flattenModel, PartGroup, addMountBones } from '../model.js';
+ import { HitGrid } from './hitgrid.js';
+ import { Shot, ShotStore, SHOT_PLAIN, SHOT_GENERAL } from './shots.js';
+ import { getALA, animName, AnimState } from '../ala.js';
+@@ -1208,6 +1208,8 @@ export class Unit {
+       ...w.modelOpts
+     });
+     this.obj.add(this.model.root);
++    // Ship builder designs carry player-placed mounts; their hardpoints find these bones by name.
++    if (t.str('Ship_Design_Mounts')) addMountBones(this.model, JSON.parse(t.str('Ship_Design_Mounts')));
+     const r = this.model.radius * this.scale;
+     this.fxReach = Math.max(this.fxReach, this.model.drawRadius * this.scale);
+     this.revealSize = r;
+diff --git a/public/js/game/spacebattleworker.js b/public/js/game/spacebattleworker.js
+index 3f25a8f..e801733 100644
+--- a/public/js/game/spacebattleworker.js
++++ b/public/js/game/spacebattleworker.js
+@@ -27,6 +27,7 @@ import { loadSpaceBrain } from './spacebrain.js';
+ import { placeSpecialWeapons, specialWeaponSource } from './superweapon.js';
+ import { InstantRules } from './instantrules.js';
+ import { campaignBattle } from './spacecampaignworker.js';
++import { registerDesigns } from './shipdesign.js';
+ 
+ keepPositionsOnly();
+ 
+@@ -130,6 +131,7 @@ async function setUp(m, events) {
+     t = n;
+   };
+   await loadGameData(() => {}, { language: m.language });
++  registerDesigns(m.designs); // ship builder designs live in the page's data; this thread loaded its own
+   lap('data');
+   const map = m.map
+     ? { ...m.map, objects: m.map.objects.map(o => ({ ...o, type: db.type(o.type) })).filter(o => o.type) }
+diff --git a/public/js/game/spacemirror.js b/public/js/game/spacemirror.js
+index 77cdda8..7cce361 100644
+--- a/public/js/game/spacemirror.js
++++ b/public/js/game/spacemirror.js
+@@ -5,6 +5,7 @@ import { UNIT, SHOT, POINT, ABILITY, beamFromMessage } from './spacerecord.js';
+ import { battleSnapshot } from './spaceprobe.js';
+ import { TURN } from './netgame.js';
+ import { pageOverlay } from '../vfs.js';
++import { activeDesigns } from './shipdesign.js';
+ 
+ const MAX_IN_FLIGHT = 4,
+   STALL_TICKS = 3;
+@@ -109,6 +110,7 @@ export class SpaceMirror {
+     this.worker.postMessage({
+       ...start,
+       k: 'run',
++      designs: activeDesigns(),
+       base: new URL('.', location.href).href,
+       nojobs: new URLSearchParams(location.search).has('nojobs')
+     });
+diff --git a/public/js/gamedata.js b/public/js/gamedata.js
+index a1b602b..b2f2174 100644
+--- a/public/js/gamedata.js
++++ b/public/js/gamedata.js
+@@ -272,6 +272,8 @@ export function skirmishFactions() {
+ 
+ export const db = {
+   types: new Map(),
++  // Bumped whenever types are added or removed while the game runs (ship builder designs), so caches can rebuild.
++  typesVersion: 0,
+   typesByCrc: new Map(),
+   hardpoints: new Map(),
+   factions: new Map(),
+@@ -332,6 +334,43 @@ function readObjects(root, into, pendingVariants) {
+   }
+ }
+ 
++// Rules that name unit types (discounts, locks, buffs, ability targets) treat a ship builder design as its hull.
++export const designHull = t => (t && t.parent && t.str('Ship_Design_Id') ? t.parent : t);
++// Whether a per-player type list (locked, unlocked, disabled — what story scripts and mod research systems change)
++// names this type or, for a design, its hull. A design is researched, locked and greyed out with its hull.
++export const typeListed = (list, type) => {
++  if (!list?.length || !type) return false;
++  const a = String(type.name).toUpperCase(),
++    b = String(designHull(type).name).toUpperCase();
++  return list.some(n => {
++    const k = String(n).trim().toUpperCase();
++    return k === a || k === b;
++  });
++};
++
++// Types and hardpoints made while the game runs (ship builder designs). They behave like variants read from XML:
++// set `parent` before registering. Lookups cache names, including misses, so clear them for the names added or removed.
++export function registerRuntimeTypes({ types = [], hardpoints = [], text = {} } = {}) {
++  for (const h of hardpoints) db.hardpoints.set(h.name.toUpperCase(), h);
++  for (const t of types) {
++    db.types.set(t.name.toUpperCase(), t);
++    db.typesByCrc.set(crc32(t.name.toUpperCase()), t);
++  }
++  for (const [k, v] of Object.entries(text)) db.text.set(k.toUpperCase(), v);
++  typeNames.clear();
++  db.typesVersion++;
++}
++export function unregisterRuntimeTypes({ types = [], hardpoints = [], text = [] } = {}) {
++  for (const n of hardpoints) db.hardpoints.delete(String(n).toUpperCase());
++  for (const n of types) {
++    db.types.delete(String(n).toUpperCase());
++    db.typesByCrc.delete(crc32(String(n).toUpperCase()));
++  }
++  for (const k of text) db.text.delete(String(k).toUpperCase());
++  typeNames.clear();
++  db.typesVersion++;
++}
++
+ export async function loadFileList(manifest) {
+   const txt = await fetchText(XML + manifest);
+   if (!txt) return [];
+diff --git a/public/js/model.js b/public/js/model.js
+index c6a70cc..3a22aa2 100644
+--- a/public/js/model.js
++++ b/public/js/model.js
+@@ -1694,6 +1694,24 @@ function loadEffectsOf(model) {
+   return Promise.all([...shaders].map(shader => loadModEffect(shader, gfx.shader | 0)));
+ }
+ 
++// Ship builder mounts: extra named nodes on one model instance, placed in model space. A hardpoint finds them by name
++// like any bone. They are not added to the shared model data, so rest poses and prebuilt instances stay untouched.
++// Each mount: { name, p: [x, y, z], yaw, pitch } (degrees); the node's X axis points along yaw/pitch, as fire bones do.
++export function addMountBones(inst, mounts) {
++  const D = Math.PI / 180;
++  for (const m of mounts || []) {
++    const o = new THREE.Object3D();
++    o.name = m.name;
++    o.position.set(+m.p[0] || 0, +m.p[1] || 0, +m.p[2] || 0);
++    o.quaternion.setFromEuler(new THREE.Euler(0, -(+m.pitch || 0) * D, (+m.yaw || 0) * D, 'ZYX'));
++    // a mount's battery model was built for another ship's scale: the bone carries the correction
++    if (m.s > 0) o.scale.setScalar(+m.s);
++    inst.root.add(o);
++    inst.boneByName.set(String(m.name).toUpperCase(), o);
++  }
++  inst.root.updateMatrixWorld(true);
++}
++
+ export function getModelData(name) {
+   return name ? ready.get(name.toUpperCase()) || null : null;
+ }

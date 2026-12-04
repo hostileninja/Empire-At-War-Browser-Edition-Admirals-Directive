@@ -9,6 +9,7 @@ import { overrideState } from './abilityoverride.js';
 import { unlockBelowTech } from './galacticproduction.js';
 import { surfaceReachable } from './galacticpolitics.js';
 import { unitNameFor, unitNamesState, restoreUnitNames } from './unitnames.js';
+import { clearDesigns, registerDesigns } from './shipdesign.js';
 
 let orbitListener = null;
 export function onOrbit(fn) {
@@ -174,6 +175,7 @@ const startAllied = (a, b) =>
 
 export function startingGalaxy(data, campaign) {
   setDiplomacy(null);
+  clearDesigns(); // ship builder designs belong to one campaign
   const c = campaign;
   const planets = [],
     byName = new Map();
@@ -427,7 +429,8 @@ export function snapshotGalaxy(g) {
       ...(p.abilityOverrides ? { abilityOverrides: { ...p.abilityOverrides } } : {}),
       ...(p.blackMarketTutorial ? { blackMarketTutorial: true } : {}),
       ...(p.sabotageTutorial ? { sabotageTutorial: true } : {}),
-      corruptionMissions: (p.corruptionMissions || Array(8).fill(0)).slice()
+      corruptionMissions: (p.corruptionMissions || Array(8).fill(0)).slice(),
+      ...(p.designs?.length ? { designs: structuredClone(p.designs) } : {})
     })),
     planets: g.planets.map(p => ({
       owner: p.owner,
@@ -567,9 +570,13 @@ export function applyGalaxy(g, s) {
   g.visibilityByFaction = s.visibility?.byFaction
     ? Object.fromEntries(Object.entries(s.visibility.byFaction).map(([k, v]) => [k, visibilityState(v)]))
     : undefined;
+  // Ship builder designs are types; register them before planets and fleets look their units up by name.
+  clearDesigns();
   for (const saved of s.players || []) {
     const player = g.players.find(p => p.faction === saved.faction);
     if (player) {
+      player.designs = structuredClone(saved.designs || []);
+      registerDesigns(player.designs);
       if (Object.hasOwn(saved, 'ai')) player.ai = saved.ai;
       player.lastSpaceDefense = saved.lastSpaceDefense ?? undefined;
       player.lastGroundDefense = saved.lastGroundDefense ?? undefined;

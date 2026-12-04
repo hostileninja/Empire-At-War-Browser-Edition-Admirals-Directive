@@ -13,7 +13,7 @@ import { Pathfinder, layerMask, ASTEROID_LAYERS } from './pathfind.js';
 import { prioritySet, priorityOf, setOf } from './priorities.js';
 import { BountyBook, bountyValue } from './bounty.js';
 import { losingSideBonus } from './losingbonus.js';
-import { getModelData, buildModel, flattenModel, PartGroup } from '../model.js';
+import { getModelData, buildModel, flattenModel, PartGroup, addMountBones } from '../model.js';
 import { HitGrid } from './hitgrid.js';
 import { Shot, ShotStore, SHOT_PLAIN, SHOT_GENERAL } from './shots.js';
 import { getALA, animName, AnimState } from '../ala.js';
@@ -1208,6 +1208,8 @@ export class Unit {
       ...w.modelOpts
     });
     this.obj.add(this.model.root);
+    // Ship builder designs carry player-placed mounts; their hardpoints find these bones by name.
+    if (t.str('Ship_Design_Mounts')) addMountBones(this.model, JSON.parse(t.str('Ship_Design_Mounts')));
     const r = this.model.radius * this.scale;
     this.fxReach = Math.max(this.fxReach, this.model.drawRadius * this.scale);
     this.revealSize = r;

@@ -5,6 +5,7 @@ import { UNIT, SHOT, POINT, ABILITY, beamFromMessage } from './spacerecord.js';
 import { battleSnapshot } from './spaceprobe.js';
 import { TURN } from './netgame.js';
 import { pageOverlay } from '../vfs.js';
+import { activeDesigns } from './shipdesign.js';
 
 const MAX_IN_FLIGHT = 4,
   STALL_TICKS = 3;
@@ -109,6 +110,7 @@ export class SpaceMirror {
     this.worker.postMessage({
       ...start,
       k: 'run',
+      designs: activeDesigns(),
       base: new URL('.', location.href).href,
       nojobs: new URLSearchParams(location.search).has('nojobs')
     });

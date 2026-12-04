@@ -223,10 +223,12 @@ export function bonusSourceDefs(type, mode) {
 export function bonusTypeFits(def, type, alias = '') {
   const cats = type.categories();
   if (!cats.size) return false;
-  const name = type.name.toUpperCase();
+  const name = type.name.toUpperCase(),
+    // a ship builder design (Ship_Design_Id, parent = hull) counts as its hull for rules that name types
+    hull = type.parent && type.str('Ship_Design_Id') ? type.parent.name.toUpperCase() : name;
   if (def.unique.has(name)) return false;
-  if (def.types.has(name) || (alias && def.types.has(alias))) return true;
-  if (!def.cats.length || def.exTypes.has(name)) return false;
+  if (def.types.has(name) || def.types.has(hull) || (alias && def.types.has(alias))) return true;
+  if (!def.cats.length || def.exTypes.has(name) || def.exTypes.has(hull)) return false;
   let any = false;
   for (const c of def.cats) if (cats.has(c)) any = true;
   if (!any) return false;

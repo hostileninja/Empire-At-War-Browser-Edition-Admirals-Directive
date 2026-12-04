@@ -272,6 +272,8 @@ export function skirmishFactions() {
 
 export const db = {
   types: new Map(),
+  // Bumped whenever types are added or removed while the game runs (ship builder designs), so caches can rebuild.
+  typesVersion: 0,
   typesByCrc: new Map(),
   hardpoints: new Map(),
   factions: new Map(),
@@ -330,6 +332,43 @@ function readObjects(root, into, pendingVariants) {
       if (pendingVariants && t.props.has('variant_of_existing_type')) pendingVariants.push(t);
     }
   }
+}
+
+// Rules that name unit types (discounts, locks, buffs, ability targets) treat a ship builder design as its hull.
+export const designHull = t => (t && t.parent && t.str('Ship_Design_Id') ? t.parent : t);
+// Whether a per-player type list (locked, unlocked, disabled — what story scripts and mod research systems change)
+// names this type or, for a design, its hull. A design is researched, locked and greyed out with its hull.
+export const typeListed = (list, type) => {
+  if (!list?.length || !type) return false;
+  const a = String(type.name).toUpperCase(),
+    b = String(designHull(type).name).toUpperCase();
+  return list.some(n => {
+    const k = String(n).trim().toUpperCase();
+    return k === a || k === b;
+  });
+};
+
+// Types and hardpoints made while the game runs (ship builder designs). They behave like variants read from XML:
+// set `parent` before registering. Lookups cache names, including misses, so clear them for the names added or removed.
+export function registerRuntimeTypes({ types = [], hardpoints = [], text = {} } = {}) {
+  for (const h of hardpoints) db.hardpoints.set(h.name.toUpperCase(), h);
+  for (const t of types) {
+    db.types.set(t.name.toUpperCase(), t);
+    db.typesByCrc.set(crc32(t.name.toUpperCase()), t);
+  }
+  for (const [k, v] of Object.entries(text)) db.text.set(k.toUpperCase(), v);
+  typeNames.clear();
+  db.typesVersion++;
+}
+export function unregisterRuntimeTypes({ types = [], hardpoints = [], text = [] } = {}) {
+  for (const n of hardpoints) db.hardpoints.delete(String(n).toUpperCase());
+  for (const n of types) {
+    db.types.delete(String(n).toUpperCase());
+    db.typesByCrc.delete(crc32(String(n).toUpperCase()));
+  }
+  for (const k of text) db.text.delete(String(k).toUpperCase());
+  typeNames.clear();
+  db.typesVersion++;
 }
 
 export async function loadFileList(manifest) {

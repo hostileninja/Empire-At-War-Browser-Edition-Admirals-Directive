@@ -1,5 +1,5 @@
 import { setComponentText } from './componenttext.js';
-import { db } from '../gamedata.js';
+import { db, typeListed } from '../gamedata.js';
 import { LANGUAGES, activeLanguage } from '../language.js';
 import { iconUrl, iconCanvasRect } from '../icons.js';
 import { CommandBar, loadHudAssets, loadFactionModel, loadShellModel, uiMeshes } from './hud.js';
@@ -583,7 +583,8 @@ export class GalacticBar extends CommandBar {
     const queueRoom = (p?.production?.[this.tab]?.length || 0) < db.constants.num('Max_Build_Queue', 5);
     this.optionCount = options.length;
     const layout = this.layoutSlots(options),
-      disabled = n => !!player?.disabledTypes?.some(d => String(d).toUpperCase() === String(n).toUpperCase());
+      // a ship builder design is greyed out with its hull (mod research systems disable the hull by name)
+      disabled = t => typeListed(player?.disabledTypes, t);
     const pad = this.tab === 'space' ? 1 : 0;
     this.slots.forEach((b, i) => {
       const t = (b._type = layout[i]);
@@ -607,7 +608,7 @@ export class GalacticBar extends CommandBar {
         'icon',
         t.str('Icon_Name') || db.type(t.list('Company_Units')[0] || t.list('Squadron_Units')[0])?.str('Icon_Name')
       );
-      b._barDisabled = !!why || disabled(t.name);
+      b._barDisabled = !!why || disabled(t);
       b.classList.toggle('dis', b._barDisabled || !!game.scriptUI?.scriptDisabled(b.dataset.control));
       const bright = queueRoom && t.num('Population_Value', 0) <= Math.max(0, popCap - popUsed),
         v = bright ? 255 : 128,

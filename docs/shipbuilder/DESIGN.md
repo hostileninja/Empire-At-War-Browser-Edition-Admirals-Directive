@@ -1,0 +1,238 @@
+# Ship Builder — Galactic Conquest
+
+Status (2026-12-04): **playable in single-player galactic conquest.** A "Design ship" button above the space build
+tab opens the designer. Saved designs show up in the construction tab, build, fight, and survive save/load.
+Multiplayer and AI designs are not done yet (see "Not done yet").
+
+## How it plays
+
+1. In galactic conquest, click **Design ship** (above the space/ground build tabs). The galaxy pauses while it's open.
+2. Pick a hull on the left. Only hulls your faction can build at your current tech level are listed.
+3. Fit weapons:
+   - **Swap a stock slot:** drag a weapon from the palette onto a slot marker, or use the slot list on the right.
+   - **Place a new mount:** drag a weapon onto any point on the hull. Click-to-arm works too: click a weapon, then
+     click the hull, and Shift-click to keep placing. Select the mount to set its **facing** (bearing, 0° = bow) and
+     **fire arc** (30–360°).
+   - Right-click a marker to remove a slot's weapon or delete a placed mount.
+   - **Hangar** (carriers only: the ISD, Victory and Acclamator in the base game): pick the squadron types, how many fly
+     at once (Active) and how many replacements wait (Reserve).
+4. Watch the tonnage bar, cost, build time and firepower (each compared to stock). Name the design and **Save design**.
+5. It now appears in the construction tab at every planet that can build its hull, at the design's price, with that
+   planet's discounts.
+6. Saved designs never change (so ships already built stay as they are). Opening one makes an editable copy ("Mk II").
+   A design with no ships built or queued can be deleted. One still in use can be **retired**: it leaves the build
+   list, and its ships keep working.
+
+Dev page for working on the UI without starting a campaign: `npm start`, then
+`http://localhost:8377/shipbuilder-dev.html?faction=Empire` (or `Rebel`, `Underworld`).
+
+## Core idea: a design is a variant made while the game runs
+
+`public/js/game/shipdesign.js`. A design is
+`{ id, owner, hull, name, slots: { [slotIndex]: hardpoint | null }, mounts: [{ p, yaw, pitch, arc, component }], retired? }`.
+It becomes an `ObjType` named `CUSTOM_<HULL>_<id>` whose `parent` is the hull (EaW's own `Variant_Of_Existing_Type`
+mechanism), so it inherits everything it doesn't override:
+
+| Property | Value |
+|---|---|
+| `HardPoints` | stock names for unchanged/locked slots, generated `…_HPnn` for swapped slots, `…_MTnn` for placed mounts |
+| `Build_Cost_Credits`, `Build_Time_Seconds` | tonnage model |
+| `Text_ID` | `TEXT_CUSTOM_…` → the player's design name |
+| `Affiliation` | only the designer's faction |
+| `Ship_Design_Id` | marks it as a design |
+| `Ship_Design_Mounts` | JSON: the bone name, model-space position, yaw and pitch of each placed mount |
+| `Build_Tab_Space_Units` | `No` when retired |
+
+**Swapped slot:** a hardpoint variant of the chosen weapon that keeps the slot's geometry (turret model, attachment,
+collision and fire bones, damage decal and particle bones, turret and barrel bones, fire cone). The weapon brings
+everything else.
+
+**Placed mount:** a hardpoint variant of the chosen weapon with all geometry cleared. Its attachment and both fire
+bones are a new bone `CUSTOM_…_MOUNTnn`, and its fire cone is the chosen arc. When the unit's model is built
+(`sim.js` `takeModelShape`), `addMountBones` (`model.js`) adds these as plain nodes to **that model instance only**.
+The shared model data is untouched, so cached rest poses and prebuilt instances stay valid. The engine already fires
+along a bone's X axis, so yaw is all a mount needs. In v1 a mount has no turret model (muzzle flash only).
+
+Model axes (EaW `.alo`): bow −Y, port +X, up +Z. The UI shows facing as a bearing: 0° bow, 90° starboard.
+
+## Engine hooks (kept small so upstream merges stay easy)
+
+| File | Change |
+|---|---|
+| `gamedata.js` | `registerRuntimeTypes` / `unregisterRuntimeTypes` (also clear the sealed name cache, which remembers misses), `db.typesVersion`, `designHull(type)` |
+| `model.js` | `addMountBones(inst, mounts)` |
+| `sim.js` | 2 lines: add mount bones after the model is built |
+| `galacticproduction.js` | the build-list cache follows `db.typesVersion`. A design counts as its hull for locks and for named discounts (`Applicable_Unit_Types`) |
+| `combatmods.js`, `abilities.js` | a design counts as its hull for buffs and ability targets that name types (hero auras and the like) |
+| `galaxy.js` | player `designs` are saved and re-registered on load **before** planets and fleets resolve types. A new campaign clears them |
+| `spacemirror.js`, `spacebattleworker.js` | the battle thread loads its own copy of the game data, so active designs are sent with the start message and registered there |
+| `galactic.js` | 2 lines: attach the designer button to the galactic HUD |
+
+## Which hulls are designable
+
+Space-buildable non-squadron, non-hero, with at least one swappable weapon. Not `Cinematic_Object_Only`,
+`Tech_Level` ≤ 5, not locked with no way to unlock. That removes the story and tutorial copies (`CIN_`, `Fin_`,
+`Intro2_`, `MOV_`, `_E3`). **No per-player build limit**: limits are counted by type name, so the Executor is out for
+now. In-game, the list is also limited to the player's tech level and lock state (`designableHulls(player)`).
+
+## Slots and mounts
+
+- Swappable: laser/turbolaser, ion cannon, missile, torpedo, mass driver. Fixed: engines, shields, tractor beams,
+  fighter bays, gravity wells, special weapons.
+- Slot size = hull class (Corvette/other S, Frigate M, Capital L, Super XL). A weapon's size = the smallest hull it
+  comes from, and it fits slots and hulls of that size or bigger.
+- Only weapons from the designer's own faction's ships are offered (the catalog merges guns that behave the same).
+- Phase 1 finding: base-game hulls have almost no spare mount bones (`tools/shipbuilder-slots.mjs`). That's why
+  player-placed mounts exist.
+
+### Removed slots
+
+A removed slot (`slots[i] = null`) does **not** drop its hardpoint. Without its turret model the hull shows the bare
+socket, which is how the game shows a destroyed hardpoint, and players read it as battle damage. Instead the slot
+gets an inert placeholder: a variant of the stock hardpoint with `Type = HARD_POINT_DUMMY_ART`, no projectile, sound
+or tooltip, `Is_Targetable = No`, `Is_Destroyable = No`. It keeps the turret model, bones and decal. Its tonnage is
+freed like before. A true "plated over" look would need new art (the models have no cover mesh).
+
+## Hangar (fighter complement)
+
+- A hull has a hangar if it lists `Starting_Spawned_Units_Tech_N`. Its stock complement (lowest tier that has one)
+  sets the limits: **launch** = total active squadrons (ISD 3), **capacity** = active + reserve (ISD 15).
+- A design may set `hangar: [{ type, start, reserve }]` (omitted = stock). Each type appears once, needs at least 1
+  active, and the totals stay within launch and capacity.
+- Offered squadrons: the faction's, at or below the player's tech level, that the player can build **or** that a stock
+  ship or station of the faction carries. The Empire's TIE Fighter and Bomber can't be built at a shipyard in Forces of
+  Corruption, only flown from carriers.
+- Price: ± 25% (`HANGAR_COST_SHARE`) of each squadron's build cost × count, relative to the stock complement. A stock
+  hangar keeps the stock price.
+- Built type: tier 0 gets the design's rows, and tiers 1–5 are blanked, so the stock complement never comes back with
+  tech. The sim (`spawnList`), model preloading and auto-resolve/galactic strength (`startingSpawns`) all read these
+  fields, so nothing else needed changing.
+- A design needs at least one weapon **or** squadron: a gunless carrier is allowed.
+
+### Hangar ↔ guns
+
+- **Hangar size** is part of the design: `hangarSize: { launch, capacity }`. Bays = squadrons in space at once,
+  berths = squadrons carried. It weighs **10 t per bay + 4 t per berth**. Omitted = the stock hangar (or none).
+- The hull's budget includes its stock hangar (capacity = stock weapons × 1.10 + stock hangar tonnage). The ISD's
+  3 bays / 15 berths are 90 t, so **No hangar** frees 90 t for guns (about two more turbolaser batteries) and lowers the
+  price.
+- Any hull can **add** a hangar, up to a cap by class: S 1/3, M 2/8, L 4/20, XL 8/40 (or its stock hangar if bigger).
+  It must also have somewhere to launch from. Squadrons only leave from a live `HARD_POINT_FIGHTER_BAY` (`sim.js`),
+  so a hull without a stock bay needs a **Hangar bay** placed on it, like a placed mount (purple marker). The
+  placed bay copies a fighter-bay hardpoint (`bayTemplate`: own carrier first, then any carrier, stations last). It
+  can be shot off, and then no more fighters launch. A first hangar starts at 1 bay / 3 berths (`starterHangar`).
+- A shrunken stock hangar drops the stock complement rather than overfilling.
+- Tested: Mon Calamari + placed bay + Y-Wings launches in battle and stops when the bay dies. The ISD without a hangar
+  is cheaper and fits two more batteries.
+
+### Only researched hulls
+
+The designer lists a hull only if the player could build it now: not locked, initially-locked ones unlocked, and **not
+in `disabledTypes`**, which is how mods such as Awakening of the Clone Wars grey out unresearched ships. Every list
+check (build bar greying, production locks, AI) treats a design as its hull (`typeListed`, `designHull` in
+`gamedata.js`). The dev page (`shipbuilder-dev.html?faction=…&tech=…`) plays a player who has researched everything
+up to `tech`.
+
+## Balancing (tonnage budget) — first pass
+
+- Weapon tonnage = DPS × range factor (0.75–1.25) + health ÷ 50, minimum 1.
+- Hull capacity = stock tonnage × 1.10.
+- Placed mount = weapon tonnage × arc factor (0.75 + 0.5 × arc/360: 90° ×0.875, 180° ×1.0, 360° ×1.25) + overhead
+  of 3% of capacity (minimum 4 t). At most 12 mounts.
+- Cost = 50% bare hull + the rest per tonne at the stock rate. A stock loadout costs exactly the stock price. Build
+  time scales with cost.
+- Effect: a stock ISD has 25 t spare (enough for one small mount). Bigger additions mean giving something up.
+- To tune: missiles and torpedoes come out very light (their damage may sit in fields the DPS formula doesn't read).
+  Headroom per hull class.
+
+## Systems: shields, armor, engines
+
+`systems: { shields, armor, engines }`, levels −2…+3. Each level is ±15% for shields (`Shield_Points`,
+`Shield_Refresh_Rate`) and armor (`Tactical_Health` **and every hardpoint's `Health`**, because a hardpoint-driven hull
+like the ISD lives and dies by its hardpoints), and ±10% for engines (`Max_Speed`, `Max_Rate_Of_Turn`, `Max_Thrust`).
+A level weighs 6% of the hull's stock weapon tonnage, and stripping one frees the same. A system the hull lacks
+(engines on a station, shields on a shieldless hull) can't be changed. Armor on reused stock hardpoints goes through
+`…_ARnn` variants.
+
+**Combat rating.** Auto-resolve and the AI rate units by `AI_Combat_Power`, which a design would otherwise copy from
+its hull. A design sets it to stock × strength, where strength = ½ × (firepower ÷ stock) + ½ × (durability ÷ stock)
+and durability = (hull + hardpoint health) × armor + shields × shield level. The editor shows it as "Combat rating".
+
+## Ability modules
+
+`abilities: ["DONOR_TYPE:KIND", …]` (omitted = the hull's own). The catalog is every activated ability on the
+faction's researched ships: Boost engines, Boost shields, Power to weapons (each ship's version, with its own
+multipliers), Missile shield, Point defense, Full salvo, Cluster bomb, Leech shields, Stealth, Self-destruct, Tractor
+beam, Gravity well. **Tractor beam and gravity well need the hull's own hardware** (a tractor or gravity-well
+hardpoint). At most 2 (or the hull's stock count if higher), each kind once. An ability added beyond stock weighs 8%
+of the stock weapon tonnage, and dropping one frees it. The design's type gets its own `Unit_Abilities_Data` and
+`Abilities` blocks: the hull's passive specs (upgrades, auras) plus the chosen `Unit_Ability` nodes and their specs.
+The parsed XML nodes are shared, never copied or changed.
+
+## Placed mount models
+
+A placed weapon shows the **battery model it comes with** (its stock hardpoint's `Model_To_Attach`, plus its turret
+and barrel bones), not a muzzle only. Stock models are built for their own ship's `Scale_Factor`, so the mount bone
+carries `s` = source scale ÷ this hull's scale and the part is drawn through the bone's matrix. Aim is unaffected:
+`frameOf` normalizes axes. Ship battery models are shaped for their own hull, so on another hull they're an
+approximation. Weapons whose stock hardpoint has no model (corvette lasers) stay muzzle-only.
+
+## Component research
+
+The designer's palette (`componentCatalog(faction, player)`), the ability catalog and the hangar's squadrons come
+only from **hulls and squadrons the player can build now**. That covers tech level, locks, story unlocks and
+`disabledTypes`, which is how mods grey out unresearched units. So component research follows whatever research the
+game or mod uses, with no mod-specific code. Validation stays faction-wide, so a saved design stays valid if a mod
+later disables something. A dedicated research tree can replace or extend `designableHulls(player)` later.
+
+## Refits
+
+`shiprefit.js`. At a planet you own, any ship in orbit (not travelling) can be refitted into another variant of its
+hull that the planet can build now: the stock ship or one of your designs. The planet's **station** can be refitted
+into a station design of its own level, or back to stock. It costs max(0, new − old price) + 10% of the new price,
+with planet discounts, and takes 50% of the new build time. It runs as a production job (`q.refit = { nid | station,
+from }`) and is saved like any job. On completion `stepProduction` changes the ship's type (found by `nid`) or the
+planet's `station`. If the ship has left orbit or died, the job is refunded. Refits are reported in
+`completed.refits`, not as production (no "produced" story events), and logged as "X refitted as Y". UI: the
+**Refits** tab in the designer lists every candidate with a target dropdown, cost, time and a Refit button.
+
+## Space stations
+
+The galactic starbase levels (`DUMMY_STAR_BASE`, `Base_Level`, `Build_Tab_Space_Station`) are designable like ships
+(`isDesignableStation`). A station design is offered in the space build tab **beside the stock station of its level**
+when that level is the planet's next upgrade, so the planet upgrades into whichever the player picks. Station slots
+are size XL (anything fits), and station-only batteries join the catalog as XL, so they fit stations only. Garrison
+**ships** (a star base's Tartans and Acclamators) stay as stock. The garrison's **squadrons** are the hangar, with
+bays only, because a station replaces its squadrons forever (reserve −1, shown as ∞). Engines don't apply. Existing
+stations can be refitted (above).
+
+## Ground designer — shelved
+
+Shelved on 2026-12-04 (it needs a lot more before it is ready). Everything is in `shelved/ground-designer/`; see its README.
+
+## Tests
+
+- `tools/test-shipdesign.mjs`: slots, stock price/time, swapped-slot geometry, validation, register/unregister.
+- `tools/test-shipdesign-battle.mjs`: headless space battle. Swapped guns fire from the old mounts. A placed mount
+  sits exactly where it was placed and fires. Budget and faction rules hold.
+- `tools/test-shipdesign-galaxy.mjs`: a real campaign. The design is in Kuat's build list and queues with the same
+  planet discount as the stock ISD. Save/load keeps the design and the queued ship. A new campaign forgets it.
+- Checked by hand in Edge, in a real Rebel campaign: the button opens the designer, the galaxy pauses, a saved design
+  appears in the build bar at Naboo, Kamino and Mon Calamari, and the galaxy resumes on close.
+- Full suite: 216 pass. 2 fail on the untouched upstream code too (`test-planet-portraits`, `test-tactical-movies`:
+  they need a browser).
+
+## Not done yet
+
+0. Hangar: per-tech-level complements. Balance check on the 10 t / 4 t hangar weights.
+
+1. **Multiplayer:** the button is disabled in network games. Designs need to go out as a lockstep command so every
+   client registers the same type, and the order of `db.types` iteration should be checked for lockstep safety.
+2. **AI designs:** the AI never designs ships. It does fight player designs.
+3. **Battle in the worker, end to end:** the hook is in place and the sim is tested headless, but a galactic battle
+   with a design hasn't been played through in the browser yet.
+4. **Mount visuals:** battery models are hull-shaped, so a generic per-faction turret set (new art) would look better.
+5. **Moving a mount:** for now it's remove and re-place.
+7. Station garrison **ships** editable (needs a rule for what a ship slot weighs). AI picking station designs.
+8. A dedicated research tree for components (see "Component research").
+6. Tuning (above). Build-limited hulls (Executor). Encyclopedia text for designs.

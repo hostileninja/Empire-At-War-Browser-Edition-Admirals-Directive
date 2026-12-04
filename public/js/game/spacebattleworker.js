@@ -27,6 +27,7 @@ import { loadSpaceBrain } from './spacebrain.js';
 import { placeSpecialWeapons, specialWeaponSource } from './superweapon.js';
 import { InstantRules } from './instantrules.js';
 import { campaignBattle } from './spacecampaignworker.js';
+import { registerDesigns } from './shipdesign.js';
 
 keepPositionsOnly();
 
@@ -130,6 +131,7 @@ async function setUp(m, events) {
     t = n;
   };
   await loadGameData(() => {}, { language: m.language });
+  registerDesigns(m.designs); // ship builder designs live in the page's data; this thread loaded its own
   lap('data');
   const map = m.map
     ? { ...m.map, objects: m.map.objects.map(o => ({ ...o, type: db.type(o.type) })).filter(o => o.type) }

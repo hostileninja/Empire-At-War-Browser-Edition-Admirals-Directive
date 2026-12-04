@@ -1,0 +1,939 @@
+// Ship builder: turns a player's design (a base hull plus a component in each slot) into ordinary game types.
+// A design becomes a variant of its hull (`parent` = the hull type), and each filled slot becomes a variant of the
+// chosen component's template hardpoint that keeps the slot's own model, bones and fire arc. Once registered, the
+// production queue, battles and auto-resolve treat the design like any other unit.
+// See docs/shipbuilder/DESIGN.md.
+import { db, ObjType, registerRuntimeTypes, unregisterRuntimeTypes } from '../gamedata.js';
+import { XNode } from '../xml.js';
+// A design is a ship or station (hull) or a ground company (kind: 'ground', base).
+export const isGround = design => design?.kind === 'ground'; // ground designer is shelved (shelved/ground-designer)
+
+const up = s =>
+  String(s || '')
+    .trim()
+    .toUpperCase();
+
+// Hardpoint types a player can swap. Engines, shield generators, fighter bays, tractor beams, gravity wells and
+// special weapons stay as they are in v1 (abilities and scripts depend on them).
+export const SWAPPABLE = new Set([
+  'HARD_POINT_WEAPON_LASER',
+  'HARD_POINT_WEAPON_ION_CANNON',
+  'HARD_POINT_WEAPON_MISSILE',
+  'HARD_POINT_WEAPON_TORPEDO',
+  'HARD_POINT_WEAPON_MASS_DRIVER'
+]);
+
+// Fields that describe where a hardpoint sits on its hull. They belong to the slot, not to the component.
+const SLOT_FIELDS = [
+  'Model_To_Attach',
+  'Attachment_Bone',
+  'Collision_Mesh',
+  'Damage_Decal',
+  'Damage_Particles',
+  'Fire_Bone_A',
+  'Fire_Bone_B',
+  'Turret_Bone_Name',
+  'Barrel_Bone_Name',
+  'Fire_Cone_Width',
+  'Fire_Cone_Height'
+];
+
+// Capacity left over a stock loadout, so a design can upgrade a little without dropping anything.
+export const HULL_HEADROOM = 0.1;
+// Share of a stock ship's price that is the bare hull; the rest is spread over its swappable weapons by tonnage.
+export const BARE_HULL_SHARE = 0.5;
+
+export const SIZE_ORDER = ['S', 'M', 'L', 'XL'];
+// A readable name for a weapon with no Tooltip_Text: HARD_POINT_WEAPON_MASS_DRIVER -> Mass Driver.
+const typeLabel = type =>
+  String(type || 'Weapon')
+    .trim()
+    .replace(/^HARD_POINT_(WEAPON_)?/i, '')
+    .toLowerCase()
+    .replace(/(^|_)([a-z])/g, (m, s, c) => (s ? ' ' : '') + c.toUpperCase());
+// A weapon's display name: its tooltip text, or a readable form of its hardpoint type.
+export const componentLabel = h => (h && db.t(h.str('Tooltip_Text'))) || typeLabel(h?.str('Type'));
+export function hullSize(type) {
+  if (type.behaviors().has('DUMMY_STAR_BASE')) return 'XL'; // stations mount anything
+  const c = type.categories();
+  if (c.has('SUPER')) return 'XL';
+  if (c.has('CAPITAL')) return 'L';
+  if (c.has('FRIGATE')) return 'M';
+  return 'S';
+}
+
+const avgRecharge = h => {
+  const lo = h.num('Fire_Min_Recharge_Seconds', 1),
+    hi = h.num('Fire_Max_Recharge_Seconds', lo);
+  return Math.max(0.1, (lo + hi) / 2);
+};
+
+// Damage per second against an unshielded, unarmored target: projectile damage × pulses ÷ recharge.
+export function componentDps(h) {
+  const proj = db.type(h.str('Fire_Projectile_Type'));
+  const dmg = proj ? proj.num('Projectile_Damage', 0) : 0;
+  return (dmg * Math.max(1, h.num('Fire_Pulse_Count', 1))) / avgRecharge(h);
+}
+
+// Tonnage: firepower plus a share for the hardpoint's own health, with range as a modest multiplier.
+export function componentTonnage(h) {
+  const range = h.num('Fire_Range_Distance', 1000);
+  const t = componentDps(h) * (0.75 + 0.25 * Math.min(2, range / 1000)) + h.num('Health', 0) / 50;
+  return Math.max(1, Math.round(t));
+}
+
+// Components with identical behavior (the same gun mounted left and right) collapse into one catalog entry.
+export const componentKey = h => signature(h);
+const signature = h =>
+  [
+    'Type',
+    'Fire_Projectile_Type',
+    'Fire_Pulse_Count',
+    'Fire_Pulse_Delay_Seconds',
+    'Fire_Min_Recharge_Seconds',
+    'Fire_Max_Recharge_Seconds',
+    'Fire_Range_Distance',
+    'Health'
+  ]
+    .map(k => up(h.str(k)))
+    .join('|');
+
+export const isDesignableHull = t =>
+  t.num('Build_Cost_Credits', 0) > 0 &&
+  t.bool('Build_Tab_Space_Units') &&
+  !!t.str('Space_Model_Name') &&
+  !t.list('Squadron_Units').length &&
+  !t.bool('Is_Named_Hero') &&
+  // Story, tutorial and cinematic copies (CIN_, Fin_, Intro2_, Tech_Level 9/10/99, locked for good) are not real hulls.
+  !t.bool('Cinematic_Object_Only') &&
+  t.num('Tech_Level', 0) <= 5 &&
+  !(t.bool('Build_Initially_Locked') && !t.bool('Build_Can_Be_Unlocked_By_Slicer')) &&
+  !t.str('Ship_Design_Id') &&
+  // Per-player build limits are counted by type name, so a design would escape its hull's limit. Not in v1.
+  t.num('Build_Limit_Current_Per_Player', -1) < 0 &&
+  t.num('Build_Limit_Lifetime_Per_Player', -1) < 0 &&
+  t.list('HardPoints').some(n => SWAPPABLE.has(up(db.hardpoint(n)?.str('Type'))));
+
+// Space stations (the galactic starbase levels): designed like ships. A station design is offered in the build bar
+// next to the stock station of its level, so a planet upgrades into whichever the player picks.
+export const isStation = t => !!t && t.behaviors().has('DUMMY_STAR_BASE') && t.num('Base_Level', 0) > 0;
+export const isDesignableStation = t =>
+  isStation(t) &&
+  t.num('Build_Cost_Credits', 0) > 0 &&
+  t.bool('Build_Tab_Space_Station') &&
+  !!t.str('Space_Model_Name') &&
+  !t.bool('Cinematic_Object_Only') &&
+  t.num('Tech_Level', 0) <= 5 &&
+  !(t.bool('Build_Initially_Locked') && !t.bool('Build_Can_Be_Unlocked_By_Slicer')) &&
+  !t.str('Ship_Design_Id') &&
+  t.list('HardPoints').some(n => SWAPPABLE.has(up(db.hardpoint(n)?.str('Type'))));
+export const isDesignable = t => isDesignableHull(t) || isDesignableStation(t);
+
+// A hull's slots, in its HardPoints order. Locked slots keep their stock hardpoint.
+export function hullSlots(hull) {
+  const size = hullSize(hull);
+  return hull
+    .list('HardPoints')
+    .map(name => db.hardpoint(name))
+    .filter(Boolean)
+    .map((h, index) => ({
+      index,
+      stock: h.name,
+      type: up(h.str('Type')),
+      size,
+      locked: !SWAPPABLE.has(up(h.str('Type'))),
+      tonnage: SWAPPABLE.has(up(h.str('Type'))) ? componentTonnage(h) : 0
+    }));
+}
+
+// Weapons a faction can fit: every swappable hardpoint on hulls that faction can build, one entry per behavior.
+// Size is that of the hull the weapon comes from; a component fits a slot of its own size or larger.
+// With a player, only weapons of hulls that player can build right now: component research follows whatever research
+// the game or mod gates its ships with (tech levels, slicers, story unlocks, mod research trees). Designs already
+// saved stay valid if that later changes (validation is faction-wide; only the designer's palette narrows).
+export function componentCatalog(faction, player = null) {
+  const out = new Map();
+  const known = player ? new Set(designableHulls(player)) : null;
+  for (const t of db.types.values()) {
+    if (!isDesignable(t) || !t.list('Affiliation').some(n => up(n) === up(faction))) continue;
+    if (known && !known.has(t)) continue;
+    const size = hullSize(t);
+    for (const name of t.list('HardPoints')) {
+      const h = db.hardpoint(name);
+      if (!h || !SWAPPABLE.has(up(h.str('Type')))) continue;
+      const key = signature(h);
+      const have = out.get(key);
+      if (!have || SIZE_ORDER.indexOf(size) < SIZE_ORDER.indexOf(have.size))
+        out.set(key, {
+          id: h.name,
+          type: up(h.str('Type')),
+          label: componentLabel(h),
+          from: db.t(t.str('Text_ID')) || t.name, // the stock ship it comes from, to tell same-named guns apart
+          size: have ? SIZE_ORDER[Math.min(SIZE_ORDER.indexOf(size), SIZE_ORDER.indexOf(have.size))] : size,
+          tonnage: componentTonnage(h),
+          dps: componentDps(h),
+          range: h.num('Fire_Range_Distance', 0),
+          health: h.num('Health', 0)
+        });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.type.localeCompare(b.type) || a.tonnage - b.tonnage);
+}
+
+// ---- Player-placed mounts ----
+// A mount is a weapon the player put anywhere on the hull: { p: [x, y, z] in model space, yaw, pitch (degrees, the
+// direction its fire arc is centered on), arc (degrees, 30–360), component: hardpoint name }.
+// It has no turret model in v1 (muzzle only). It costs the weapon's tonnage scaled by its arc, plus a fixed overhead
+// per mount, so many tiny guns don't beat a few real batteries.
+export const MAX_MOUNTS = 12;
+export const MIN_ARC = 30;
+export const mountOverhead = capacity => Math.max(4, Math.round(capacity * 0.03));
+export const arcFactor = arc => 0.75 + 0.5 * (Math.min(360, Math.max(MIN_ARC, arc)) / 360);
+export const mountTonnage = (h, arc = 180) => Math.max(1, Math.round(componentTonnage(h) * arcFactor(arc)));
+
+// The size of a component: the smallest designable hull it is mounted on in the stock game.
+let sizeBySignature = null;
+function catalogEntry(h) {
+  if (!sizeBySignature) {
+    sizeBySignature = new Map();
+    for (const t of db.types.values()) {
+      if (!isDesignable(t)) continue;
+      const size = hullSize(t);
+      for (const name of t.list('HardPoints')) {
+        const x = db.hardpoint(name);
+        if (!x || !SWAPPABLE.has(up(x.str('Type')))) continue;
+        const k = signature(x),
+          have = sizeBySignature.get(k);
+        if (!have || SIZE_ORDER.indexOf(size) < SIZE_ORDER.indexOf(have)) sizeBySignature.set(k, size);
+      }
+    }
+  }
+  return { size: sizeBySignature.get(signature(h)) || 'S' };
+}
+
+// ---- Hangar (fighter complement) ----
+// A carrier hull lists squadrons in Starting_Spawned_Units_Tech_N (in space at once) and Reserve_Spawned_Units_Tech_N
+// (replacements as they die). A design may replace that with `hangar: [{ type, start, reserve }]`. The stock ship
+// sets the limits: launch = its total active squadrons, capacity = its total squadrons (active + reserve).
+// The price moves by HANGAR_COST_SHARE of each squadron's build cost, relative to the stock complement.
+export const HANGAR_COST_SHARE = 0.25;
+const SPAWN_TIERS = 6;
+const spawnPairs = (t, prefix) => {
+  for (let n = 0; n < SPAWN_TIERS; n++) {
+    const rows = t.tuples(prefix + n);
+    if (!rows.length) continue;
+    const out = [];
+    for (const row of rows) for (let i = 0; i + 1 < row.length; i += 2) out.push([row[i], parseInt(row[i + 1], 10) || 0]);
+    return out;
+  }
+  return [];
+};
+
+// The stock complement of a hull (its lowest tech tier that has one), or null if it carries no fighters.
+export function hullHangar(hull) {
+  const start = spawnPairs(hull, 'Starting_Spawned_Units_Tech_'),
+    reserve = spawnPairs(hull, 'Reserve_Spawned_Units_Tech_');
+  if (!start.length) return null;
+  const all = start
+    .filter(([n]) => db.type(n))
+    .map(([n, s]) => ({ type: db.type(n).name, start: s, reserve: reserve.find(r => up(r[0]) === up(n))?.[1] || 0 }));
+  // Ships in a garrison (a station's Tartans and Acclamators) are not hangar squadrons: kept as they are, outside the
+  // bays and berths.
+  const fixed = all.filter(e => !isSquadron(db.type(e.type)));
+  const stock = all.filter(e => isSquadron(db.type(e.type)));
+  // Stations keep replacing their squadrons forever (reserve -1): their hangar has bays but no berth limit.
+  const unlimited = stock.some(e => e.reserve < 0);
+  if (!stock.length) return fixed.length ? { stock: [], fixed, launch: 0, capacity: 0, unlimited } : null;
+  const launch = stock.reduce((a, e) => a + e.start, 0);
+  return {
+    stock,
+    fixed,
+    unlimited,
+    launch,
+    capacity: unlimited ? launch : stock.reduce((a, e) => a + e.start + e.reserve, 0)
+  };
+}
+
+export const isSquadron = t =>
+  !!t &&
+  t.list('Squadron_Units').length > 0 &&
+  t.num('Build_Cost_Credits', 0) > 0 &&
+  !t.bool('Is_Named_Hero') &&
+  !t.bool('Cinematic_Object_Only') &&
+  t.num('Tech_Level', 0) <= 5;
+
+// Squadrons some stock ship or station of a faction carries. Several of them (the Empire's TIE Fighter and Bomber in
+// Forces of Corruption) can't be built at a shipyard at all, only flown off carriers, so a hangar may still hold them.
+const carriedBy = new Map();
+function carriedSquadrons(faction) {
+  const k = up(faction);
+  if (!carriedBy.has(k)) {
+    const out = new Set();
+    for (const t of db.types.values()) {
+      if (t.str('Ship_Design_Id') || t.bool('Cinematic_Object_Only') || !t.list('Affiliation').some(a => up(a) === k)) continue;
+      for (let n = 0; n < SPAWN_TIERS; n++)
+        for (const p of ['Starting_Spawned_Units_Tech_', 'Reserve_Spawned_Units_Tech_'])
+          for (const row of t.tuples(p + n)) for (let i = 0; i < row.length; i += 2) out.add(up(row[i]));
+    }
+    carriedBy.set(k, out);
+  }
+  return carriedBy.get(k);
+}
+
+// Squadrons a player can put in a hangar: their faction's, at or below their tech level, that they can either build
+// or that their stock carriers already fly.
+export function availableSquadrons(player) {
+  const has = (list, t) => (list || []).some(n => up(n) === up(t.name));
+  const carried = carriedSquadrons(player.faction);
+  return [...db.types.values()]
+    .filter(
+      t =>
+        isSquadron(t) &&
+        t.list('Affiliation').some(a => up(a) === up(player.faction)) &&
+        t.num('Tech_Level', 0) <= (player.tech ?? 99) &&
+        !has(player.lockedTypes, t) &&
+        !has(player.disabledTypes, t) && // not yet researched (mods grey these out)
+        (carried.has(up(t.name)) || !(t.bool('Build_Initially_Locked') && !has(player.unlockedTypes, t)))
+    )
+    .sort((a, b) => a.num('Build_Cost_Credits', 0) - b.num('Build_Cost_Credits', 0));
+}
+
+const hangarValue = list =>
+  (list || []).reduce((a, e) => a + (e.start + Math.max(0, e.reserve)) * (db.type(e.type)?.num('Build_Cost_Credits', 0) || 0), 0) *
+  HANGAR_COST_SHARE;
+
+// Hangar size is part of the design: `hangarSize: { launch, capacity }` — bays (squadrons in space at once) and
+// berths (squadrons carried in all). It weighs tonnage, so a carrier can trade its hangar for guns and a gunship can
+// give up guns for a hangar. A stock hangar is already in the hull's budget (see designStats).
+export const HANGAR_BAY_TONS = 10;
+export const HANGAR_BERTH_TONS = 4;
+const HANGAR_MAX = { S: [1, 3], M: [2, 8], L: [4, 20], XL: [8, 40] };
+export const hangarTons = size => (size ? size.launch * HANGAR_BAY_TONS + size.capacity * HANGAR_BERTH_TONS : 0);
+
+export const isBay = h => up(h?.str('Type')) === 'HARD_POINT_FIGHTER_BAY';
+// The largest hangar a hull may get: its size class's, or its stock one if that is bigger.
+export function hangarLimits(hull) {
+  const stock = hullHangar(hull),
+    [l, c] = HANGAR_MAX[hullSize(hull)];
+  return {
+    stock,
+    launch: Math.max(l, stock?.launch || 0),
+    capacity: Math.max(c, stock?.capacity || 0),
+    // a stock fighter bay to launch from; hulls without one need a placed "hangar bay" mount
+    stockBay: hull.list('HardPoints').some(n => isBay(db.hardpoint(n)))
+  };
+}
+
+// The fighter-bay hardpoint a placed hangar bay copies: one from the faction's own carriers if it has any.
+// Prefers a ship's bay over a station's (station bays are built to take far more punishment): the faction's own
+// carriers first, then any faction's carrier, then the faction's stations.
+export function bayTemplate(faction) {
+  const ranked = [];
+  for (const t of db.types.values()) {
+    const ship = isDesignableHull(t);
+    if (!ship && !hullHangar(t)) continue;
+    const mine = !faction || t.list('Affiliation').some(a => up(a) === up(faction));
+    const rank = ship && mine ? 0 : ship ? 1 : mine ? 2 : 3;
+    for (const n of t.list('HardPoints')) {
+      const h = db.hardpoint(n);
+      if (isBay(h)) ranked.push([rank, h]);
+    }
+  }
+  ranked.sort((a, b) => a[0] - b[0]);
+  return ranked[0]?.[1] || null;
+}
+// The hangar a hull gets when the player first adds one: the smallest that launches anything.
+export const starterHangar = hull => {
+  const lim = hangarLimits(hull);
+  return { launch: Math.min(1, lim.launch), capacity: Math.min(3, lim.capacity) };
+};
+
+// Checks a design's hangar; returns its size, tonnage and the complement it would fly.
+export function hangarStats(design, hull) {
+  const lim = hangarLimits(hull),
+    h = lim.stock;
+  const problems = [];
+  const stockSize = h ? { launch: h.launch, capacity: h.capacity } : { launch: 0, capacity: 0 };
+  const asked = design.hangarSize ?? stockSize;
+  // a station hangar has bays only: its squadrons are replaced forever, so berths follow the bays
+  const size = h?.unlimited ? { launch: asked.launch, capacity: asked.launch } : asked;
+  const out = (list, extra = {}) => ({
+    list,
+    launch: list.reduce((a, e) => a + (e.start || 0), 0),
+    carried: list.reduce((a, e) => a + (e.start || 0) + Math.max(0, e.reserve || 0), 0),
+    size,
+    limits: lim,
+    tons: hangarTons(size),
+    stockTons: hangarTons(stockSize),
+    problems,
+    hangar: h,
+    ...extra
+  });
+  if (![size.launch, size.capacity].every(n => Number.isInteger(n) && n >= 0)) {
+    problems.push('Hangar: bad size');
+    return out([], { value: 0, delta: 0 });
+  }
+  if (size.launch > lim.launch) problems.push(`Hangar: at most ${lim.launch} bays on this hull`);
+  if (size.capacity > lim.capacity) problems.push(`Hangar: at most ${lim.capacity} berths on this hull`);
+  if (size.launch > size.capacity) problems.push('Hangar: more bays than berths');
+  if (size.capacity > 0 && size.launch === 0) problems.push('Hangar: berths need at least one bay to launch from');
+  const bays = lim.stockBay || (design.mounts || []).some(m => isBay(db.hardpoint(m.component)));
+  if (size.launch > 0 && !bays) problems.push('Hangar: place a hangar bay on the hull for the fighters to launch from');
+  // The complement: the design's own, or the stock one while it still fits.
+  const fitsStock = h && h.launch <= size.launch && h.capacity <= size.capacity;
+  const list = design.hangar ?? (fitsStock ? h.stock : []);
+  list.forEach((e, i) => {
+    const t = db.type(e.type);
+    const bad = why => problems.push(`Hangar ${i + 1}: ${why}`);
+    if (!isSquadron(t)) return bad(`${e.type} is not a squadron`);
+    if (design.owner && !t.list('Affiliation').some(a => up(a) === up(design.owner))) return bad(`${design.owner} does not fly ${t.name}`);
+    if (!Number.isInteger(e.start) || !Number.isInteger(e.reserve) || e.start < 0 || (e.reserve < 0 && !(h?.unlimited && e.reserve === -1)))
+      return bad('bad count');
+    if (e.start < 1) return bad('needs at least one active squadron (reserves only replace active ones)');
+  });
+  if (new Set(list.map(e => up(e.type))).size !== list.length) problems.push('Hangar: each squadron type once');
+  const r = out(list);
+  if (r.launch > size.launch) problems.push(`Hangar: ${r.launch} active squadrons, the bays launch ${size.launch}`);
+  if (!h?.unlimited && r.carried > size.capacity) problems.push(`Hangar: ${r.carried} squadrons, room for ${size.capacity}`);
+  r.value = hangarValue(list);
+  r.delta = r.value - hangarValue(h?.stock);
+  return r;
+}
+
+// Whether a faction's catalog has a weapon that behaves like this hardpoint. No owner (a test or tool): anything goes.
+const factionSignatures = new Map();
+function factionHas(owner, h) {
+  if (!owner) return true;
+  const k = up(owner);
+  if (!factionSignatures.has(k)) factionSignatures.set(k, new Set(componentCatalog(owner).map(c => signature(db.hardpoint(c.id)))));
+  return factionSignatures.get(k).has(signature(h));
+}
+
+export const fits = (component, slot) => !slot.locked && SIZE_ORDER.indexOf(component.size ?? 'S') <= SIZE_ORDER.indexOf(slot.size);
+
+// Price, build time and tonnage of a design. A stock loadout reproduces the stock ship's price and time exactly.
+// The model a placed mount shows: the weapon's own battery (Model_To_Attach of its stock hardpoint), and the scale
+// that keeps it its real size on this hull (stock models are built for their own ship's Scale_Factor).
+const sourceHulls = new Map();
+export function mountLook(component, hull) {
+  const model = component?.str('Model_To_Attach') || '';
+  if (!model) return { model: '', scale: 1 };
+  if (!sourceHulls.has(component.name)) {
+    let src = null;
+    for (const t of db.types.values())
+      if (t.str('Space_Model_Name') && t.list('HardPoints').some(n => up(n) === up(component.name))) {
+        src = t;
+        if (isDesignableHull(t)) break;
+      }
+    sourceHulls.set(component.name, src);
+  }
+  const src = sourceHulls.get(component.name);
+  const scale = src ? src.num('Scale_Factor', 1) / Math.max(1e-6, hull.num('Scale_Factor', 1)) : 1;
+  return { model, scale: Math.round(scale * 1000) / 1000 };
+}
+
+// ---- Ability modules ----
+// A ship's activated abilities are Unit_Ability nodes (in Unit_Abilities_Data), some naming a spec node in Abilities
+// (GUI_Activated_Ability_Name). A design may set `abilities: [key]` (omitted = the hull's own), each key
+// "DONOR_TYPE:KIND" picking one from a ship of the faction. The design's type then carries its own two blocks:
+// the hull's passive specs, plus the chosen Unit_Ability nodes and their specs (the parsed XML nodes are shared).
+// An ability added beyond the hull's own weighs ABILITY_TON_SHARE of its weapon tonnage; removing one frees as much.
+export const ABILITY_TON_SHARE = 0.08;
+export const MAX_ABILITIES = 2;
+// Abilities that work through a piece of hardware only some hulls have.
+const ABILITY_NEEDS = { TRACTOR_BEAM: 'HARD_POINT_TRACTOR_BEAM', INTERDICT: 'HARD_POINT_GRAVITY_WELL' };
+const ABILITY_LABELS = {
+  TURBO: 'Boost engines',
+  DEFEND: 'Boost shields',
+  POWER_TO_WEAPONS: 'Power to weapons',
+  MISSILE_SHIELD: 'Missile shield',
+  LASER_DEFENSE: 'Point defense',
+  FULL_SALVO: 'Full salvo',
+  CLUSTER_BOMB: 'Cluster bomb',
+  LEECH_SHIELDS: 'Leech shields',
+  STEALTH: 'Stealth',
+  SELF_DESTRUCT: 'Self-destruct',
+  TRACTOR_BEAM: 'Tractor beam',
+  INTERDICT: 'Gravity well'
+};
+const unitAbilities = t => t.sub('Unit_Abilities_Data').flatMap(b => b.all('Unit_Ability'));
+const specOf = (t, ua) => {
+  const n = up(ua.val('GUI_Activated_Ability_Name'));
+  return n
+    ? t
+        .sub('Abilities')
+        .flatMap(b => b.children)
+        .find(s => up(s.attrs?.Name) === n) || null
+    : null;
+};
+const abilityEntry = (t, ua) => {
+  const kind = up(ua.val('Type'));
+  return {
+    key: `${up(t.name)}:${kind}`,
+    kind,
+    label: ABILITY_LABELS[kind] || kind.replace(/_/g, ' ').toLowerCase(),
+    from: db.t(t.str('Text_ID')) || t.name,
+    needs: ABILITY_NEEDS[kind] || null,
+    ua,
+    spec: specOf(t, ua)
+  };
+};
+// The hull's own activated abilities.
+export const hullAbilities = hull => unitAbilities(hull).map(ua => abilityEntry(hull, ua));
+// Abilities a faction (or a player: only from hulls researched now) can fit, one per kind and effect.
+export function abilityCatalog(faction, player = null) {
+  const known = player ? new Set(designableHulls(player)) : null;
+  const out = new Map();
+  for (const t of db.types.values()) {
+    if (!isDesignableHull(t) || !t.list('Affiliation').some(a => up(a) === up(faction))) continue;
+    if (known && !known.has(t)) continue;
+    for (const ua of unitAbilities(t)) {
+      const e = abilityEntry(t, ua);
+      const sig =
+        e.kind +
+        '|' +
+        ua
+          .all('Mod_Multiplier')
+          .map(m => m.text.replace(/\s+/g, ''))
+          .join(';');
+      if (!out.has(sig)) out.set(sig, e);
+    }
+  }
+  return [...out.values()].sort((a, b) => a.label.localeCompare(b.label));
+}
+export const abilityByKey = key => {
+  const [donor, kind] = String(key).split(':');
+  const t = db.type(donor);
+  const ua = t && unitAbilities(t).find(u => up(u.val('Type')) === up(kind));
+  return ua ? abilityEntry(t, ua) : null;
+};
+export const hasHardpointType = (hull, type) => hull.list('HardPoints').some(n => up(db.hardpoint(n)?.str('Type')) === type);
+
+// Checks a design's abilities; returns the entries it flies and the tonnage they add (or free).
+export function abilityStats(design, hull, perAbility) {
+  const stock = hullAbilities(hull),
+    problems = [];
+  if (design.abilities === undefined) return { list: stock, tons: 0, problems, changed: false };
+  const list = [];
+  for (const key of design.abilities) {
+    const e = abilityByKey(key);
+    if (!e) {
+      problems.push(`Ability ${key} not found`);
+      continue;
+    }
+    if (list.some(x => x.kind === e.kind)) problems.push(`${e.label}: only once`);
+    if (e.needs && !hasHardpointType(hull, e.needs))
+      problems.push(
+        `${e.label}: this hull has no ${e.needs
+          .replace(/^HARD_POINT_/, '')
+          .replace(/_/g, ' ')
+          .toLowerCase()}`
+      );
+    const donor = db.type(key.split(':')[0]);
+    if (design.owner && donor && !donor.list('Affiliation').some(a => up(a) === up(design.owner)))
+      problems.push(`${e.label}: not a ${design.owner} ability`);
+    list.push(e);
+  }
+  const cap = Math.max(MAX_ABILITIES, stock.length);
+  if (list.length > cap) problems.push(`At most ${cap} abilities`);
+  const isStock = e => stock.some(s => s.kind === e.kind && s.ua === e.ua);
+  // stations take no abilities beyond the ones they come with
+  if (isStation(hull) && list.some(e => !isStock(e))) problems.push('Stations cannot be given abilities');
+  const added = list.filter(e => !isStock(e)).length,
+    removed = stock.filter(s => !list.some(e => e.kind === s.kind && e.ua === s.ua)).length;
+  return { list, tons: (added - removed) * perAbility, problems, changed: true };
+}
+export const abilityTons = weaponTons => Math.max(2, Math.round(weaponTons * ABILITY_TON_SHARE));
+
+// ---- Systems: shields, armor, engines ----
+// `systems: { shields, armor, engines }`, each a level from SYSTEM_MIN (stripped, frees tonnage) to SYSTEM_MAX.
+// A level moves the stats by `step` of their stock value and weighs SYSTEM_TON_SHARE of the hull's stock weapon
+// tonnage. Armor also toughens every hardpoint, since a hardpoint-driven hull (the ISD) lives and dies by them.
+export const SYSTEMS = {
+  shields: { label: 'Shields', props: ['Shield_Points', 'Shield_Refresh_Rate'], step: 0.15, needs: 'Shield_Points' },
+  armor: { label: 'Armor', props: ['Tactical_Health'], step: 0.15, hardpoints: true },
+  engines: { label: 'Engines', props: ['Max_Speed', 'Max_Rate_Of_Turn', 'Max_Thrust'], step: 0.1, needs: 'Max_Speed' }
+};
+export const SYSTEM_MIN = -2;
+export const SYSTEM_MAX = 3;
+export const SYSTEM_TON_SHARE = 0.06;
+export const systemTons = weaponTons => Math.max(2, Math.round(weaponTons * SYSTEM_TON_SHARE));
+export const systemFactor = (key, level) => 1 + (level || 0) * SYSTEMS[key].step;
+// Whether a hull has the stat a system improves (a hull with no shields can't overcharge them).
+export const systemApplies = (hull, key) => !SYSTEMS[key].needs || hull.num(SYSTEMS[key].needs, 0) > 0;
+
+// The Health of every hardpoint the design flies (removed slots are inert: they don't count).
+function hardpointHealth(design, slots) {
+  let sum = 0;
+  for (const slot of slots) {
+    const pick = slot.locked ? slot.stock : design.slots?.[slot.index] === undefined ? slot.stock : design.slots[slot.index];
+    if (pick) sum += db.hardpoint(pick)?.num('Health', 0) || 0;
+  }
+  for (const m of design.mounts || []) sum += db.hardpoint(m.component)?.num('Health', 0) || 0;
+  return sum;
+}
+// Damage the ship soaks before it dies: hull + hardpoints (with armor) + shields (with shield level).
+function effectiveHealth(hull, design, slots) {
+  const a = systemFactor('armor', design.systems?.armor),
+    sh = systemFactor('shields', design.systems?.shields);
+  return (hull.num('Tactical_Health', 0) + hardpointHealth(design, slots)) * a + hull.num('Shield_Points', 0) * sh;
+}
+
+export function designStats(design) {
+  if (isGround(design)) return { error: 'The ground designer is shelved', problems: ['The ground designer is shelved'], valid: false };
+  const hull = db.type(design.hull);
+  if (!hull) return { error: 'Unknown hull ' + design.hull };
+  const slots = hullSlots(hull);
+  const hangar = hangarStats(design, hull);
+  // The budget: stock weapons plus headroom, plus the stock hangar (a carrier that drops it frees that tonnage).
+  const weaponTons = slots.reduce((s, x) => s + x.tonnage, 0);
+  const stockTons = weaponTons + hangar.stockTons || 1;
+  const capacity = Math.floor(weaponTons * (1 + HULL_HEADROOM)) + hangar.stockTons;
+  let tonnage = hangar.tons,
+    weapons = 0,
+    dps = 0;
+  const problems = [];
+  for (const slot of slots) {
+    if (slot.locked) continue;
+    const pick = design.slots?.[slot.index];
+    const id = pick === undefined ? slot.stock : pick;
+    if (id === null) continue; // left empty on purpose
+    const h = db.hardpoint(id);
+    if (!h || !SWAPPABLE.has(up(h.str('Type')))) {
+      problems.push(`Slot ${slot.index}: ${id} is not a fittable weapon`);
+      continue;
+    }
+    if (up(id) !== up(slot.stock)) {
+      if (!factionHas(design.owner, h)) problems.push(`Slot ${slot.index}: ${design.owner} has no ${h.name}`);
+      else if (!fits(catalogEntry(h), slot)) problems.push(`Slot ${slot.index}: ${h.name} is too big for it`);
+    }
+    tonnage += componentTonnage(h);
+    dps += componentDps(h);
+    weapons++;
+  }
+  const size = hullSize(hull),
+    overhead = mountOverhead(capacity);
+  const mounts = design.mounts || [];
+  if (mounts.length > MAX_MOUNTS) problems.push(`At most ${MAX_MOUNTS} placed mounts`);
+  mounts.forEach((m, i) => {
+    const h = db.hardpoint(m.component);
+    const bad = why => problems.push(`Mount ${i + 1}: ${why}`);
+    if (!Array.isArray(m.p) || m.p.length !== 3 || !m.p.every(Number.isFinite)) return bad('bad position');
+    // A hangar bay: where fighters launch from. Its weight is in the hangar size (bays and berths), not here.
+    if (isBay(h)) {
+      if (!hangar.size.launch) bad('a hangar bay with no hangar (give the hangar at least one bay)');
+      return;
+    }
+    if (!h || !SWAPPABLE.has(up(h.str('Type')))) return bad(`${m.component} is not a fittable weapon`);
+    if (!Number.isFinite(m.yaw ?? 0) || !Number.isFinite(m.pitch ?? 0)) return bad('bad facing');
+    const arc = m.arc ?? 180;
+    if (!(arc >= MIN_ARC && arc <= 360)) return bad(`arc must be ${MIN_ARC}–360°`);
+    if (!factionHas(design.owner, h)) return bad(`${design.owner} has no ${h.name}`);
+    const comp = catalogEntry(h);
+    if (SIZE_ORDER.indexOf(comp.size) > SIZE_ORDER.indexOf(size)) return bad('too big for this hull');
+    tonnage += mountTonnage(h, arc) + overhead;
+    dps += componentDps(h);
+    weapons++;
+  });
+  problems.push(...hangar.problems);
+  // abilities
+  const perAbility = abilityTons(weaponTons);
+  const abilities = abilityStats(design, hull, perAbility);
+  problems.push(...abilities.problems);
+  tonnage += abilities.tons;
+  // systems
+  const perSystem = systemTons(weaponTons);
+  const systems = {};
+  for (const key of Object.keys(SYSTEMS)) {
+    const level = design.systems?.[key] ?? 0;
+    systems[key] = level;
+    if (!Number.isInteger(level) || level < SYSTEM_MIN || level > SYSTEM_MAX)
+      problems.push(`${SYSTEMS[key].label}: level ${SYSTEM_MIN} to +${SYSTEM_MAX}`);
+    else if (level && !systemApplies(hull, key)) problems.push(`${SYSTEMS[key].label}: this hull has none to change`);
+    else tonnage += level * perSystem;
+  }
+  if (!weapons && !hangar.carried) problems.push('A design needs at least one weapon or squadron');
+  if (tonnage > capacity) problems.push(`Over capacity: ${tonnage} / ${capacity} t`);
+  const stockCost = hull.num('Build_Cost_Credits', 0),
+    stockTime = hull.num('Build_Time_Seconds', 0);
+  const bare = stockCost * BARE_HULL_SHARE,
+    perTon = (stockCost - bare) / stockTons;
+  const cost = Math.max(1, Math.round(bare + perTon * tonnage + hangar.delta));
+  const time = Math.max(1, Math.round(stockTime * (cost / Math.max(1, stockCost))));
+  // How it fights against stock: firepower and staying power, half each. Auto-resolve and the AI read the result
+  // through AI_Combat_Power, which a design would otherwise copy from its hull unchanged.
+  const stockDps = slots.reduce((a, x) => a + (x.locked ? 0 : componentDps(db.hardpoint(x.stock))), 0);
+  const ehp = effectiveHealth(hull, design, slots),
+    stockEhp = effectiveHealth(hull, { slots: {}, mounts: [] }, slots);
+  const strength = 0.5 * (stockDps > 0 ? dps / stockDps : 1) + 0.5 * (stockEhp > 0 ? ehp / stockEhp : 1);
+  return {
+    hull,
+    slots,
+    capacity,
+    tonnage,
+    weapons,
+    dps,
+    ehp,
+    strength,
+    systems,
+    perSystem,
+    abilities,
+    perAbility,
+    speed: hull.num('Max_Speed', 0) * systemFactor('engines', systems.engines),
+    cost,
+    time,
+    hangar,
+    problems,
+    valid: !problems.length
+  };
+}
+
+export const designTypeName = design => `CUSTOM_${up(design.hull || design.base)}_${up(design.id)}`;
+const designTextId = design => `TEXT_${designTypeName(design)}`;
+const slotHardpointName = (design, i) => `${designTypeName(design)}_HP${String(i).padStart(2, '0')}`;
+const mountHardpointName = (design, i) => `${designTypeName(design)}_MT${String(i).padStart(2, '0')}`;
+const mountBoneName = (design, i) => `${designTypeName(design)}_MOUNT${String(i).padStart(2, '0')}`;
+
+// What a removed slot's inert placeholder drops from its stock hardpoint: everything that fires or shows up as a target.
+const INERT_CLEARED = [
+  'Fire_Projectile_Type',
+  'Fire_SFXEvent',
+  'Fire_Range_Distance',
+  'Fire_Pulse_Count',
+  'Tooltip_Text',
+  'Death_Explosion_Particles',
+  'Death_Explosion_SFXEvent'
+];
+
+function setProp(t, k, v) {
+  t.props.set(k.toLowerCase(), Array.isArray(v) ? v.map(String) : [String(v)]);
+}
+
+// The ObjTypes a design registers. Throws if the design is invalid.
+export function buildDesignTypes(design) {
+  if (isGround(design)) throw new Error('The ground designer is shelved: this design stays in the save but is not built');
+  const s = designStats(design);
+  if (s.error) throw new Error(s.error);
+  if (!s.valid) throw new Error(s.problems.join('; '));
+  const name = designTypeName(design);
+  const hardpoints = [],
+    names = [];
+  for (const slot of s.slots) {
+    const stockHp = db.hardpoint(slot.stock);
+    if (slot.locked) {
+      names.push(slot.stock);
+      continue;
+    }
+    const pick = design.slots?.[slot.index];
+    const id = pick === undefined ? slot.stock : pick;
+    if (id === null) {
+      // Removed: without its hardpoint the slot's turret model is missing and the bare socket reads as battle damage
+      // (that is how the game shows a destroyed hardpoint). Keep the turret as inert art instead: it shows the
+      // slot's model, holds no weapon, and can't be targeted or destroyed.
+      const h = new ObjType('HardPoint', slotHardpointName(design, slot.index));
+      h.parent = stockHp;
+      setProp(h, 'Variant_Of_Existing_Type', stockHp.name);
+      setProp(h, 'Type', 'HARD_POINT_DUMMY_ART');
+      for (const k of INERT_CLEARED) setProp(h, k, '');
+      setProp(h, 'Is_Targetable', 'No');
+      setProp(h, 'Is_Destroyable', 'No');
+      hardpoints.push(h);
+      names.push(h.name);
+      continue;
+    }
+    const component = db.hardpoint(id);
+    if (up(component.name) === up(slot.stock)) {
+      names.push(slot.stock); // unchanged slot: reuse the stock hardpoint as is
+      continue;
+    }
+    const h = new ObjType('HardPoint', slotHardpointName(design, slot.index));
+    h.parent = component;
+    setProp(h, 'Variant_Of_Existing_Type', component.name);
+    for (const k of SLOT_FIELDS) {
+      const v = stockHp.raw(k);
+      if (v && v.length) setProp(h, k, v);
+      else setProp(h, k, ''); // the slot has none: don't inherit the component's (it names bones of another hull)
+    }
+    hardpoints.push(h);
+    names.push(h.name);
+  }
+  const bones = [];
+  (design.mounts || []).forEach((m, i) => {
+    const component = db.hardpoint(m.component);
+    const bone = mountBoneName(design, i);
+    const h = new ObjType('HardPoint', mountHardpointName(design, i));
+    h.parent = component;
+    setProp(h, 'Variant_Of_Existing_Type', component.name);
+    for (const k of SLOT_FIELDS) setProp(h, k, '');
+    setProp(h, 'Attachment_Bone', bone);
+    setProp(h, 'Fire_Bone_A', bone);
+    setProp(h, 'Fire_Bone_B', bone);
+    setProp(h, 'Fire_Cone_Width', m.arc ?? 180);
+    setProp(h, 'Fire_Cone_Height', m.arcUp ?? 90);
+    // The weapon's own battery model goes on the mount (a muzzle alone if it never had one), scaled from the ship it
+    // was made for to this hull so it keeps its real size. Its turret and barrel bones live in that model.
+    const look = mountLook(component, s.hull);
+    if (look.model) {
+      setProp(h, 'Model_To_Attach', look.model);
+      for (const k of ['Turret_Bone_Name', 'Barrel_Bone_Name']) {
+        const v = component.raw(k);
+        if (v?.length) setProp(h, k, v);
+      }
+    }
+    hardpoints.push(h);
+    names.push(h.name);
+    bones.push({ name: bone, p: m.p.map(Number), yaw: +m.yaw || 0, pitch: +m.pitch || 0, ...(look.scale !== 1 ? { s: look.scale } : {}) });
+  });
+  // Armor toughens every hardpoint: the generated ones directly, the stock ones the design reuses through a variant.
+  const armorF = systemFactor('armor', s.systems.armor);
+  if (armorF !== 1) {
+    const own = new Set(hardpoints.map(h => h.name));
+    names.forEach((n, i) => {
+      if (own.has(n)) {
+        const h = hardpoints.find(x => x.name === n);
+        if (up(h.str('Type')) !== 'HARD_POINT_DUMMY_ART') setProp(h, 'Health', h.num('Health', 0) * armorF);
+        return;
+      }
+      const stockHp = db.hardpoint(n),
+        h = new ObjType('HardPoint', `${name}_AR${String(i).padStart(2, '0')}`);
+      h.parent = stockHp;
+      setProp(h, 'Variant_Of_Existing_Type', stockHp.name);
+      setProp(h, 'Health', stockHp.num('Health', 0) * armorF);
+      hardpoints.push(h);
+      names[i] = h.name;
+    });
+  }
+  const t = new ObjType(s.hull.tag, name);
+  if (bones.length) setProp(t, 'Ship_Design_Mounts', JSON.stringify(bones));
+  t.parent = s.hull;
+  setProp(t, 'Variant_Of_Existing_Type', s.hull.name);
+  setProp(t, 'HardPoints', names);
+  // Systems: scale the stock stats (only those the hull has).
+  for (const [key, sys] of Object.entries(SYSTEMS)) {
+    const f = systemFactor(key, s.systems[key]);
+    if (f === 1) continue;
+    for (const p of sys.props) {
+      const v = s.hull.num(p, NaN);
+      if (Number.isFinite(v)) setProp(t, p, v * f);
+    }
+  }
+  const power = s.hull.num('AI_Combat_Power', 0);
+  if (power > 0) setProp(t, 'AI_Combat_Power', Math.max(1, Math.round(power * s.strength)));
+  setProp(t, 'Build_Cost_Credits', s.cost);
+  setProp(t, 'Build_Time_Seconds', s.time);
+  setProp(t, 'Text_ID', designTextId(design));
+  setProp(t, 'Ship_Design_Id', design.id);
+  if (design.hangar !== undefined || design.hangarSize !== undefined) {
+    // The design's complement on tier 0, every higher tier blanked so the stock one never comes back with tech.
+    // (A hangar removed from a carrier writes empty rows; one added to a gunship writes rows its hull never had.)
+    const list = [...s.hangar.list, ...(s.hangar.hangar?.fixed || [])]; // a station's garrison ships stay
+    const start = list.map(e => `${e.type}, ${e.start}`),
+      // a station replaces its squadrons forever (-1); garrison ships keep their own reserve
+      reserveOf = e => (s.hangar.hangar?.unlimited && isSquadron(db.type(e.type)) ? -1 : e.reserve),
+      reserve = list.filter(e => reserveOf(e) !== 0).map(e => `${e.type}, ${reserveOf(e)}`);
+    for (let n = 0; n < SPAWN_TIERS; n++) {
+      setProp(t, 'Starting_Spawned_Units_Tech_' + n, n ? '' : start.length ? start : '');
+      setProp(t, 'Reserve_Spawned_Units_Tech_' + n, n ? '' : reserve.length ? reserve : '');
+    }
+  }
+  // A retired design stays registered for the ships already built or queued, but leaves the build list.
+  if (design.retired) setProp(t, isStation(s.hull) ? 'Build_Tab_Space_Station' : 'Build_Tab_Space_Units', 'No');
+  if (s.abilities.changed) {
+    // The design's own ability blocks: the hull's passive specs (upgrades, auras) stay; activated ones are the chosen.
+    const hullSpecs = s.hull.sub('Abilities').flatMap(b => b.children);
+    const activatedSpecs = new Set(
+      hullAbilities(s.hull)
+        .map(e => e.spec)
+        .filter(Boolean)
+    );
+    const uad = new XNode('Unit_Abilities_Data', {}),
+      abs = new XNode('Abilities', {});
+    uad.children = s.abilities.list.map(e => e.ua);
+    abs.children = [...hullSpecs.filter(x => !activatedSpecs.has(x)), ...s.abilities.list.map(e => e.spec).filter(Boolean)];
+    t.subs.set('unit_abilities_data', [uad]);
+    t.subs.set('abilities', [abs]);
+  }
+  if (design.owner) setProp(t, 'Affiliation', design.owner);
+  return { type: t, hardpoints, text: { [designTextId(design)]: design.name || name }, stats: s };
+}
+
+// ---- Registry ----
+// Designs registered in this game (main thread or battle thread), by type name. Galaxy saves keep each player's list;
+// the battle thread gets activeDesigns() with its start message, so its own copy of the data knows them too.
+const active = new Map();
+export const activeDesigns = () => [...active.values()].map(d => structuredClone(d));
+
+// Register a design so it can be built. Returns its type.
+export function registerDesign(design) {
+  const built = buildDesignTypes(design);
+  unregisterDesign(design);
+  registerRuntimeTypes({ types: built.types || [built.type], hardpoints: built.hardpoints || [], text: built.text });
+  active.set(designTypeName(design), structuredClone(design));
+  return built.type;
+}
+
+export function unregisterDesign(design) {
+  const name = designTypeName(design);
+  if (isGround(design)) return void active.delete(name); // shelved kind: never registered
+  const hps = [...db.hardpoints.keys()].filter(k => k.startsWith(up(name)) && /^_(HP|MT|AR)\d/.test(k.slice(up(name).length)));
+  unregisterRuntimeTypes({ types: [name], hardpoints: hps, text: [designTextId(design)] });
+  active.delete(name);
+}
+
+// Register a list (a save, a battle start). A design that no longer builds (say a mod changed) is skipped, not fatal.
+export function registerDesigns(list) {
+  const out = [];
+  for (const d of list || []) {
+    try {
+      out.push(registerDesign(d));
+    } catch (e) {
+      console.warn('ship design skipped:', d?.name || d?.id, e.message);
+    }
+  }
+  return out;
+}
+
+export function clearDesigns() {
+  for (const d of [...active.values()]) unregisterDesign(d);
+}
+
+// Hulls a player may design on now: designable, of their faction, at or below their tech level, not locked, and
+// already researched (mods grey unresearched ships out through disabledTypes; those stay out of the list).
+export function designableHulls(player) {
+  const has = (list, t) => (list || []).some(n => up(n) === up(t.name));
+  return [...db.types.values()].filter(
+    t =>
+      isDesignable(t) &&
+      t.list('Affiliation').some(a => up(a) === up(player.faction)) &&
+      t.num('Tech_Level', 0) <= (player.tech ?? 99) &&
+      !has(player.lockedTypes, t) &&
+      !has(player.disabledTypes, t) &&
+      !(t.bool('Build_Initially_Locked') && !has(player.unlockedTypes, t))
+  );
+}
+
+// A fresh design id for a player: short, stable, unique within the galaxy (factions are unique per galaxy).
+export function newDesignId(player) {
+  player.designSeq = (player.designSeq || 0) + 1;
+  const used = new Set((player.designs || []).map(d => up(d.id)));
+  let id;
+  do
+    id =
+      up(
+        String(player.faction)
+          .replace(/[^A-Z0-9]/gi, '')
+          .slice(0, 3)
+      ) + player.designSeq++;
+  while (used.has(id));
+  return id;
+}
+
+// Whether any ship of this design exists or is queued in the galaxy. Such a design can be retired, not deleted.
+export function designInUse(g, design) {
+  const name = up(designTypeName(design));
+  const is = t => t && up(t.name) === name;
+  return (
+    (g.fleets || []).some(f => f.units.some(u => is(u.type) || is(u.carries))) ||
+    (g.planets || []).some(p => Object.values(p.production || {}).some(q => q.some(job => is(job.type))))
+  );
+}

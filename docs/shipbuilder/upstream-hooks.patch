@@ -21,6 +21,31 @@ index fca682f..2c42f2c 100644
    const tc = target.type.categories();
    return cats.some(c => tc.has(c));
  }
+diff --git a/public/js/game/campaignbattle.js b/public/js/game/campaignbattle.js
+index bf1832a..53f1a67 100644
+--- a/public/js/game/campaignbattle.js
++++ b/public/js/game/campaignbattle.js
+@@ -1,3 +1,4 @@
++import { applyCondition, battleConditions } from './shipcondition.js'; // ship builder: persistent damage
+ import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
+ 
+ import { db } from '../gamedata.js';
+@@ -517,6 +518,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+       if (u.companyType) companies.push([u.companyType, e]);
+       if (hyper && !w.tacticalSuperweapons?.record(e)) w.startHyperspace(e);
+       book.entity.set(u.gid, e);
++      applyCondition(w, e, u.cond); // ship builder: persistent damage
+       takeUnitName(e, u.unitName);
+     }
+     const flagship = lead ? pickFlagship(spawned) : null;
+@@ -674,6 +676,7 @@ export function battleResult(w, book, cb, winnerTeam) {
+     stationFought: cb.defender.station || null,
+     orbitalFought: [...(book.orbital || new Map()).keys()],
+     winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
++    condition: battleConditions(book), // ship builder: persistent damage
+     ...linked
+   };
+ }
 diff --git a/public/js/game/combatmods.js b/public/js/game/combatmods.js
 index 6038109..c049850 100644
 --- a/public/js/game/combatmods.js
@@ -42,15 +67,16 @@ index 6038109..c049850 100644
    for (const c of def.cats) if (cats.has(c)) any = true;
    if (!any) return false;
 diff --git a/public/js/game/galactic.js b/public/js/game/galactic.js
-index 74da633..0ea84ad 100644
+index 74da633..2c8a356 100644
 --- a/public/js/game/galactic.js
 +++ b/public/js/game/galactic.js
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { conditionField, applyBattleConditions, stepRepairs } from './shipcondition.js'; // ship builder: persistent damage
 +import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
  import { expansion } from '../edition.js';
  import { refreshModEffects } from '../d3d9/material.js';
  import { ridesFlagship } from './campaignbattle.js';
-@@ -484,6 +485,7 @@ export class GalacticGame {
+@@ -484,6 +486,7 @@ export class GalacticGame {
        document.body.classList.add('original-hud');
        await prepareComponentFonts(hud.comps, uiTextHeight());
        this.ui = new GalacticBar(this, hud);
@@ -58,7 +84,31 @@ index 74da633..0ea84ad 100644
        this.scriptUI = new ScriptUI(this, hud);
        // an open battle prompt is not saved as a dead shell: the battle is asked again after the load
        g.scriptUISnapshot = () => this.scriptUI.snapshot().map(s => (PENDING_SHELLS.includes(s.name) ? { ...s, visible: false } : s));
-@@ -4264,6 +4266,16 @@ export class GalacticGame {
+@@ -3202,6 +3205,7 @@ export class GalacticGame {
+               return {
+                 gid: fi + ':' + ui,
+                 type: type.name,
++                ...(type === u.type ? conditionField(u) : {}), // ship builder: persistent damage
+                 ...unitNameField(u),
+                 ...(company && (companySpaceForm(company) === type || ridesFlagship(company)) ? { company: company.name } : {}),
+                 pathfinder: !!u.pathfinder || u === lead
+@@ -3332,6 +3336,7 @@ export class GalacticGame {
+             if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
+           });
+       });
++    applyBattleConditions(g, r); // ship builder: persistent damage (before the dead are dropped)
+     g.fleets.forEach((f, fi) => {
+       if (f.planet === r.planet && !f.leg) f.units = f.units.filter((u, ui) => alive.has(fi + ':' + ui) || !this.shipInBattle(u, f, r));
+     });
+@@ -4248,6 +4253,7 @@ export class GalacticGame {
+     {
+       {
+         const payments = stepIncome(this.galaxy, dt);
++        stepRepairs(this.galaxy, this); // ship builder: daily repairs; the AI pulls badly damaged fleets back
+         this.ai?.income(payments);
+         stepCorruption(this);
+         stepPolitics(this.galaxy, dt, (planet, old) => {
+@@ -4264,6 +4270,16 @@ export class GalacticGame {
            this.ai?.productionHooks,
            i => this.battle?.p === i || this.pendingBattle?.request?.p === i
          );
@@ -75,6 +125,41 @@ index 74da633..0ea84ad 100644
          for (const x of completed.interrupted || [])
            if (x.owner === this.me)
              this.galacticLog?.message(
+diff --git a/public/js/game/galacticautoresolve.js b/public/js/game/galacticautoresolve.js
+index c425a92..0e47d52 100644
+--- a/public/js/game/galacticautoresolve.js
++++ b/public/js/game/galacticautoresolve.js
+@@ -1,3 +1,4 @@
++import { conditionOf } from './shipcondition.js'; // ship builder: persistent damage
+ import { simRandom } from './simrandom.js';
+ import { db } from '../gamedata.js';
+ import { forceKind } from './galaxy.js';
+@@ -137,7 +138,7 @@ export function autoCombatant(type, owner, { record = null, station = false, tra
+     transport,
+     hero: namedHero(type),
+     parts,
+-    power: strategicPower(resolved)
++    power: record && record.cond ? f(strategicPower(resolved) * conditionOf(record)) : strategicPower(resolved) // ship builder: damaged ships count for less
+   };
+ }
+ export function specialCombatant(u) {
+diff --git a/public/js/game/galacticbattles.js b/public/js/game/galacticbattles.js
+index 17e521b..09af905 100644
+--- a/public/js/game/galacticbattles.js
++++ b/public/js/game/galacticbattles.js
+@@ -1,3 +1,4 @@
++import { spreadAutoDamage } from './shipcondition.js'; // ship builder: persistent damage
+ import { retreatDestination } from './fleetretreat.js';
+ import { db } from '../gamedata.js';
+ import { autoCombatant, resolveAutoBattle, overrunSide, landBomber } from './galacticautoresolve.js';
+@@ -108,6 +109,7 @@ export class GalacticBattles {
+         space,
+         bombardment: space ? null : landBomber(this.game.galaxy, p, attacker)
+       });
++    if (space) spreadAutoDamage(result); // ship builder: survivors come out damaged
+     planet[space ? 'lastSpaceConflict' : 'lastGroundConflict'] = this.game.galaxy.time;
+     const player = this.game.galaxy.players.find(p => key(p.faction) === key(defender));
+     if (player) player[space ? 'lastSpaceDefense' : 'lastGroundDefense'] = this.game.galaxy.time;
 diff --git a/public/js/game/galactichud.js b/public/js/game/galactichud.js
 index 1b3ecc3..5db5398 100644
 --- a/public/js/game/galactichud.js
@@ -104,7 +189,7 @@ index 1b3ecc3..5db5398 100644
        const bright = queueRoom && t.num('Population_Value', 0) <= Math.max(0, popCap - popUsed),
          v = bright ? 255 : 128,
 diff --git a/public/js/game/galacticproduction.js b/public/js/game/galacticproduction.js
-index 1005ab3..74e28c1 100644
+index 1005ab3..50c4fd4 100644
 --- a/public/js/game/galacticproduction.js
 +++ b/public/js/game/galacticproduction.js
 @@ -1,3 +1,4 @@
@@ -189,7 +274,7 @@ index 1005ab3..74e28c1 100644
  const PLACED_ELSEWHERE = ['DUMMY_STAR_BASE', 'DUMMY_GROUND_BASE', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_GROUND_STRUCTURE'];
  const ORBITAL_PRODUCT = ['FLEET', 'DUMMY_SPACE_FIGHTER_SQUADRON', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_STARSHIP'];
  const baseLevels = new WeakMap();
-@@ -646,6 +663,22 @@ enemyInOrbit(g, p, q.owner)
+@@ -646,6 +663,25 @@ enemyInOrbit(g, p, q.owner)
        q.left = next;
        if (q.left > 1e-7) continue;
        list.shift();
@@ -203,7 +288,10 @@ index 1005ab3..74e28c1 100644
 +          }
 +        } else {
 +          rec = refitRecord(g, p, q);
-+          if (rec) rec.type = q.type;
++          if (rec) {
++            rec.type = q.type;
++            delete rec.cond; // ship builder: a refit is a rebuild: it comes out undamaged
++          }
 +        }
 +        if (!rec) adjustCredits(g, q.owner, q.ai || q.payg ? q.paid || 0 : q.cost, true);
 +        (completed.refits ||= []).push({ planet: p.index, type: q.type, from: q.refit.from, owner: q.owner, record: rec, ok: !!rec });
@@ -213,7 +301,7 @@ index 1005ab3..74e28c1 100644
        if (forceKind(q.type) === 'station' && q.type.num('Base_Level', 0) < 2) {
          for (const u of p.orbitalStructures) u.dead = true;
 diff --git a/public/js/game/galaxy.js b/public/js/game/galaxy.js
-index 76eff39..e522d66 100644
+index 76eff39..93a259d 100644
 --- a/public/js/game/galaxy.js
 +++ b/public/js/game/galaxy.js
 @@ -1,3 +1,4 @@
@@ -239,7 +327,15 @@ index 76eff39..e522d66 100644
      })),
      planets: g.planets.map(p => ({
        owner: p.owner,
-@@ -567,9 +570,13 @@ export function applyGalaxy(g, s) {
+@@ -516,6 +519,7 @@ export function snapshotGalaxy(g) {
+           ...(u.raiding ? { raiding: true } : {}),
+           ...(u.owner ? { owner: u.owner } : {}),
+           ...(u.pathfinder ? { pathfinder: true } : {}),
++          ...(u.cond ? { cond: { ...u.cond, ...(u.cond.hp ? { hp: u.cond.hp.slice() } : {}) } } : {}), // ship builder: damage
+           ...(Number.isInteger(u.guiIndex) ? { guiIndex: u.guiIndex } : {}),
+           ...(u.speedScale ? { speedScale: u.speedScale } : {}),
+           ...(u.group !== undefined ? { group: u.group } : {}),
+@@ -567,9 +571,13 @@ export function applyGalaxy(g, s) {
    g.visibilityByFaction = s.visibility?.byFaction
      ? Object.fromEntries(Object.entries(s.visibility.byFaction).map(([k, v]) => [k, visibilityState(v)]))
      : undefined;
@@ -253,6 +349,23 @@ index 76eff39..e522d66 100644
        if (Object.hasOwn(saved, 'ai')) player.ai = saved.ai;
        player.lastSpaceDefense = saved.lastSpaceDefense ?? undefined;
        player.lastGroundDefense = saved.lastGroundDefense ?? undefined;
+diff --git a/public/js/game/planetoverview.js b/public/js/game/planetoverview.js
+index 82c3eb0..ef349d1 100644
+--- a/public/js/game/planetoverview.js
++++ b/public/js/game/planetoverview.js
+@@ -1,3 +1,4 @@
++import { conditionBadge } from './shipcondition.js'; // ship builder: persistent damage
+ import { slotFor, activateSlot, isHero } from './abilityslots.js';
+ import { db } from '../gamedata.js';
+ import { iconCanvasRect, iconUrl } from '../icons.js';
+@@ -496,6 +497,7 @@ export class PlanetOverview extends NativePanel {
+     const type = record && (record.carries || record.type),
+       on = !!type && strategicStealth({ type }, record.owner);
+     (slot.grab ||= new Pointers(slot.el)).set(slot.source ? 'POINTER_CAN_GRAB' : null);
++    conditionBadge(slot, record); // ship builder: damage color
+     if (!on) {
+       if (slot.badgeEl) slot.badgeEl.hidden = true;
+       return;
 diff --git a/public/js/game/sim.js b/public/js/game/sim.js
 index e5e0b94..978d41c 100644
 --- a/public/js/game/sim.js

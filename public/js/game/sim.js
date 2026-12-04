@@ -1,3 +1,4 @@
+import { hasArcs, rescaleArcs, absorbArc, regenArcs } from './shieldarcs.js'; // ship builder: directional shields
 import { addMountBones } from './shiphooks.js'; // ship builder
 import { ScanAhead } from './scanjobs.js';
 import { TacticalMarker } from './tacticalobjects.js';
@@ -1791,7 +1792,8 @@ export class Unit {
     if (b.health !== (old.health ?? 1)) this.rescaleHealth(b.health / (old.health ?? 1));
     const oldMax = this.maxShield;
     this.maxShield = this.type.num('Shield_Points', 0) * b.shield * (adj ? adj.shield : 1);
-    if (this.maxShield > oldMax) this.shield += this.maxShield - oldMax;
+    if (hasArcs(this)) rescaleArcs(this, this.maxShield); // ship builder: directional shields
+    else if (this.maxShield > oldMax) this.shield += this.maxShield - oldMax;
     else if (this.shield > this.maxShield) this.shield = this.maxShield;
     if (this.energy && b.energy !== (old.energy ?? 1)) {
       const e = this.energy,
@@ -3372,8 +3374,8 @@ export class World {
     } else if (shields && target.shield > 0 && target.maxShield > 0) {
       const k = db.damageMod(damageType, target.shieldArmor),
         d = amount * k,
-        took = Math.min(d, target.shield);
-      target.shield -= took;
+        took = target.arcs ? absorbArc(target, d, x, y, from || attacker) : Math.min(d, target.shield); // ship builder: directional shields
+      if (!target.arcs) target.shield -= took;
       if (target.shield <= 0) {
         target.shield = 0;
         target.shieldDownTimer = db.constants.num('Depleted_Shield_Disable_Time', 5);
@@ -4031,7 +4033,7 @@ export class World {
           if (cost > u.energy.value) next = u.shield;
           else u.energy.value -= cost;
         }
-        u.shield = next;
+        u.shield = u.arcs ? regenArcs(u, next - u.shield) : next; // ship builder: directional shields
       }
     }
     if (u.hpDriven) this.pullPools(u);

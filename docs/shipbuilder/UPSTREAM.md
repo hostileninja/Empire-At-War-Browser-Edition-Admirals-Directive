@@ -30,6 +30,7 @@ Almost everything is in **new files** that upstream never touches:
 |---|---|
 | `public/js/game/shipdesign.js` | Designs → game types: slots, mounts, hangars, systems, abilities, stations, registry |
 | `public/js/game/shiprefit.js` | Refits |
+| `public/js/game/shieldarcs.js` | Directional shields (fore/aft/port/starboard arcs) |
 | `public/js/game/shiphooks.js` | The helpers upstream files call (`designHull`, `typeListed`, `addMountBones`), kept out of upstream files |
 | `public/js/game/shipbuilderpanel.js` | The designer window (and the HUD button) |
 | `public/shipbuilder-dev.html` | Dev page |
@@ -46,7 +47,7 @@ conflicted file finds them quickly.
 | Upstream file | Hook | Why |
 |---|---|---|
 | `public/js/gamedata.js` | `registerRuntimeTypes` / `unregisterRuntimeTypes` **at the end of the file** (they need the private name cache and `crc32`); they also bump `db.typesVersion` | Add and remove types while the game runs |
-| `public/js/game/sim.js` | `import { addMountBones } from ./shiphooks.js`; in `takeModelShape`, after `this.obj.add(this.model.root)`: add the `Ship_Design_Mounts` bones | Mounts exist in battle |
+| `public/js/game/sim.js` | `import { addMountBones } from ./shiphooks.js` and `import { hasArcs, rescaleArcs, absorbArc, regenArcs } from ./shieldarcs.js` (top of file); in `takeModelShape`, after `this.obj.add(this.model.root)`: add the `Ship_Design_Mounts` bones; in `applyBonuses` after `this.maxShield = ...`: `if (hasArcs(this)) rescaleArcs(this, this.maxShield); else` before the old raise/clamp; in `applyDamage`'s shield branch: `took = target.arcs ? absorbArc(target, d, x, y, from || attacker) : ...` and `if (!target.arcs) target.shield -= took`; in the shield recharge: `u.shield = u.arcs ? regenArcs(u, next - u.shield) : next` | Mounts in battle; directional shields |
 | `public/js/game/galacticproduction.js` | `import { designHull } from ./shiphooks.js`; `discount()` matches the design's hull name; `prerequisite()` and `aiTypeBlocked()` use `designHull` for lock/disabled lists; `candidatesVersion` reset in `availableUnits` (reads `db.typesVersion || 0`); `refitRecord`; the `q.refit` branch in `stepProduction` after `list.shift()` | Discounts, research locks, build-list refresh, refits |
 | `public/js/game/galaxy.js` | import `clearDesigns, registerDesigns`; `clearDesigns()` in `startingGalaxy`; `designs` in the player snapshot; `clearDesigns()` + `registerDesigns(player.designs)` in `applyGalaxy` before planets/fleets | Designs in saves |
 | `public/js/game/galactic.js` | import `attachShipBuilder`; `this.shipBuilder = attachShipBuilder(this, this.ui)` after `new GalacticBar`; the `completed.refits` log lines before `completed.interrupted` | The HUD button; refit log |

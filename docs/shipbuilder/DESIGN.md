@@ -210,6 +210,33 @@ stations can be refitted (above).
 
 Shelved on 2026-12-04 (it needs a lot more before it is ready). Everything is in `shelved/ground-designer/`; see its README.
 
+## Directional shields
+
+. Every shielded ship, from the base game or any mod, has four shield **arcs**: fore, aft, port
+and starboard. A hit drains only the arc facing it, picked from the hit point (or the attacker) against the ship's
+heading. Once an arc is down, hits from that side reach the hull and hardpoints even while the other arcs hold.
+
+- **Strengths:** fore = the ship's maximum shield ( with its upgrades and ability bonuses). The
+  other arcs are fore × a ratio. The default calculation, by class (), as fore / aft / port /
+  starboard: capital and super 1 / 0.5 / 0.75 / 0.75, frigate 1 / 0.6 / 0.8 / 0.8, corvette and smaller
+  1 / 0.75 / 0.9 / 0.9. **To be tuned.**
+- **Per-ship override** for mods or data:  (fore, aft,
+  port, starboard). The original game ignores the tag.
+- **Recharge:** the ship's normal refresh (rate, generators, abilities, energy) applies to each arc × its share, so
+  every arc refills in the time a single shield of its size would.
+- **Not affected:** fighters and bombers, stations and structures keep one shield.
+- **Compatibility:** the unit's  /  stay the **total** of the arcs, so the HUD bars, AI, threat
+  estimates, saves, ion storms, ion pulses, Leech Shields and mod scripts all work on the total unchanged. When any of
+  them changes the total, the arcs follow in proportion (). Arcs are picked with the same cos/sin the
+  simulation already uses, so lockstep multiplayer stays in agreement.
+- **Balance note:** a ship's total shield is now fore × (1 + aft + port + starboard), e.g. 3× for a capital ship.
+  Fire from one side still meets at most the stock shield.
+- **Not yet:** the HUD shows only the total. Showing four arcs needs the arc values sent from the battle thread
+  (the unit record in ). A save keeps the total, not the split between arcs.
+- Tested in : strengths, arc picking on a turned ship, aft-only drain and
+  break-through, recharge, sync with outside changes, upgrades, mod override, and a fight (a Mon Calamari cruiser
+  astern of an ISD for 20 s: fore 100%, aft 3%, sides 100%).
+
 ## Tests
 
 - `tools/test-shipdesign.mjs`: slots, stock price/time, swapped-slot geometry, validation, register/unregister.

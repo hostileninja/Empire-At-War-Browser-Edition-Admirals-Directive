@@ -135,5 +135,30 @@ export function regenArcs(u, gain) {
   return sum(a.cur);
 }
 
+// The battle thread sends each step a small array alongside the unit records: [id, fore, aft, port, starboard] per
+// ship with arcs (each a share of its maximum), so the page can draw them. Where it isn't sent (a multiplayer
+// client's own stream), the page's arcs follow the shield total instead (syncArcs).
+export function arcRows(w) {
+  let n = 0;
+  for (const u of w.units) if (u.arcs && !u.dead) n++;
+  const out = new Float32Array(n * 5);
+  let o = 0;
+  for (const u of w.units) {
+    if (!u.arcs || u.dead) continue;
+    out[o] = u.id;
+    for (let i = 0; i < 4; i++) out[o + 1 + i] = u.arcs.max[i] > 0 ? u.arcs.cur[i] / u.arcs.max[i] : 0;
+    o += 5;
+  }
+  return out;
+}
+export function applyArcRows(byId, rows) {
+  if (!rows || !byId) return;
+  for (let o = 0; o + 4 < rows.length; o += 5) {
+    const e = byId.get(rows[o]);
+    if (!e?.arcs) continue;
+    for (let i = 0; i < 4; i++) e.arcs.cur[i] = rows[o + 1 + i] * e.arcs.max[i];
+  }
+}
+
 // For the HUD and tests: each arc's strength as a share of its maximum.
 export const arcFractions = u => (u.arcs ? u.arcs.cur.map((c, i) => (u.arcs.max[i] > 0 ? c / u.arcs.max[i] : 0)) : null);

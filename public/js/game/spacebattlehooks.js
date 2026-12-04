@@ -1,3 +1,4 @@
+import { arcRows } from './shieldarcs.js'; // ship builder: directional shields
 import { World, Player, Team, Unit, Squad, directState } from './sim.js';
 import { UNIT, SHOT, POINT, ABILITY, beamMessage } from './spacerecord.js';
 
@@ -125,6 +126,7 @@ export function stepRecord(w, rec, spawns, events) {
       shots,
       points,
       abilities,
+      arcs: arcRows(w), // ship builder: directional shields for the page's HUD
       beams: w.beams.length ? w.beams.map(beamMessage) : undefined,
       players: rec.players,
       queues: rec.queues,

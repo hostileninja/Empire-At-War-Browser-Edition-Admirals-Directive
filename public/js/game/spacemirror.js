@@ -1,3 +1,4 @@
+import { applyArcRows } from './shieldarcs.js'; // ship builder: directional shields
 import { activeDesigns } from './shipdesign.js'; // ship builder
 import * as THREE from '../../vendor/three/build/three.module.js';
 import { db } from '../gamedata.js';
@@ -609,6 +610,7 @@ export class SpaceMirror {
     const U = m.units,
       seen = new Set(),
       seeAll = this.game.reveal && w.viewer ? w.viewer.bit : 0;
+    applyArcRows(this.byW, m.arcs); // ship builder: directional shields
     for (let o = 0; o < U.length; o += UNIT) {
       const e = this.byW.get(U[o]);
       if (!e) continue;

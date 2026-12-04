@@ -22,7 +22,7 @@ index fca682f..2c42f2c 100644
    return cats.some(c => tc.has(c));
  }
 diff --git a/public/js/game/campaignbattle.js b/public/js/game/campaignbattle.js
-index bf1832a..53f1a67 100644
+index bf1832a..4f7277e 100644
 --- a/public/js/game/campaignbattle.js
 +++ b/public/js/game/campaignbattle.js
 @@ -1,3 +1,4 @@
@@ -42,7 +42,7 @@ index bf1832a..53f1a67 100644
      stationFought: cb.defender.station || null,
      orbitalFought: [...(book.orbital || new Map()).keys()],
      winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
-+    condition: battleConditions(book), // ship builder: persistent damage
++    condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
      ...linked
    };
  }
@@ -450,6 +450,23 @@ index 3f25a8f..142bd88 100644
    lap('data');
    const map = m.map
      ? { ...m.map, objects: m.map.objects.map(o => ({ ...o, type: db.type(o.type) })).filter(o => o.type) }
+diff --git a/public/js/game/spacecampaignworker.js b/public/js/game/spacecampaignworker.js
+index d2b8835..01091f7 100644
+--- a/public/js/game/spacecampaignworker.js
++++ b/public/js/game/spacecampaignworker.js
+@@ -1,3 +1,4 @@
++import { conditionReinforcement } from './shipcondition.js'; // ship builder: persistent damage
+ // A campaign (galactic conquest) space battle on the battle thread: rebuilds what the page set up around the battle
+ // (the book of who fought, the treasury, retreat, victory, tactical superweapons, the story plots) and steps it with
+ // the battle. What the player sees or hears is passed to the page as game events.
+@@ -161,6 +162,7 @@ export async function campaignBattle(game, m, refs, thing, events) {
+       team = data.player.team.id;
+     if (!called.has(team)) called.set(team, []);
+     called.get(team).push(data.entity);
++    conditionReinforcement(game.campaignBook, w, data.entity, team); // ship builder: reinforcements keep their damage
+   };
+   await installTacticalBattle(game);
+   // Tactical superweapons: the targets are map objects (scenery on the page), in map order on both sides.
 diff --git a/public/js/game/spacemirror.js b/public/js/game/spacemirror.js
 index 77cdda8..d562a6d 100644
 --- a/public/js/game/spacemirror.js

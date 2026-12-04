@@ -2,7 +2,8 @@
 // your designs on it) at a shipyard that could build that variant. A refit is a production job at the planet; when
 // it completes, the ship (found by its galactic id) takes the new type. If it has left orbit or died by then, the
 // job is refunded (galacticproduction.js stepProduction).
-import { db, designHull } from '../gamedata.js';
+import { db } from '../gamedata.js';
+import { designHull } from './shiphooks.js';
 import { availableUnits, productionBlock, productionContext, productionCost, productionTime, payAsYouGo } from './galacticproduction.js';
 import { adjustCredits } from './galacticeconomy.js';
 

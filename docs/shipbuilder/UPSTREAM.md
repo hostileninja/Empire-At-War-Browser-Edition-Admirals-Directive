@@ -30,13 +30,14 @@ Almost everything is in **new files** that upstream never touches:
 |---|---|
 | `public/js/game/shipdesign.js` | Designs → game types: slots, mounts, hangars, systems, abilities, stations, registry |
 | `public/js/game/shiprefit.js` | Refits |
+| `public/js/game/shiphooks.js` | The helpers upstream files call (`designHull`, `typeListed`, `addMountBones`), kept out of upstream files |
 | `public/js/game/shipbuilderpanel.js` | The designer window (and the HUD button) |
 | `public/shipbuilder-dev.html` | Dev page |
 | `tools/test-shipdesign*.mjs`, `tools/shipbuilder-slots.mjs`, `tools/shipbuilder-sync.mjs` | Tests and tools |
 | `docs/shipbuilder/` | Docs |
 | `shelved/ground-designer/` | The shelved ground designer |
 
-Upstream files carry only **small hooks** (about 140 lines in 11 files). Every hook is marked with a comment that
+Upstream files carry only **small hooks** (about 120 lines in 10 files). Each hook import is its **own line right after the file's first import** (never an edit of an upstream import line, and away from the end of the import list where upstream adds its own); code that needs nothing private lives in our own files instead. Every hook is marked with a comment that
 mentions the ship builder, a design, or `Ship_Design_Id`, so `git grep -n -i "ship builder\|design"` in a
 conflicted file finds them quickly.
 
@@ -44,17 +45,16 @@ conflicted file finds them quickly.
 
 | Upstream file | Hook | Why |
 |---|---|---|
-| `public/js/gamedata.js` | `db.typesVersion`; `designHull(type)`; `typeListed(list, type)`; `registerRuntimeTypes` / `unregisterRuntimeTypes` (after `readObjects`) | Add and remove types while the game runs; a design counts as its hull |
-| `public/js/model.js` | `addMountBones(inst, mounts)` (before `getModelData`) | Placed mounts as bones on one model instance |
-| `public/js/game/sim.js` | import `addMountBones`; in `takeModelShape`, after `this.obj.add(this.model.root)`: add the `Ship_Design_Mounts` bones | Mounts exist in battle |
-| `public/js/game/galacticproduction.js` | import `designHull`; `discount()` matches the design's hull name; `prerequisite()` and `aiTypeBlocked()` use `designHull` for lock/disabled lists; `candidatesVersion` reset in `availableUnits`; `refitRecord`; the `q.refit` branch in `stepProduction` after `list.shift()` | Discounts, research locks, build-list refresh, refits |
+| `public/js/gamedata.js` | `registerRuntimeTypes` / `unregisterRuntimeTypes` **at the end of the file** (they need the private name cache and `crc32`); they also bump `db.typesVersion` | Add and remove types while the game runs |
+| `public/js/game/sim.js` | `import { addMountBones } from ./shiphooks.js`; in `takeModelShape`, after `this.obj.add(this.model.root)`: add the `Ship_Design_Mounts` bones | Mounts exist in battle |
+| `public/js/game/galacticproduction.js` | `import { designHull } from ./shiphooks.js`; `discount()` matches the design's hull name; `prerequisite()` and `aiTypeBlocked()` use `designHull` for lock/disabled lists; `candidatesVersion` reset in `availableUnits` (reads `db.typesVersion || 0`); `refitRecord`; the `q.refit` branch in `stepProduction` after `list.shift()` | Discounts, research locks, build-list refresh, refits |
 | `public/js/game/galaxy.js` | import `clearDesigns, registerDesigns`; `clearDesigns()` in `startingGalaxy`; `designs` in the player snapshot; `clearDesigns()` + `registerDesigns(player.designs)` in `applyGalaxy` before planets/fleets | Designs in saves |
 | `public/js/game/galactic.js` | import `attachShipBuilder`; `this.shipBuilder = attachShipBuilder(this, this.ui)` after `new GalacticBar`; the `completed.refits` log lines before `completed.interrupted` | The HUD button; refit log |
-| `public/js/game/galactichud.js` | import `typeListed`; `disabled = t => typeListed(player?.disabledTypes, t)` and `disabled(t)` | Designs grey out with their hull (mod research) |
+| `public/js/game/galactichud.js` | `import { typeListed } from ./shiphooks.js`; `disabled = t => typeListed(player?.disabledTypes, t)` and `disabled(t)` | Designs grey out with their hull (mod research) |
 | `public/js/game/spacemirror.js` | import `activeDesigns`; `designs: activeDesigns()` in the worker `run` message | The battle thread knows the designs |
 | `public/js/game/spacebattleworker.js` | import `registerDesigns`; `registerDesigns(m.designs)` after `loadGameData` in `setUp` | Same |
 | `public/js/game/combatmods.js` | `bonusTypeFits`: also match the design's hull name | Hero auras / buffs that name ships |
-| `public/js/game/abilities.js` | import `designHull`; `validTarget`: also match the hull name | Ability targets that name ships |
+| `public/js/game/abilities.js` | `import { designHull } from ./shiphooks.js`; `validTarget`: also match the hull name | Ability targets that name ships |
 
 ## Resolving a conflict
 

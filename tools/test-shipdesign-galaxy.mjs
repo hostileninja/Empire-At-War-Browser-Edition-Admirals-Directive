@@ -14,7 +14,8 @@ globalThis.fetch = async input => {
     data = key && archive.read(key);
   return new Response(data ? new Uint8Array(data) : null, { status: data ? 200 : 404 });
 };
-const { db, loadGameData, typeListed, spawnList } = await import('../public/js/gamedata.js');
+const { db, loadGameData, spawnList } = await import('../public/js/gamedata.js');
+const { typeListed } = await import('../public/js/game/shiphooks.js');
 await loadGameData();
 const { startingGalaxy, loadCampaignData, snapshotGalaxy, applyGalaxy, placeStartingForce, stampIds } = await import(
   '../public/js/game/galaxy.js'

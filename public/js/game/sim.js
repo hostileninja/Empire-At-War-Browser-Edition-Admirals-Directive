@@ -1,4 +1,5 @@
 import { ScanAhead } from './scanjobs.js';
+import { addMountBones } from './shiphooks.js'; // ship builder
 import { TacticalMarker } from './tacticalobjects.js';
 import { FighterMoves } from './fightermoves.js';
 import { FighterDecisions } from './fighterdecisions.js';
@@ -13,7 +14,7 @@ import { Pathfinder, layerMask, ASTEROID_LAYERS } from './pathfind.js';
 import { prioritySet, priorityOf, setOf } from './priorities.js';
 import { BountyBook, bountyValue } from './bounty.js';
 import { losingSideBonus } from './losingbonus.js';
-import { getModelData, buildModel, flattenModel, PartGroup, addMountBones } from '../model.js';
+import { getModelData, buildModel, flattenModel, PartGroup } from '../model.js';
 import { HitGrid } from './hitgrid.js';
 import { Shot, ShotStore, SHOT_PLAIN, SHOT_GENERAL } from './shots.js';
 import { getALA, animName, AnimState } from '../ala.js';

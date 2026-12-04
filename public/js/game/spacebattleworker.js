@@ -1,4 +1,5 @@
 import './workeroverlay.js';
+import { registerDesigns } from './shipdesign.js'; // ship builder
 import * as THREE from '../../vendor/three/build/three.module.js';
 import { loadGameData, db } from '../gamedata.js';
 import { setTacticalRules } from './tacticalrules.js';
@@ -27,7 +28,6 @@ import { loadSpaceBrain } from './spacebrain.js';
 import { placeSpecialWeapons, specialWeaponSource } from './superweapon.js';
 import { InstantRules } from './instantrules.js';
 import { campaignBattle } from './spacecampaignworker.js';
-import { registerDesigns } from './shipdesign.js';
 
 keepPositionsOnly();
 

@@ -1,4 +1,5 @@
-import { db, designHull } from '../gamedata.js';
+import { db } from '../gamedata.js';
+import { designHull } from './shiphooks.js'; // ship builder
 import { techFactor } from './planetabilities.js';
 import { forceKind, placeStartingForce, isHumanFaction } from './galaxy.js';
 import { planetAllowsCompany } from './invasion.js';
@@ -525,9 +526,9 @@ const spaceProduced = t =>
   (t.num('Required_Star_Base_Level', 0) !== 0 || (hasBehavior(t, 'DUMMY_STAR_BASE') && t.num('Base_Level', 0) === 1));
 export function availableUnits(g, planet, owner, kind) {
   const key = owner + ':' + kind;
-  if (candidatesVersion !== db.typesVersion) {
+  if (candidatesVersion !== (db.typesVersion || 0)) {
     candidates.clear();
-    candidatesVersion = db.typesVersion;
+    candidatesVersion = db.typesVersion || 0;
   }
   if (!candidates.has(key))
     candidates.set(

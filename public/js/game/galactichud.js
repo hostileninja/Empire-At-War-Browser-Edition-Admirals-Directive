@@ -1,5 +1,6 @@
 import { setComponentText } from './componenttext.js';
-import { db, typeListed } from '../gamedata.js';
+import { typeListed } from './shiphooks.js'; // ship builder
+import { db } from '../gamedata.js';
 import { LANGUAGES, activeLanguage } from '../language.js';
 import { iconUrl, iconCanvasRect } from '../icons.js';
 import { CommandBar, loadHudAssets, loadFactionModel, loadShellModel, uiMeshes } from './hud.js';

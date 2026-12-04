@@ -1,4 +1,5 @@
 import { expansion } from '../edition.js';
+import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
 import { refreshModEffects } from '../d3d9/material.js';
 import { ridesFlagship } from './campaignbattle.js';
 import { readLinkedTactical, tacticalMapLoad, takeStoryMap } from './linktactical.js';
@@ -48,7 +49,6 @@ import { humanReach, allied as routeAllied } from './humanroute.js';
 import { iconCanvasRect, iconAtlas } from '../icons.js';
 import { loadHudAssets } from './hud.js';
 import { GalacticBar, loadGalacticHudAssets } from './galactichud.js';
-import { attachShipBuilder } from './shipbuilderpanel.js';
 import { PlanetOverview, loadOverviewAssets } from './planetoverview.js';
 import { BaseLayout, loadBaseLayoutAssets } from './baselayout.js';
 import { MarketPanel, loadMarketAssets } from './blackmarketpanel.js';

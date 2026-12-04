@@ -1,11 +1,11 @@
 import * as THREE from '../../vendor/three/build/three.module.js';
+import { activeDesigns } from './shipdesign.js'; // ship builder
 import { db } from '../gamedata.js';
 import { buildListFor, Player, Team } from './sim.js';
 import { UNIT, SHOT, POINT, ABILITY, beamFromMessage } from './spacerecord.js';
 import { battleSnapshot } from './spaceprobe.js';
 import { TURN } from './netgame.js';
 import { pageOverlay } from '../vfs.js';
-import { activeDesigns } from './shipdesign.js';
 
 const MAX_IN_FLIGHT = 4,
   STALL_TICKS = 3;

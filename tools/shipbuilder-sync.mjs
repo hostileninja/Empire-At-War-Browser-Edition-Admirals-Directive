@@ -19,7 +19,6 @@ const flag = f => process.argv.includes(f);
 // The upstream files the ship builder hooks into (see UPSTREAM.md).
 const HOOKED = [
   'public/js/gamedata.js',
-  'public/js/model.js',
   'public/js/game/sim.js',
   'public/js/game/galacticproduction.js',
   'public/js/game/galaxy.js',

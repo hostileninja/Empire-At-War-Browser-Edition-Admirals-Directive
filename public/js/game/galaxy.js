@@ -1,4 +1,5 @@
 import { db, ObjType, loadFileList } from '../gamedata.js';
+import { clearDesigns, registerDesigns } from './shipdesign.js'; // ship builder
 import { fetchText } from '../vfs.js';
 import { parseXML } from '../xml.js';
 import { advisorHintFlags } from './advisorhints.js';
@@ -9,7 +10,6 @@ import { overrideState } from './abilityoverride.js';
 import { unlockBelowTech } from './galacticproduction.js';
 import { surfaceReachable } from './galacticpolitics.js';
 import { unitNameFor, unitNamesState, restoreUnitNames } from './unitnames.js';
-import { clearDesigns, registerDesigns } from './shipdesign.js';
 
 let orbitListener = null;
 export function onOrbit(fn) {

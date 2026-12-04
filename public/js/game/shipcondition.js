@@ -279,3 +279,20 @@ export function conditionBadge(slot, record) {
   bar.firstChild.style.background = color;
   bar.title = conditionText(recs);
 }
+
+// Multiplayer galactic battles: the result goes to every player, so only well-formed conditions for ships that were
+// in the battle get through (the same values on every peer).
+export function cleanConditions(c, roster) {
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return undefined;
+  const out = {};
+  for (const id of Object.keys(c).sort()) {
+    if (!roster.has(id)) continue;
+    const v = c[id];
+    if (v === null) out[id] = null;
+    else if (v && Number.isFinite(v.hull)) {
+      const hp = Array.isArray(v.hp) && v.hp.length <= 512 && v.hp.every(Number.isFinite) ? v.hp.map(x => round(clamp(x))) : null;
+      out[id] = { hull: round(clamp(v.hull)), ...(hp ? { hp } : {}) };
+    }
+  }
+  return out;
+}

@@ -283,6 +283,18 @@ const fleetAt = (p, owner = empire) => {
   near(e2.health / e2.maxHealth, 0.4, 'the next one called arrives with the other ship’s damage');
 }
 
+// 4d. multiplayer galactic battles: the shared result keeps well-formed conditions for ships that fought, only
+{
+  const roster = new Map([
+    ['0:0', {}],
+    ['1:0', {}]
+  ]);
+  const c = C.cleanConditions({ '0:0': { hull: 0.42, hp: [0, 0.5, 7] }, '1:0': null, '9:9': { hull: 0.1 }, junk: 'x' }, roster);
+  assert.deepEqual(c, { '0:0': { hull: 0.42, hp: [0, 0.5, 1] }, '1:0': null }, 'clamped, and only ships in the battle');
+  assert.equal(C.cleanConditions('nope', roster), undefined);
+  assert.deepEqual(C.cleanConditions({ '0:0': { hull: NaN } }, roster), {}, 'a malformed one is dropped');
+}
+
 // 5. colors: none at full, then green, yellow, red
 assert.equal(C.conditionColor(1), null);
 assert.equal(C.conditionColor(0.8), '#5fe067');

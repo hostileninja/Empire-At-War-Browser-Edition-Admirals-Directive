@@ -234,8 +234,9 @@ saves look exactly as before.
   ship. Hovering the bar spells out the hull %, destroyed hardpoints, and where repairs happen.
 - **Reinforcements** called in from the reserve arrive with the damage of the galaxy ship they stand for (paired the
   way the battle result pairs them), and their new damage goes back to that ship.
-- **Not yet:** multiplayer galactic battles don't
-  carry damage; stations aren't tracked (they aren't fleet ships); no color on the galaxy map's fleet markers yet.
+- **Multiplayer galactic conquest:** battles carry damage both ways (the shared result keeps only well-formed
+  conditions for ships that fought); repairs run in lockstep on every peer. The AI fall-back is off there.
+- **Not yet:** stations aren't tracked (they aren't fleet ships); no color on the galaxy map's fleet markers yet.
 - Tested in `tools/test-shipcondition.mjs`, including the real `placeCampaignBattle` / `battleResult` path.
 
 ## Directional shields

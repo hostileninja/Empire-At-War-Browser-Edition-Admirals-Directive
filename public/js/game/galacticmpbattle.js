@@ -1,3 +1,4 @@
+import { cleanConditions } from './shipcondition.js'; // ship builder: persistent damage
 import { db } from '../gamedata.js';
 import { startStrategicMusic } from './galacticmusic.js';
 import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
@@ -39,7 +40,8 @@ export function checkedResult(galaxy, b, r) {
     planet: b.p,
     sides,
     winner: r.winner,
-    alive: [...new Set(list(r.alive).filter(id => typeof id === 'string' && roster.has(id)))].sort()
+    alive: [...new Set(list(r.alive).filter(id => typeof id === 'string' && roster.has(id)))].sort(),
+    condition: cleanConditions(r.condition, roster) // ship builder: persistent damage
   };
   if (Number.isInteger(r.victoryType)) out.victoryType = r.victoryType;
   const pl = galaxy.planets[b.p];

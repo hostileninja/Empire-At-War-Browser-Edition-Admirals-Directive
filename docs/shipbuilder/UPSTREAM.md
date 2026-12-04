@@ -65,6 +65,7 @@ conflicted file finds them quickly.
 | `public/js/game/galacticbattles.js` | `import { spreadAutoDamage } from ./shipcondition.js` (top); in `resolve()` after `resolveAutoBattle(...)`: `if (space) spreadAutoDamage(result)` | Auto-resolve survivors come out damaged |
 | `public/js/game/planetoverview.js` | `import { conditionBadge } from ./shipcondition.js` (top); first line of `badge(slot, record)`'s body after the pointer line: `conditionBadge(slot, record)` | Damage health bars on unit icons |
 | `public/js/game/spacecampaignworker.js` | `import { conditionReinforcement } from ./shipcondition.js` (top); in the `'built'` event handler after `called.get(team).push(data.entity)`: `conditionReinforcement(game.campaignBook, w, data.entity, team)` | Reinforcements arrive with their damage |
+| `public/js/game/galacticmpbattle.js` | `import { cleanConditions } from ./shipcondition.js` (top); in `checkedResult`'s `out` after `alive`: `condition: cleanConditions(r.condition, roster)` | Multiplayer galactic battles bring damage back |
 
 ## Resolving a conflict
 

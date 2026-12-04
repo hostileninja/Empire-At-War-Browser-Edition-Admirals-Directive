@@ -27,7 +27,9 @@ const HOOKED = [
   'public/js/game/spacemirror.js',
   'public/js/game/spacebattleworker.js',
   'public/js/game/combatmods.js',
-  'public/js/game/abilities.js'
+  'public/js/game/abilities.js',
+  'public/js/game/ui.js',
+  'public/js/game/spacebattlehooks.js'
 ];
 const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-module-graph.mjs'];
 

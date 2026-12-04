@@ -231,8 +231,12 @@ heading. Once an arc is down, hits from that side reach the hull and hardpoints 
   simulation already uses, so lockstep multiplayer stays in agreement.
 - **Balance note:** a ship's total shield is now fore × (1 + aft + port + starboard), e.g. 3× for a capital ship.
   Fire from one side still meets at most the stock shield.
-- **Not yet:** the HUD shows only the total. Showing four arcs needs the arc values sent from the battle thread
-  (the unit record in `spacerecord.js`). A save keeps the total, not the split between arcs.
+- **On screen** (`shieldhud.js`): beside the bars of the selected ship and the ship under the cursor, the ship's own
+  top-down **silhouette**, flattened once from its model and cached, outlined in four parts (fore/aft/port/starboard),
+  each blue → yellow → red and fading as its arc drains, grey when down. It turns with the ship as the camera sees it
+  and has a bow tick. A model that can't be read gets a four-part ring instead. The battle thread sends the arcs with
+  every step (`arcs` in the step message). Multiplayer clients still see the split follow the total. A save keeps
+  the total, not the split. Dev page: `shieldhud-dev.html`.
 - Tested in `tools/test-shieldarcs.mjs`: strengths, arc picking on a turned ship, aft-only drain and
   break-through, recharge, sync with outside changes, upgrades, mod override, and a fight (a Mon Calamari cruiser
   astern of an ISD for 20 s: fore 100%, aft 3%, sides 100%).

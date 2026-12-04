@@ -31,6 +31,7 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shipdesign.js` | Designs → game types: slots, mounts, hangars, systems, abilities, stations, registry |
 | `public/js/game/shiprefit.js` | Refits |
 | `public/js/game/shieldarcs.js` | Directional shields (fore/aft/port/starboard arcs) |
+| `public/js/game/shieldhud.js` | The shield display: the ship's own silhouette (or a ring) split into the four arcs |
 | `public/js/game/shiphooks.js` | The helpers upstream files call (`designHull`, `typeListed`, `addMountBones`), kept out of upstream files |
 | `public/js/game/shipbuilderpanel.js` | The designer window (and the HUD button) |
 | `public/shipbuilder-dev.html` | Dev page |
@@ -52,7 +53,9 @@ conflicted file finds them quickly.
 | `public/js/game/galaxy.js` | import `clearDesigns, registerDesigns`; `clearDesigns()` in `startingGalaxy`; `designs` in the player snapshot; `clearDesigns()` + `registerDesigns(player.designs)` in `applyGalaxy` before planets/fleets | Designs in saves |
 | `public/js/game/galactic.js` | import `attachShipBuilder`; `this.shipBuilder = attachShipBuilder(this, this.ui)` after `new GalacticBar`; the `completed.refits` log lines before `completed.interrupted` | The HUD button; refit log |
 | `public/js/game/galactichud.js` | `import { typeListed } from ./shiphooks.js`; `disabled = t => typeListed(player?.disabledTypes, t)` and `disabled(t)` | Designs grey out with their hull (mod research) |
-| `public/js/game/spacemirror.js` | import `activeDesigns`; `designs: activeDesigns()` in the worker `run` message | The battle thread knows the designs |
+| `public/js/game/spacemirror.js` | import `activeDesigns`; `designs: activeDesigns()` in the worker `run` message; `import { applyArcRows } from ./shieldarcs.js` and `applyArcRows(this.byW, m.arcs)` right after `const U = m.units, ...` in the step handler | The battle thread knows the designs |
+| `public/js/game/spacebattlehooks.js` | `import { arcRows } from ./shieldarcs.js` (top); `arcs: arcRows(w)` in the `step` message of `stepRecord` | The page gets the four arc values |
+| `public/js/game/ui.js` | `import { drawShieldArcs } from ./shieldhud.js` (top); after the shield bar in `drawOverlay`: `if (showsBars && s.arcs) drawShieldArcs(this, g, s, x, y)` | The shield display for the selected / hovered ship |
 | `public/js/game/spacebattleworker.js` | import `registerDesigns`; `registerDesigns(m.designs)` after `loadGameData` in `setUp` | Same |
 | `public/js/game/combatmods.js` | `bonusTypeFits`: also match the design's hull name | Hero auras / buffs that name ships |
 | `public/js/game/abilities.js` | `import { designHull } from ./shiphooks.js`; `validTarget`: also match the hull name | Ability targets that name ships |

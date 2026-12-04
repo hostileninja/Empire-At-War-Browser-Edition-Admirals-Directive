@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- Directional shields HUD dev page: draws the shield shape of several ships at several headings and damage states,
+     with the same code the battle uses (shieldhud.js). npm start, then http://localhost:8377/shieldhud-dev.html -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shield HUD (dev)</title>
+    <style>
+      body {
+        background: #0b1118;
+        color: #9ab;
+        font: 13px sans-serif;
+        margin: 0;
+        padding: 10px;
+      }
+      canvas {
+        background: #121b25;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status">Loading game data…</div>
+    <canvas id="c" width="1100" height="560"></canvas>
+    <script type="module">
+      import { db, loadGameData } from './js/gamedata.js';
+      import { preloadModels } from './js/model.js';
+      import { rescaleArcs, ARC_RATIOS } from './js/game/shieldarcs.js';
+      import { drawShieldArcs } from './js/game/shieldhud.js';
+      const status = document.getElementById('status');
+      await loadGameData(t => (status.textContent = t));
+      const ships = ['Star_Destroyer', 'Victory_Destroyer', 'Calamari_Cruiser', 'Nebulon_B_Frigate', 'Corellian_Corvette', 'Interdictor_Cruiser']
+        .map(n => db.type(n))
+        .filter(Boolean);
+      await preloadModels(ships.map(t => t.str('Space_Model_Name')));
+      const g = document.getElementById('c').getContext('2d');
+      // a top-down camera: world x right, world y up the screen
+      const ui = { r: { width: 1024, height: 768, project: (x, y, z, out) => ((out.x = x), (out.y = -y), (out.behind = false), out) } };
+      const states = [
+        ['full', [1, 1, 1, 1]],
+        ['aft hit', [1, 0.15, 1, 1]],
+        ['port 40%', [1, 1, 0.4, 1]],
+        ['bow 60%, starboard 0', [0.6, 1, 1, 0]],
+        ['shields down', [0, 0, 0, 0], true]
+      ];
+      const headings = [0, Math.PI / 4, Math.PI / 2, Math.PI];
+      ships.forEach((t, row) => {
+        g.fillStyle = '#9ab';
+        g.fillText(db.t(t.str('Text_ID')) || t.name, 10, 40 + row * 88);
+        states.forEach(([label, f, down], col) => {
+          const h = headings[col % headings.length];
+          const s = { type: t, x: 0, y: 0, z: 0, heading: h, visualRadius: 100, maxShield: 1, shield: 1, shieldBarDown: !!down };
+          s.arcs = null;
+          rescaleArcs(s, 1000);
+          s.arcs.cur = s.arcs.max.map((m, i) => m * f[i]);
+          s.shield = s.arcs.cur.reduce((a, b) => a + b);
+          const bx = 230 + col * 175,
+            by = 40 + row * 88;
+          g.save();
+          // drawShieldArcs draws to the left of the bars at (x, y); its own projection gives the frame
+          drawShieldArcs(ui, g, s, bx + 40, by);
+          g.restore();
+          if (row === 0) {
+            g.fillStyle = '#9ab';
+            g.fillText(`${label} · heading ${Math.round((h * 180) / Math.PI)}°`, bx - 30, 15);
+          }
+        });
+      });
+      status.textContent = 'Each row a ship; columns: full, aft hit, port 40%, bow 60% + starboard down, shields down. Bow = white tick.';
+    </script>
+  </body>

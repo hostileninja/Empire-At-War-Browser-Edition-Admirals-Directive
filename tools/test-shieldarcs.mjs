@@ -184,3 +184,36 @@ const sp = isd.num('Shield_Points');
     `shield arcs ok: ISD fore ${sp} / aft ${u.arcs.max[SA.AFT]} / sides ${u.arcs.max[SA.PORT]}; after 20 s under fire from astern: fore ${(f[0] * 100).toFixed(0)}%, aft ${(f[1] * 100).toFixed(0)}%, port ${(f[2] * 100).toFixed(0)}%, starboard ${(f[3] * 100).toFixed(0)}%`
   );
 }
+
+// 9. the HUD: each ship's own top-down silhouette, and the screen frame the ring/shape turns with
+{
+  const H = await import('../public/js/game/shieldhud.js');
+  const { getModelData } = await import('../public/js/model.js');
+  const t = H.silhouetteTriangles(getModelData(isd.str('Space_Model_Name')));
+  assert.ok(t.length > 600, 'the ISD silhouette has triangles');
+  let f0 = Infinity, f1 = -Infinity, l0 = Infinity, l1 = -Infinity;
+  for (let i = 0; i < t.length; i += 2) {
+    f0 = Math.min(f0, t[i]);
+    f1 = Math.max(f1, t[i]);
+    l0 = Math.min(l0, t[i + 1]);
+    l1 = Math.max(l1, t[i + 1]);
+  }
+  assert.ok(f1 - f0 > l1 - l0, 'longer than it is wide');
+  // a wedge: the stern third is wider than the bow third
+  const width = (a, b) => {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < t.length; i += 2) if (t[i] >= a && t[i] <= b) (lo = Math.min(lo, t[i + 1])), (hi = Math.max(hi, t[i + 1]));
+    return hi - lo;
+  };
+  const third = (f1 - f0) / 3;
+  assert.ok(width(f0, f0 + third) > width(f1 - third, f1) * 1.5, 'an ISD is a wedge, wide at the stern and narrow at the bow');
+  // a top-down camera (screen y down): bow toward +x on screen when heading 0, port up
+  const ui = { r: { project: (x, y, z, out) => ((out.x = x), (out.y = -y), (out.behind = false), out) } };
+  const fr = H.screenFrame(ui, { x: 0, y: 0, z: 0, heading: 0, visualRadius: 100 });
+  near(fr.fore, 0, 'bow to the right');
+  const ang = H.arcAngles(fr);
+  near(Math.sin(ang[SA.PORT]), -1, 'port up the screen (heading 0 means port is world +y, screen up)');
+  const fr2 = H.screenFrame(ui, { x: 0, y: 0, z: 0, heading: Math.PI / 2, visualRadius: 100 });
+  near(Math.sin(fr2.fore), -1, 'turned to world +y: the bow points up the screen');
+  console.log(`shield HUD ok: ISD silhouette ${t.length / 6} triangles, ${(f1 - f0).toFixed(0)} long × ${(l1 - l0).toFixed(0)} wide`);
+}

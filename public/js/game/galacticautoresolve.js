@@ -1,3 +1,4 @@
+import { conditionOf } from './shipcondition.js'; // ship builder: persistent damage
 import { simRandom } from './simrandom.js';
 import { db } from '../gamedata.js';
 import { forceKind } from './galaxy.js';
@@ -137,7 +138,7 @@ export function autoCombatant(type, owner, { record = null, station = false, tra
     transport,
     hero: namedHero(type),
     parts,
-    power: strategicPower(resolved)
+    power: record && record.cond ? f(strategicPower(resolved) * conditionOf(record)) : strategicPower(resolved) // ship builder: damaged ships count for less
   };
 }
 export function specialCombatant(u) {

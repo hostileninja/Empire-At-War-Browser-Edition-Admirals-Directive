@@ -31,6 +31,7 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shipdesign.js` | Designs → game types: slots, mounts, hangars, systems, abilities, stations, registry |
 | `public/js/game/shiprefit.js` | Refits |
 | `public/js/game/shieldarcs.js` | Directional shields (fore/aft/port/starboard arcs) |
+| `public/js/game/shipcondition.js` | Persistent ship damage: condition into/out of battles, auto-resolve, daily repairs, AI fall-back, colors |
 | `public/js/game/shieldhud.js` | The shield display: the ship's own silhouette (or a ring) split into the four arcs |
 | `public/js/game/shiphooks.js` | The helpers upstream files call (`designHull`, `typeListed`, `addMountBones`), kept out of upstream files |
 | `public/js/game/shipbuilderpanel.js` | The designer window (and the HUD button) |
@@ -49,9 +50,9 @@ conflicted file finds them quickly.
 |---|---|---|
 | `public/js/gamedata.js` | `registerRuntimeTypes` / `unregisterRuntimeTypes` **at the end of the file** (they need the private name cache and `crc32`); they also bump `db.typesVersion` | Add and remove types while the game runs |
 | `public/js/game/sim.js` | `import { addMountBones } from ./shiphooks.js` and `import { hasArcs, rescaleArcs, absorbArc, regenArcs } from ./shieldarcs.js` (top of file); in `takeModelShape`, after `this.obj.add(this.model.root)`: add the `Ship_Design_Mounts` bones; in `applyBonuses` after `this.maxShield = ...`: `if (hasArcs(this)) rescaleArcs(this, this.maxShield); else` before the old raise/clamp; in `applyDamage`'s shield branch: `took = target.arcs ? absorbArc(target, d, x, y, from || attacker) : ...` and `if (!target.arcs) target.shield -= took`; in the shield recharge: `u.shield = u.arcs ? regenArcs(u, next - u.shield) : next` | Mounts in battle; directional shields |
-| `public/js/game/galacticproduction.js` | `import { designHull } from ./shiphooks.js`; `discount()` matches the design's hull name; `prerequisite()` and `aiTypeBlocked()` use `designHull` for lock/disabled lists; `candidatesVersion` reset in `availableUnits` (reads `db.typesVersion || 0`); `refitRecord`; the `q.refit` branch in `stepProduction` after `list.shift()` | Discounts, research locks, build-list refresh, refits |
-| `public/js/game/galaxy.js` | import `clearDesigns, registerDesigns`; `clearDesigns()` in `startingGalaxy`; `designs` in the player snapshot; `clearDesigns()` + `registerDesigns(player.designs)` in `applyGalaxy` before planets/fleets | Designs in saves |
-| `public/js/game/galactic.js` | import `attachShipBuilder`; `this.shipBuilder = attachShipBuilder(this, this.ui)` after `new GalacticBar`; the `completed.refits` log lines before `completed.interrupted` | The HUD button; refit log |
+| `public/js/game/galacticproduction.js` | `import { designHull } from ./shiphooks.js`; `discount()` matches the design's hull name; `prerequisite()` and `aiTypeBlocked()` use `designHull` for lock/disabled lists; `candidatesVersion` reset in `availableUnits` (reads `db.typesVersion || 0`); `refitRecord`; the `q.refit` branch in `stepProduction` after `list.shift()` (a refit also clears `rec.cond`) | Discounts, research locks, build-list refresh, refits |
+| `public/js/game/galaxy.js` | import `clearDesigns, registerDesigns`; `clearDesigns()` in `startingGalaxy`; `designs` in the player snapshot; `clearDesigns()` + `registerDesigns(player.designs)` in `applyGalaxy` before planets/fleets; `cond` in each fleet unit's saved flags | Designs and ship damage in saves |
+| `public/js/game/galactic.js` | import `attachShipBuilder`; `this.shipBuilder = attachShipBuilder(this, this.ui)` after `new GalacticBar`; the `completed.refits` log lines before `completed.interrupted`; import `conditionField, applyBattleConditions, stepRepairs` from `./shipcondition.js`; in the space battle unit list: `...(type === u.type ? conditionField(u) : {})`; before dropping the dead after a space battle: `applyBattleConditions(g, r)`; after `stepIncome(...)`: `stepRepairs(this.galaxy, this)` | The HUD button; refit log; ship damage and repairs |
 | `public/js/game/galactichud.js` | `import { typeListed } from ./shiphooks.js`; `disabled = t => typeListed(player?.disabledTypes, t)` and `disabled(t)` | Designs grey out with their hull (mod research) |
 | `public/js/game/spacemirror.js` | import `activeDesigns`; `designs: activeDesigns()` in the worker `run` message; `import { applyArcRows } from ./shieldarcs.js` and `applyArcRows(this.byW, m.arcs)` right after `const U = m.units, ...` in the step handler | The battle thread knows the designs |
 | `public/js/game/spacebattlehooks.js` | `import { arcRows } from ./shieldarcs.js` (top); `arcs: arcRows(w)` in the `step` message of `stepRecord` | The page gets the four arc values |
@@ -59,6 +60,10 @@ conflicted file finds them quickly.
 | `public/js/game/spacebattleworker.js` | import `registerDesigns`; `registerDesigns(m.designs)` after `loadGameData` in `setUp` | Same |
 | `public/js/game/combatmods.js` | `bonusTypeFits`: also match the design's hull name | Hero auras / buffs that name ships |
 | `public/js/game/abilities.js` | `import { designHull } from ./shiphooks.js`; `validTarget`: also match the hull name | Ability targets that name ships |
+| `public/js/game/campaignbattle.js` | `import { applyCondition, battleConditions } from ./shipcondition.js` (top); in `placeCampaignBattle` after `book.entity.set(u.gid, e)`: `applyCondition(w, e, u.cond)`; in `battleResult`'s returned object: `condition: battleConditions(book)` | Damage carried into and out of space battles |
+| `public/js/game/galacticautoresolve.js` | `import { conditionOf } from ./shipcondition.js` (top); `autoCombatant` power × `conditionOf(record)` when the record has `cond` | Damaged ships count for less |
+| `public/js/game/galacticbattles.js` | `import { spreadAutoDamage } from ./shipcondition.js` (top); in `resolve()` after `resolveAutoBattle(...)`: `if (space) spreadAutoDamage(result)` | Auto-resolve survivors come out damaged |
+| `public/js/game/planetoverview.js` | `import { conditionBadge } from ./shipcondition.js` (top); first line of `badge(slot, record)`'s body after the pointer line: `conditionBadge(slot, record)` | Damage colors on unit icons |
 
 ## Resolving a conflict
 

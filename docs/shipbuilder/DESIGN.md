@@ -210,6 +210,31 @@ stations can be refitted (above).
 
 Shelved on 2026-12-04 (it needs a lot more before it is ready). Everything is in `shelved/ground-designer/`; see its README.
 
+## Persistent ship damage (galactic conquest)
+
+`shipcondition.js`. A ship in a galaxy fleet may carry `cond: { hull, hp: [...] }`: its hull and each hardpoint as a share
+of full health (0 = destroyed). Shields aren't kept, since they recharge. Undamaged ships have no `cond`, so their
+saves look exactly as before.
+
+- **Battles:** the space battle's unit list carries `cond`. The spawned ship starts with that hull, and its destroyed
+  hardpoints go through the game's own `destroyHardpoint` with the explosion and sound muted. `battleResult` hands
+  back every fielded ship's condition by galaxy id (`condition`), applied before the dead are dropped. A record whose
+  hardpoint count no longer matches the ship (e.g. after a mod update) leaves the hardpoints alone.
+- **Auto-resolve:** a damaged ship's strength is scaled by its condition. Survivors take half their side's lost
+  strength as hull damage (`AUTO_DAMAGE_SHARE`).
+- **Repairs**, once per galactic day (fiscal cycle): 5% at your own planet without a station; 10% at your station at
+  level 1, +5% per level (30% at level 5). Nothing while travelling or at a planet you don't own. Destroyed hardpoints
+  are rebuilt only at a station. A fully repaired ship loses its record.
+- **Refits** rebuild the ship: it comes out undamaged.
+- **AI:** once a day, a computer player's fleet averaging below 50% that is sitting at a planet without its own station
+  heads for its nearest planet with one (`fallBack`, through the game's `moveFleet`). Its plans may send it out again;
+  the rule repeats daily. Not in network games yet.
+- **Colors:** unit icons in the planet overview get an outline. None at full strength, green ≥ 75%, yellow ≥ 40%, red
+  below. A stacked slot shows its worst ship, and hovering shows the percentage.
+- **Not yet:** reinforcements called in during a battle arrive at full strength; multiplayer galactic battles don't
+  carry damage; stations aren't tracked (they aren't fleet ships); no color on the galaxy map's fleet markers yet.
+- Tested in `tools/test-shipcondition.mjs`, including the real `placeCampaignBattle` / `battleResult` path.
+
 ## Directional shields
 
 `shieldarcs.js`. Every shielded ship, from the base game or any mod, has four shield **arcs**: fore, aft, port

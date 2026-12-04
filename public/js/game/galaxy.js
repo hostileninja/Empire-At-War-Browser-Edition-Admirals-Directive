@@ -519,6 +519,7 @@ export function snapshotGalaxy(g) {
           ...(u.raiding ? { raiding: true } : {}),
           ...(u.owner ? { owner: u.owner } : {}),
           ...(u.pathfinder ? { pathfinder: true } : {}),
+          ...(u.cond ? { cond: { ...u.cond, ...(u.cond.hp ? { hp: u.cond.hp.slice() } : {}) } } : {}), // ship builder: damage
           ...(Number.isInteger(u.guiIndex) ? { guiIndex: u.guiIndex } : {}),
           ...(u.speedScale ? { speedScale: u.speedScale } : {}),
           ...(u.group !== undefined ? { group: u.group } : {}),

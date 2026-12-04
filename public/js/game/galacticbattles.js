@@ -1,3 +1,4 @@
+import { spreadAutoDamage } from './shipcondition.js'; // ship builder: persistent damage
 import { retreatDestination } from './fleetretreat.js';
 import { db } from '../gamedata.js';
 import { autoCombatant, resolveAutoBattle, overrunSide, landBomber } from './galacticautoresolve.js';
@@ -108,6 +109,7 @@ export class GalacticBattles {
         space,
         bombardment: space ? null : landBomber(this.game.galaxy, p, attacker)
       });
+    if (space) spreadAutoDamage(result); // ship builder: survivors come out damaged
     planet[space ? 'lastSpaceConflict' : 'lastGroundConflict'] = this.game.galaxy.time;
     const player = this.game.galaxy.players.find(p => key(p.faction) === key(defender));
     if (player) player[space ? 'lastSpaceDefense' : 'lastGroundDefense'] = this.game.galaxy.time;

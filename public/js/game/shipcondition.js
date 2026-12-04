@@ -1,0 +1,207 @@
+// Persistent ship damage in galactic conquest. Each ship in a galaxy fleet may carry `cond`: its hull and every
+// hardpoint as a share of full health (a hardpoint at 0 is destroyed). Shields are left out: they recharge anyway.
+// A ship at full strength has no `cond`, so undamaged fleets and saves look exactly as before.
+//
+//   battle start  applyCondition   — the spawned ship starts with that hull and those hardpoints
+//   battle end    battleConditions — read back from the survivors (in the battle result as `condition`)
+//   auto-resolve  conditionOf / spreadAutoDamage — damaged ships count for less; survivors take part of the losses
+//   each day      stepRepairs      — repairs at your planets, faster at a station and its higher levels; the AI pulls
+//                                    badly damaged fleets back to a station
+//   on screen     conditionColor / conditionBadge — no color at full strength, then green, yellow, red
+import { isHumanFaction } from './galaxy.js';
+import { humanPath } from './fleets.js';
+
+// Repair per galactic day, as a share of full health: an owned planet without a station, a station at level 1,
+// and each station level above that. Destroyed hardpoints are rebuilt only at a station.
+export const REPAIR = { planet: 0.05, station: 0.1, perLevel: 0.05 };
+// Auto-resolve: survivors take this share of their side's lost strength as hull damage.
+export const AUTO_DAMAGE_SHARE = 0.5;
+// The AI pulls a fleet back to a station when its average condition is below this.
+export const FALL_BACK_BELOW = 0.5;
+// Colors: none at full strength; green ≥ 75%; yellow ≥ 40%; red below.
+export const COLOR_BANDS = [
+  [0.999, null],
+  [0.75, '#5fe067'],
+  [0.4, '#f2c744'],
+  [0, '#ff5a4d']
+];
+
+const round = v => Math.round(v * 1000) / 1000;
+const clamp = v => Math.max(0, Math.min(1, v));
+
+// A ship's overall condition (its hull share): 1 when undamaged.
+export const conditionOf = rec => (rec && rec.cond && Number.isFinite(rec.cond.hull) ? rec.cond.hull : 1);
+// What the battle needs to know about a ship's condition (nothing when undamaged).
+export const conditionField = rec =>
+  rec && rec.cond ? { cond: { hull: rec.cond.hull, ...(rec.cond.hp ? { hp: rec.cond.hp.slice() } : {}) } } : {};
+
+// ---- battles ----
+const MUTE = new Proxy(function () {}, { get: () => MUTE, apply: () => undefined });
+
+// Start a freshly spawned ship with its recorded condition. Destroyed hardpoints go through the game's own
+// destroyHardpoint (turret model hidden, damage decal and smoke shown, weapons, engines, shield generators lost),
+// with its explosion and sound muted since the damage is old.
+export function applyCondition(w, e, cond) {
+  if (!cond || !e || e.dead || e.isSquad || !e.hardpoints) return;
+  if (Array.isArray(cond.hp) && cond.hp.length === e.hardpoints.length) {
+    const fx = w.fx,
+      audio = w.audio;
+    w.fx = MUTE;
+    w.audio = MUTE;
+    try {
+      e.hardpoints.forEach((h, i) => {
+        if (!h.destroyable) return;
+        const f = cond.hp[i];
+        if (!(f > 0)) {
+          if (h.alive) w.destroyHardpoint(e, h, null);
+        } else h.health = h.maxHealth * clamp(f);
+      });
+    } finally {
+      w.fx = fx;
+      w.audio = audio;
+    }
+  }
+  if (Number.isFinite(cond.hull) && e.maxHealth > 0) e.health = Math.max(1, e.maxHealth * clamp(cond.hull));
+}
+
+// A ship's condition at the end of a battle (null when it is unharmed).
+export function readCondition(e) {
+  if (!e || e.isSquad || e.fighters || !(e.maxHealth > 0) || !e.hardpoints) return null;
+  const hull = clamp(e.health / e.maxHealth),
+    hp = e.hardpoints.map(h => (!h.destroyable ? 1 : h.alive && h.health > 0 ? clamp(h.health / h.maxHealth) : 0));
+  if (hull >= 0.999 && hp.every(x => x >= 0.999)) return null;
+  return { hull: round(hull), hp: hp.map(round) };
+}
+
+// Every fielded ship's condition by galaxy id, for the battle result. A ship missing from it (not fielded) keeps
+// its record as it was; null means repaired to full (can't happen in a battle, kept for clarity).
+export function battleConditions(book) {
+  const out = {};
+  for (const [gid, e] of book.entity || []) {
+    if (!e || e.isSquad || e.fighters) continue;
+    out[gid] = readCondition(e);
+  }
+  return out;
+}
+
+// The galaxy takes the result: before it drops the dead, while battle ids ("fleet:unit") still match its fleets.
+export function applyBattleConditions(g, r) {
+  const c = r && r.condition;
+  if (!c) return;
+  for (const [gid, cond] of Object.entries(c)) {
+    const [fi, ui] = String(gid).split(':').map(Number);
+    if (!Number.isInteger(fi) || !Number.isInteger(ui)) continue;
+    const u = g.fleets[fi] && g.fleets[fi].units[ui];
+    if (!u) continue;
+    if (cond) u.cond = cond;
+    else delete u.cond;
+  }
+}
+
+// Auto-resolve: survivors on each side take part of that side's lost strength as hull damage (their hardpoints
+// follow in the next battle, which keeps hull and hardpoints within the game's own margin of each other).
+export function spreadAutoDamage(result) {
+  (result.sides || []).forEach((side, i) => {
+    const before = result.initial?.[i]?.[0]?.power,
+      after = result.remaining?.[i]?.[0]?.power;
+    if (!(before > 0)) return;
+    const hit = clamp(1 - Math.max(0, after) / before) * AUTO_DAMAGE_SHARE;
+    if (!(hit > 0)) return;
+    for (const u of side.alive) {
+      const rec = u.record;
+      if (!rec || u.station || u.transport || !rec.type || rec.carries || rec.type.list('Squadron_Units').length) continue;
+      rec.cond = { ...(rec.cond || {}), hull: round(Math.max(0.05, conditionOf(rec) * (1 - hit))) };
+    }
+  });
+}
+
+// ---- repairs ----
+// The repair rate of a fleet where it is: none travelling or away from its own planets.
+export function repairRate(g, f) {
+  if (!f || f.leg) return 0;
+  const p = g.planets[f.planet];
+  if (!p || p.owner !== f.owner) return 0;
+  const level = p.station && (p.stationOwner || p.owner) === f.owner ? Math.max(1, p.spaceLevel || 1) : 0;
+  return level ? REPAIR.station + REPAIR.perLevel * (level - 1) : REPAIR.planet;
+}
+const atStation = (g, f) => {
+  const p = !f.leg && g.planets[f.planet];
+  return !!p && !!p.station && (p.stationOwner || p.owner) === f.owner && p.owner === f.owner;
+};
+
+export function repairDay(g) {
+  for (const f of g.fleets) {
+    const rate = repairRate(g, f);
+    if (!(rate > 0)) continue;
+    const station = atStation(g, f);
+    for (const u of f.units) {
+      const c = u.cond;
+      if (!c) continue;
+      c.hull = round(Math.min(1, conditionOf(u) + rate));
+      if (Array.isArray(c.hp)) c.hp = c.hp.map(x => round(x > 0 ? Math.min(1, x + rate) : station ? rate : 0));
+      if (c.hull >= 0.999 && (!c.hp || c.hp.every(x => x >= 0.999))) delete u.cond;
+    }
+  }
+}
+
+// Called every galactic step: repairs once per galactic day (fiscal cycle) that has passed, then the AI rule.
+export function stepRepairs(g, game = null) {
+  const cycle = g.fiscal?.cycle ?? 0;
+  if (g.repairCycle === undefined || g.repairCycle > cycle) {
+    g.repairCycle = cycle;
+    return;
+  }
+  let days = 0;
+  while (g.repairCycle < cycle && days < 30) {
+    repairDay(g);
+    g.repairCycle++;
+    days++;
+  }
+  g.repairCycle = cycle;
+  if (days && game) fallBack(g, game);
+}
+
+// ---- AI ----
+export const fleetCondition = f => {
+  const ships = f.units.filter(u => u.type && !u.type.list('Squadron_Units').length && !u.carries);
+  return ships.length ? ships.reduce((a, u) => a + conditionOf(u), 0) / ships.length : 1;
+};
+// A computer player's fleet below half strength, idle at a planet without its own station, heads for the nearest
+// of its planets that has one. (Not in network games yet: orders there go through lockstep.)
+export function fallBack(g, game) {
+  if (game.net || typeof game.moveFleet !== 'function') return [];
+  const sent = [];
+  for (const f of g.fleets) {
+    if (f.leg || isHumanFaction(g, f.owner) || atStation(g, f)) continue;
+    if (!(fleetCondition(f) < FALL_BACK_BELOW)) continue;
+    let best = null,
+      bestLen = Infinity;
+    for (const p of g.planets) {
+      if (p.owner !== f.owner || !p.station || (p.stationOwner || p.owner) !== f.owner || p.index === f.planet) continue;
+      const path = humanPath(g, f, p.index);
+      if (path && path.length < bestLen) {
+        best = p;
+        bestLen = path.length;
+      }
+    }
+    if (best && game.moveFleet(f, best.index)) sent.push([f, best.index]);
+  }
+  return sent;
+}
+
+// ---- on screen ----
+export function conditionColor(value) {
+  for (const [at, color] of COLOR_BANDS) if (value >= at) return color;
+  return COLOR_BANDS[COLOR_BANDS.length - 1][1];
+}
+// The planet overview's unit icons: an outline in the condition color (the worst ship of a stacked slot).
+export function conditionBadge(slot, record) {
+  if (!slot || !slot.img) return;
+  const recs = slot.source?.records?.length ? slot.source.records : record ? [record] : [];
+  const worst = recs.reduce((a, r) => Math.min(a, conditionOf(r)), 1);
+  const color = conditionColor(worst);
+  slot.img.style.outline = color ? `2px solid ${color}` : '';
+  slot.img.style.outlineOffset = color ? '-2px' : '';
+  if (color) slot.img.title = `Condition ${Math.round(worst * 100)}%`;
+  else if (slot.img.title?.startsWith('Condition ')) slot.img.title = '';
+}

@@ -1,3 +1,4 @@
+import { conditionField, applyBattleConditions, stepRepairs } from './shipcondition.js'; // ship builder: persistent damage
 import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
 import { expansion } from '../edition.js';
 import { refreshModEffects } from '../d3d9/material.js';
@@ -3204,6 +3205,7 @@ export class GalacticGame {
               return {
                 gid: fi + ':' + ui,
                 type: type.name,
+                ...(type === u.type ? conditionField(u) : {}), // ship builder: persistent damage
                 ...unitNameField(u),
                 ...(company && (companySpaceForm(company) === type || ridesFlagship(company)) ? { company: company.name } : {}),
                 pathfinder: !!u.pathfinder || u === lead
@@ -3334,6 +3336,7 @@ export class GalacticGame {
             if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
           });
       });
+    applyBattleConditions(g, r); // ship builder: persistent damage (before the dead are dropped)
     g.fleets.forEach((f, fi) => {
       if (f.planet === r.planet && !f.leg) f.units = f.units.filter((u, ui) => alive.has(fi + ':' + ui) || !this.shipInBattle(u, f, r));
     });
@@ -4250,6 +4253,7 @@ export class GalacticGame {
     {
       {
         const payments = stepIncome(this.galaxy, dt);
+        stepRepairs(this.galaxy, this); // ship builder: daily repairs; the AI pulls badly damaged fleets back
         this.ai?.income(payments);
         stepCorruption(this);
         stepPolitics(this.galaxy, dt, (planet, old) => {

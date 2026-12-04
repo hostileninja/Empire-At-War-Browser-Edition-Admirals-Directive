@@ -1,3 +1,4 @@
+import { applyCondition, battleConditions } from './shipcondition.js'; // ship builder: persistent damage
 import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
 
 import { db } from '../gamedata.js';
@@ -517,6 +518,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
       if (u.companyType) companies.push([u.companyType, e]);
       if (hyper && !w.tacticalSuperweapons?.record(e)) w.startHyperspace(e);
       book.entity.set(u.gid, e);
+      applyCondition(w, e, u.cond); // ship builder: persistent damage
       takeUnitName(e, u.unitName);
     }
     const flagship = lead ? pickFlagship(spawned) : null;
@@ -674,6 +676,7 @@ export function battleResult(w, book, cb, winnerTeam) {
     stationFought: cb.defender.station || null,
     orbitalFought: [...(book.orbital || new Map()).keys()],
     winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
+    condition: battleConditions(book), // ship builder: persistent damage
     ...linked
   };
 }

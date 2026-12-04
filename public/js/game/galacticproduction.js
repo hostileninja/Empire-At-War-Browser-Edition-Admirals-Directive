@@ -673,7 +673,10 @@ enemyInOrbit(g, p, q.owner)
           }
         } else {
           rec = refitRecord(g, p, q);
-          if (rec) rec.type = q.type;
+          if (rec) {
+            rec.type = q.type;
+            delete rec.cond; // ship builder: a refit is a rebuild: it comes out undamaged
+          }
         }
         if (!rec) adjustCredits(g, q.owner, q.ai || q.payg ? q.paid || 0 : q.cost, true);
         (completed.refits ||= []).push({ planet: p.index, type: q.type, from: q.refit.from, owner: q.owner, record: rec, ok: !!rec });

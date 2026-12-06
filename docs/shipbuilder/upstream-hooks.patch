@@ -22,15 +22,16 @@ index fca682f..2c42f2c 100644
    return cats.some(c => tc.has(c));
  }
 diff --git a/public/js/game/campaignbattle.js b/public/js/game/campaignbattle.js
-index bf1832a..4f7277e 100644
+index bf1832a..65d020f 100644
 --- a/public/js/game/campaignbattle.js
 +++ b/public/js/game/campaignbattle.js
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { capturedShips } from './boarding.js'; // boarding actions
 +import { applyCondition, battleConditions } from './shipcondition.js'; // ship builder: persistent damage
  import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
  
  import { db } from '../gamedata.js';
-@@ -517,6 +518,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -517,6 +519,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        if (u.companyType) companies.push([u.companyType, e]);
        if (hyper && !w.tacticalSuperweapons?.record(e)) w.startHyperspace(e);
        book.entity.set(u.gid, e);
@@ -38,11 +39,12 @@ index bf1832a..4f7277e 100644
        takeUnitName(e, u.unitName);
      }
      const flagship = lead ? pickFlagship(spawned) : null;
-@@ -674,6 +676,7 @@ export function battleResult(w, book, cb, winnerTeam) {
+@@ -674,6 +677,8 @@ export function battleResult(w, book, cb, winnerTeam) {
      stationFought: cb.defender.station || null,
      orbitalFought: [...(book.orbital || new Map()).keys()],
      winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
 +    condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
++    captured: capturedShips(w), // boarding actions
      ...linked
    };
  }
@@ -66,17 +68,36 @@ index 6038109..c049850 100644
    let any = false;
    for (const c of def.cats) if (cats.has(c)) any = true;
    if (!any) return false;
+diff --git a/public/js/game/commands.js b/public/js/game/commands.js
+index c5a7b49..dcaf9a7 100644
+--- a/public/js/game/commands.js
++++ b/public/js/game/commands.js
+@@ -1,3 +1,4 @@
++import { boardCommand } from './boarding.js'; // boarding actions
+ import { db } from '../gamedata.js';
+ import { orderMove, orderAttack, orderGuard, orderStop, orderPlaced } from './orders.js';
+ import { Beacons, beaconType } from './beacons.js';
+@@ -93,6 +94,8 @@ export function execute(world, player, cmd) {
+       if (!t || t.player.team !== player.team) return {};
+       return world.repairHardpoint(player, t, num(cmd.hp)) ? {} : { why: 'Nothing to repair' };
+     }
++    case 'board': // boarding actions
++      return boardCommand(world, player, own(), find(cmd.t));
+     case 'ability': {
+       const users = own().filter(s => s.abilityState && s.abilityState(cmd.kind));
+       if (!users.length) return {};
 diff --git a/public/js/game/galactic.js b/public/js/game/galactic.js
-index 7ba9640..0cfc27f 100644
+index 7ba9640..9d837aa 100644
 --- a/public/js/game/galactic.js
 +++ b/public/js/game/galactic.js
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,6 @@
++import { joinCaptured } from './boardinggalaxy.js'; // boarding actions
 +import { conditionField, applyBattleConditions, stepRepairs } from './shipcondition.js'; // ship builder: persistent damage
 +import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
  import { expansion } from '../edition.js';
  import { topUpGalacticCredits, battlePopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
  import { refreshModEffects } from '../d3d9/material.js';
-@@ -490,6 +492,7 @@ export class GalacticGame {
+@@ -490,6 +493,7 @@ export class GalacticGame {
        document.body.classList.add('original-hud');
        await prepareComponentFonts(hud.comps, Math.round(uiTextHeight() * textPixelRatio()));
        this.ui = new GalacticBar(this, hud);
@@ -84,7 +105,7 @@ index 7ba9640..0cfc27f 100644
        this.scriptUI = new ScriptUI(this, hud);
        // an open battle prompt is not saved as a dead shell: the battle is asked again after the load
        g.scriptUISnapshot = () => this.scriptUI.snapshot().map(s => (PENDING_SHELLS.includes(s.name) ? { ...s, visible: false } : s));
-@@ -3281,6 +3284,7 @@ export class GalacticGame {
+@@ -3281,6 +3285,7 @@ export class GalacticGame {
                return {
                  gid: fi + ':' + ui,
                  type: type.name,
@@ -92,7 +113,7 @@ index 7ba9640..0cfc27f 100644
                  ...unitNameField(u),
                  ...(company && (companySpaceForm(company) === type || ridesFlagship(company)) ? { company: company.name } : {}),
                  pathfinder: !!u.pathfinder || u === lead
-@@ -3411,6 +3415,7 @@ export class GalacticGame {
+@@ -3411,10 +3416,12 @@ export class GalacticGame {
              if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
            });
        });
@@ -100,7 +121,12 @@ index 7ba9640..0cfc27f 100644
      g.fleets.forEach((f, fi) => {
        if (f.planet === r.planet && !f.leg) f.units = f.units.filter((u, ui) => alive.has(fi + ':' + ui) || !this.shipInBattle(u, f, r));
      });
-@@ -4329,6 +4334,7 @@ export class GalacticGame {
+     g.fleets = g.fleets.filter(f => f.units.length);
++    joinCaptured(g, pl, r); // boarding actions: ships taken join their captors' fleet here
+     if ((r.victoryType === 11 || r.victoryType === 12) && r.sides)
+       this.battles.retreat(r.planet, r.winner === 'attacker' ? r.sides[1] : r.sides[0]);
+     const stationOwner = pl.stationOwner || pl.owner,
+@@ -4329,6 +4336,7 @@ export class GalacticGame {
      {
        {
          const payments = stepIncome(this.galaxy, dt);
@@ -108,7 +134,7 @@ index 7ba9640..0cfc27f 100644
          if (this.galaxy.cheatFlags) topUpGalacticCredits(this.galaxy);
          this.ai?.income(payments);
          stepCorruption(this);
-@@ -4346,6 +4352,16 @@ export class GalacticGame {
+@@ -4346,6 +4354,16 @@ export class GalacticGame {
            this.ai?.productionHooks,
            i => this.battle?.p === i || this.pendingBattle?.request?.p === i
          );
@@ -385,17 +411,43 @@ index 81a339f..38087d9 100644
      if (!on) {
        if (slot.badgeEl) slot.badgeEl.hidden = true;
        return;
+diff --git a/public/js/game/savegame.js b/public/js/game/savegame.js
+index 884f2f2..3635ac1 100644
+--- a/public/js/game/savegame.js
++++ b/public/js/game/savegame.js
+@@ -1,3 +1,4 @@
++import { boardingSave, boardingRestore } from './boarding.js'; // boarding actions
+ import { db } from '../gamedata.js';
+ import { buildListFor, spaceHealthMultiplier } from './sim.js';
+ import { useAbility, refreshMods } from './abilities.js';
+@@ -290,6 +291,7 @@ function spaceSnapshot(game, name) {
+     battle: {
+       kind: 'space',
+       time: r1(w.time),
++      boarding: boardingSave(w, ref), // boarding actions
+       environment: game.map.activeEnvironment,
+       speed: game.speed,
+       camera: { x: r1(R.rig.x), y: r1(R.rig.y), dist: r1(R.rig.dist), yaw: +R.rig.yaw.toFixed(3), pitch: +R.rig.pitch.toFixed(3) },
+@@ -701,6 +703,7 @@ export function restore(game, save) {
+       else if (!r) w.storyBlips.set(n, { x, y });
+     }
+   }
++  boardingRestore(w, snap.boarding, get); // boarding actions
+   restoreTacticalSuperweapons(w, snap.superweapons, get);
+   if (Array.isArray(snap.specialWeapons))
+     w.specialWeapons = snap.specialWeapons.flatMap(o => {
 diff --git a/public/js/game/sim.js b/public/js/game/sim.js
-index 3039095..0e15b7f 100644
+index 3039095..67737b4 100644
 --- a/public/js/game/sim.js
 +++ b/public/js/game/sim.js
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,6 @@
++import { stepBoarding } from './boarding.js'; // boarding actions
 +import { hasArcs, rescaleArcs, absorbArc, regenArcs } from './shieldarcs.js'; // ship builder: directional shields
 +import { addMountBones } from './shiphooks.js'; // ship builder
  import { ScanAhead } from './scanjobs.js';
  import { topUpSpaceCredits, battlePopulationLifted, liftSpacePopulationCaps } from './cheats.js';
  import { TacticalMarker } from './tacticalobjects.js';
-@@ -1197,6 +1199,8 @@ export class Unit {
+@@ -1197,6 +1200,8 @@ export class Unit {
        ...w.modelOpts
      });
      this.obj.add(this.model.root);
@@ -404,7 +456,7 @@ index 3039095..0e15b7f 100644
      const r = this.model.radius * this.scale;
      this.fxReach = Math.max(this.fxReach, this.model.drawRadius * this.scale);
      this.revealSize = r;
-@@ -1777,7 +1781,8 @@ export class Unit {
+@@ -1777,7 +1782,8 @@ export class Unit {
      if (b.health !== (old.health ?? 1)) this.rescaleHealth(b.health / (old.health ?? 1));
      const oldMax = this.maxShield;
      this.maxShield = this.type.num('Shield_Points', 0) * b.shield * (adj ? adj.shield : 1);
@@ -414,7 +466,7 @@ index 3039095..0e15b7f 100644
      else if (this.shield > this.maxShield) this.shield = this.maxShield;
      if (this.energy && b.energy !== (old.energy ?? 1)) {
        const e = this.energy,
-@@ -3367,8 +3372,8 @@ export class World {
+@@ -3367,8 +3373,8 @@ export class World {
      } else if (shields && target.shield > 0 && target.maxShield > 0) {
        const k = db.damageMod(damageType, target.shieldArmor),
          d = amount * k,
@@ -425,7 +477,15 @@ index 3039095..0e15b7f 100644
        if (target.shield <= 0) {
          target.shield = 0;
          target.shieldDownTimer = db.constants.num('Depleted_Shield_Disable_Time', 5);
-@@ -4027,7 +4032,7 @@ export class World {
+@@ -3893,6 +3899,7 @@ export class World {
+       this.bonusTimer += 0.5;
+       this.losingTeamBonus(0.5);
+     }
++    if (this.boarding) stepBoarding(this, dt); // boarding actions
+     this.updateProjectiles(dt);
+     times.shots += performance.now() - at;
+     at = performance.now();
+@@ -4027,7 +4034,7 @@ export class World {
            if (cost > u.energy.value) next = u.shield;
            else u.energy.value -= cost;
          }
@@ -435,19 +495,21 @@ index 3039095..0e15b7f 100644
      }
      if (u.hpDriven) this.pullPools(u);
 diff --git a/public/js/game/spacebattlehooks.js b/public/js/game/spacebattlehooks.js
-index 1898e9e..a702220 100644
+index 1898e9e..e8e2666 100644
 --- a/public/js/game/spacebattlehooks.js
 +++ b/public/js/game/spacebattlehooks.js
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { boardingRows } from './boarding.js'; // boarding actions
 +import { arcRows } from './shieldarcs.js'; // ship builder: directional shields
  import { World, Player, Team, Unit, Squad, directState } from './sim.js';
  import { UNIT, SHOT, POINT, ABILITY, beamMessage } from './spacerecord.js';
  
-@@ -125,6 +126,7 @@ export function stepRecord(w, rec, spawns, events) {
+@@ -125,6 +127,8 @@ export function stepRecord(w, rec, spawns, events) {
        shots,
        points,
        abilities,
 +      arcs: arcRows(w), // ship builder: directional shields for the page's HUD
++      boarding: boardingRows(w), // boarding actions
        beams: w.beams.length ? w.beams.map(beamMessage) : undefined,
        players: rec.players,
        queues: rec.queues,
@@ -469,6 +531,34 @@ index b649a5e..f60a9ed 100644
    lap('data');
    const map = m.map
      ? { ...m.map, objects: m.map.objects.map(o => ({ ...o, type: db.type(o.type) })).filter(o => o.type) }
+diff --git a/public/js/game/spacecampaign.js b/public/js/game/spacecampaign.js
+index 396b78c..3ac62cb 100644
+--- a/public/js/game/spacecampaign.js
++++ b/public/js/game/spacecampaign.js
+@@ -1,3 +1,4 @@
++import { settleRetreat } from './boarding.js'; // boarding actions
+ // The rules of a campaign space battle that act on the battle itself: retreat, auto resolve, the victory check and
+ // the result handed back to the galaxy. They run wherever the battle is stepped (the page, or the battle thread),
+ // against `game`, which supplies world, setup, campaignBook, tacticalVictory, tacticalStory, tacticalCampaign and
+@@ -23,6 +24,7 @@ export function spaceRetreat(game, cb) {
+         !e.isStation &&
+         !e.underConstruction &&
+         !e.hyper &&
++        !e.boardingLock && // boarding actions: held in place
+         // a squadron's own type usually has no Hyperspace tag, its fighters do: it leaves with them
+         (e.type?.bool('Hyperspace') ||
+           !!e.squad?.type?.bool('Hyperspace') ||
+@@ -116,6 +118,10 @@ export function spaceRetreat(game, cb) {
+       w.retreatState = null;
+     },
+     remove: (e, lost) => {
++      if (e.boardingLock) {
++        if (settleRetreat(w, e)) return; // boarding actions: taken as its fleet left
++        lost = false;
++      }
+       if (e.isSquad || e.fighters) {
+         e.dead = true;
+         if (!lost) e.retreated = true;
 diff --git a/public/js/game/spacecampaignworker.js b/public/js/game/spacecampaignworker.js
 index d2b8835..01091f7 100644
 --- a/public/js/game/spacecampaignworker.js
@@ -487,16 +577,17 @@ index d2b8835..01091f7 100644
    await installTacticalBattle(game);
    // Tactical superweapons: the targets are map objects (scenery on the page), in map order on both sides.
 diff --git a/public/js/game/spacemirror.js b/public/js/game/spacemirror.js
-index 77cdda8..d562a6d 100644
+index 77cdda8..2d0e9f7 100644
 --- a/public/js/game/spacemirror.js
 +++ b/public/js/game/spacemirror.js
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,6 @@
++import { applyBoardingRows } from './boarding.js'; // boarding actions
 +import { applyArcRows } from './shieldarcs.js'; // ship builder: directional shields
 +import { activeDesigns } from './shipdesign.js'; // ship builder
  import * as THREE from '../../vendor/three/build/three.module.js';
  import { db } from '../gamedata.js';
  import { buildListFor, Player, Team } from './sim.js';
-@@ -109,6 +111,7 @@ export class SpaceMirror {
+@@ -109,6 +112,7 @@ export class SpaceMirror {
      this.worker.postMessage({
        ...start,
        k: 'run',
@@ -504,24 +595,34 @@ index 77cdda8..d562a6d 100644
        base: new URL('.', location.href).href,
        nojobs: new URLSearchParams(location.search).has('nojobs')
      });
-@@ -607,6 +610,7 @@ export class SpaceMirror {
+@@ -607,6 +611,8 @@ export class SpaceMirror {
      const U = m.units,
        seen = new Set(),
        seeAll = this.game.reveal && w.viewer ? w.viewer.bit : 0;
 +    applyArcRows(this.byW, m.arcs); // ship builder: directional shields
++    applyBoardingRows(this.byW, m.boarding); // boarding actions
      for (let o = 0; o < U.length; o += UNIT) {
        const e = this.byW.get(U[o]);
        if (!e) continue;
 diff --git a/public/js/game/ui.js b/public/js/game/ui.js
-index d70386d..f0a2a77 100644
+index d70386d..d83d8bf 100644
 --- a/public/js/game/ui.js
 +++ b/public/js/game/ui.js
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { boardingHud } from './boardinghud.js'; // boarding actions
 +import { drawShieldArcs } from './shieldhud.js'; // ship builder: directional shields
  import { FAST_FORWARD } from './galacticspeed.js';
  import * as THREE from 'three';
  import { db, selectionBoxColors } from '../gamedata.js';
-@@ -2044,6 +2045,7 @@ export class UI {
+@@ -1958,6 +1960,7 @@ export class UI {
+ 
+   drawOverlay(g) {
+     if (this.game.endScreen) return;
++    boardingHud(this, g); // boarding actions
+     this.layoutDogfights();
+     const p = {},
+       me = this.player;
+@@ -2044,6 +2047,7 @@ export class UI {
            g.fillStyle = '#4fb3ff';
            g.fillRect(x, y - 5, Math.round(w * (s.shieldBarDown ? 0 : Math.max(0, s.shield / s.maxShield))), 2);
          }

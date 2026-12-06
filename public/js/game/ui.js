@@ -1,3 +1,4 @@
+import { boardingHud } from './boardinghud.js'; // boarding actions
 import { drawShieldArcs } from './shieldhud.js'; // ship builder: directional shields
 import { FAST_FORWARD } from './galacticspeed.js';
 import * as THREE from 'three';
@@ -1959,6 +1960,7 @@ export class UI {
 
   drawOverlay(g) {
     if (this.game.endScreen) return;
+    boardingHud(this, g); // boarding actions
     this.layoutDogfights();
     const p = {},
       me = this.player;

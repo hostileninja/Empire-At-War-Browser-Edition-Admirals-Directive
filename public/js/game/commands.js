@@ -1,3 +1,4 @@
+import { boardCommand } from './boarding.js'; // boarding actions
 import { db } from '../gamedata.js';
 import { orderMove, orderAttack, orderGuard, orderStop, orderPlaced } from './orders.js';
 import { Beacons, beaconType } from './beacons.js';
@@ -93,6 +94,8 @@ export function execute(world, player, cmd) {
       if (!t || t.player.team !== player.team) return {};
       return world.repairHardpoint(player, t, num(cmd.hp)) ? {} : { why: 'Nothing to repair' };
     }
+    case 'board': // boarding actions
+      return boardCommand(world, player, own(), find(cmd.t));
     case 'ability': {
       const users = own().filter(s => s.abilityState && s.abilityState(cmd.kind));
       if (!users.length) return {};

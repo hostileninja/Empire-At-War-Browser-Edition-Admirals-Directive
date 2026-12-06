@@ -67,6 +67,19 @@ conflicted file finds them quickly.
 | `public/js/game/spacecampaignworker.js` | `import { conditionReinforcement } from ./shipcondition.js` (top); in the `'built'` event handler after `called.get(team).push(data.entity)`: `conditionReinforcement(game.campaignBook, w, data.entity, team)` | Reinforcements arrive with their damage |
 | `public/js/game/galacticmpbattle.js` | `import { cleanConditions } from ./shipcondition.js` (top); in `checkedResult`'s `out` after `alive`: `condition: cleanConditions(r.condition, roster)` | Multiplayer galactic battles bring damage back |
 
+Boarding actions add these (`docs/boarding/DESIGN.md`):
+
+| Upstream file | Hook |
+|---|---|
+| `sim.js` | `stepBoarding(this, dt)` in `updateEnd`, before the projectiles |
+| `commands.js` | `case 'board'` calling `boardCommand` |
+| `spacebattlehooks.js` / `spacemirror.js` | `boarding: boardingRows(w)` in the step message / `applyBoardingRows` |
+| `ui.js` | `boardingHud(this, g)` at the start of `drawOverlay` |
+| `savegame.js` | `boardingSave` in the space snapshot, `boardingRestore` in `restore` |
+| `campaignbattle.js` | `captured: capturedShips(w)` in the battle result |
+| `galactic.js` | `joinCaptured(g, pl, r)` after the dead are dropped from the fleets |
+| `spacecampaign.js` | in `spaceRetreat`: `!e.boardingLock` in `going`, `settleRetreat` at the top of `remove` |
+
 ## Resolving a conflict
 
 1. `git status` lists the conflicted files; open each and find the `<<<<<<<` markers.

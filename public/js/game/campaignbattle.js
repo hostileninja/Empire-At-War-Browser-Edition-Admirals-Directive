@@ -1,3 +1,4 @@
+import { capturedShips } from './boarding.js'; // boarding actions
 import { applyCondition, battleConditions } from './shipcondition.js'; // ship builder: persistent damage
 import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
 
@@ -677,6 +678,7 @@ export function battleResult(w, book, cb, winnerTeam) {
     orbitalFought: [...(book.orbital || new Map()).keys()],
     winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
     condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
+    captured: capturedShips(w), // boarding actions
     ...linked
   };
 }

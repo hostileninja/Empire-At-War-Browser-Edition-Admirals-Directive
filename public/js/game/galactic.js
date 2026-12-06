@@ -1,3 +1,4 @@
+import { joinCaptured } from './boardinggalaxy.js'; // boarding actions
 import { conditionField, applyBattleConditions, stepRepairs } from './shipcondition.js'; // ship builder: persistent damage
 import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
 import { expansion } from '../edition.js';
@@ -3420,6 +3421,7 @@ export class GalacticGame {
       if (f.planet === r.planet && !f.leg) f.units = f.units.filter((u, ui) => alive.has(fi + ':' + ui) || !this.shipInBattle(u, f, r));
     });
     g.fleets = g.fleets.filter(f => f.units.length);
+    joinCaptured(g, pl, r); // boarding actions: ships taken join their captors' fleet here
     if ((r.victoryType === 11 || r.victoryType === 12) && r.sides)
       this.battles.retreat(r.planet, r.winner === 'attacker' ? r.sides[1] : r.sides[0]);
     const stationOwner = pl.stationOwner || pl.owner,

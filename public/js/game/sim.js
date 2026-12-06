@@ -1,3 +1,4 @@
+import { stepBoarding } from './boarding.js'; // boarding actions
 import { hasArcs, rescaleArcs, absorbArc, regenArcs } from './shieldarcs.js'; // ship builder: directional shields
 import { addMountBones } from './shiphooks.js'; // ship builder
 import { ScanAhead } from './scanjobs.js';
@@ -3898,6 +3899,7 @@ export class World {
       this.bonusTimer += 0.5;
       this.losingTeamBonus(0.5);
     }
+    if (this.boarding) stepBoarding(this, dt); // boarding actions
     this.updateProjectiles(dt);
     times.shots += performance.now() - at;
     at = performance.now();

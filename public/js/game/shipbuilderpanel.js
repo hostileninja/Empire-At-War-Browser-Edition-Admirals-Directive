@@ -446,6 +446,7 @@ export class ShipBuilderPanel {
     this.design.mounts = [];
     delete this.design.hangar;
     delete this.design.hangarSize;
+    delete this.design.boarding;
     delete this.design.systems;
     delete this.design.abilities;
     this.select(null);
@@ -621,7 +622,10 @@ export class ShipBuilderPanel {
     };
     const setSize = next => {
       this.design.hangarSize = next;
-      if (!next.launch) this.design.hangar = [];
+      if (!next.launch) {
+        this.design.hangar = [];
+        delete this.design.boarding;
+      }
       this.refresh();
     };
     const input = 'width:100%;font:inherit;color:inherit;background:rgba(0,0,0,.35);border:1px solid var(--line,#2b4a66);padding:4px';
@@ -680,6 +684,7 @@ export class ShipBuilderPanel {
         ? btn('Stock hangar', 'The hull’s own hangar and fighters', () => {
             delete this.design.hangarSize;
             delete this.design.hangar;
+            delete this.design.boarding;
             this.refresh();
           })
         : btn(
@@ -700,6 +705,26 @@ export class ShipBuilderPanel {
         ? ''
         : '<br><span style="color:var(--gold)">Drag a Hangar bay from the palette onto the hull — fighters launch from it.</span>');
     box.append(status);
+    if (!H?.unlimited) {
+      const row = document.createElement('label');
+      row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:4px;align-items:center;margin-bottom:6px';
+      row.title = 'Each wing takes one berth and is sent with the Board button in battle, once per battle';
+      const n = document.createElement('input');
+      n.type = 'number';
+      n.min = 0;
+      n.max = size.capacity;
+      n.step = 1;
+      n.value = hs.wings;
+      n.style.cssText = input;
+      n.onchange = () => {
+        const v = Math.max(0, Math.min(size.capacity, Math.trunc(+n.value || 0)));
+        if (v) this.design.boarding = v;
+        else delete this.design.boarding;
+        this.refresh();
+      };
+      row.append(tl(`Boarding craft wings (${sd.BOARDING_WING_COST} cr each)`, row.title), n);
+      box.append(row);
+    }
     const grid = document.createElement('div');
     grid.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) 46px 46px 28px;gap:3px;align-items:center';
     grid.innerHTML =

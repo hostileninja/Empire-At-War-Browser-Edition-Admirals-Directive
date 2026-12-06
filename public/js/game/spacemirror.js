@@ -1,3 +1,4 @@
+import { applyBoardingRows } from './boarding.js'; // boarding actions
 import { applyArcRows } from './shieldarcs.js'; // ship builder: directional shields
 import { activeDesigns } from './shipdesign.js'; // ship builder
 import * as THREE from '../../vendor/three/build/three.module.js';
@@ -611,6 +612,7 @@ export class SpaceMirror {
       seen = new Set(),
       seeAll = this.game.reveal && w.viewer ? w.viewer.bit : 0;
     applyArcRows(this.byW, m.arcs); // ship builder: directional shields
+    applyBoardingRows(this.byW, m.boarding); // boarding actions
     for (let o = 0; o < U.length; o += UNIT) {
       const e = this.byW.get(U[o]);
       if (!e) continue;

@@ -35,9 +35,12 @@ const HOOKED = [
   'public/js/game/galacticbattles.js',
   'public/js/game/planetoverview.js',
   'public/js/game/spacecampaignworker.js',
-  'public/js/game/galacticmpbattle.js'
+  'public/js/game/galacticmpbattle.js',
+  'public/js/game/commands.js',
+  'public/js/game/savegame.js',
+  'public/js/game/spacecampaign.js'
 ];
-const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-module-graph.mjs'];
+const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-boarding.mjs', 'test-module-graph.mjs'];
 
 function writePatch() {
   const diff = git('diff', `${UPSTREAM}...HEAD`, '--', ...HOOKED);

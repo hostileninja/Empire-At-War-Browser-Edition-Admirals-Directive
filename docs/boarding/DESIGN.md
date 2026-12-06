@@ -1,6 +1,6 @@
 # Boarding actions: design and phased plan
 
-Status: **proposal, awaiting approval. No code written.**
+Status: **phase 1 built for the human player (2026-12-06), played and working (2026-12-06).** See "As built" below.
 Branch: `shipbuilder` (all new code in our own files, one-line hooks in upstream files, as with the ship builder).
 
 ---
@@ -383,9 +383,22 @@ Later, a `SpaceGoals` goal (`Board_Capital`) can replace the rule with the exist
 4. **Hero ships:** boardable but never captured; they end scuttled, destroyed or with the boarders repelled.
 5. **First mod to test:** Awakening of the Clone Wars (workshop 3387971722).
 
-**Proposed for 3, not yet confirmed:** boarding craft are a hangar complement entry. They take berths, never launch by
-themselves, and go out when the player uses a **Board** ability. A living fighter bay is needed. Stock ships get theirs
-from a list in the config, because the AI never designs ships.
+**Confirmed for 3:** boarding craft are a hangar complement entry. They take berths, never launch by
+themselves, and go out when the player uses a **Board** ability. A living fighter bay is needed. Stock ships are left
+alone until boarding works for the player.
+
+## As built (phase 1)
+
+Code: `boarding.js` (rules), `boardinghud.js` (button and bar), `boardinggalaxy.js` (captured ships), numbers in
+`BOARDING`. Test: `tools/test-boarding.mjs`.
+
+- Each wing is 2 craft of 10 troops, 1 berth, 600 cr. One shuttle type serves every faction.
+- A healthy Mon Calamari cruiser takes 3 wings; at 30% hull it takes 2; 1 wing is never enough (simulated).
+- Hero ships are blown up instead of captured.
+- Not built: computer boarding or scuttling, a scuttle button, reinforcing a crew, boarding in the lockstep hash
+  (designs are off in multiplayer), the active-boardings list, the override file.
+- A boarded ship cannot retreat. If the rest of its fleet jumps, the fight inside is decided at that moment: the ship
+  is taken, or the boarders lose and it gets away. Only a ship already in its jump can't be caught.
 
 **Cuts if it's too much**, in this order:
 1. Direct soldier control (keep RTS orders).

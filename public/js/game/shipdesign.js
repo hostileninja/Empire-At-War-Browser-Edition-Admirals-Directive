@@ -218,6 +218,21 @@ function catalogEntry(h) {
 // The price moves by HANGAR_COST_SHARE of each squadron's build cost, relative to the stock complement.
 export const HANGAR_COST_SHARE = 0.25;
 const SPAWN_TIERS = 6;
+// Boarding craft (docs/boarding/DESIGN.md): `boarding: n` wings in a design's hangar. Each takes one berth, never
+// launches on its own, and is sent with the Board command. One shuttle type serves every faction for now.
+export const BOARDING_WING_COST = 600;
+export const BOARDING_CRAFT = 'EAW_BOARDING_CRAFT';
+export function ensureBoardingCraft() {
+  if (db.type(BOARDING_CRAFT)) return;
+  const base = db.type('UM12_Boarding_Shuttle') || db.type('Corellian_Corvette');
+  if (!base) return;
+  const t = new ObjType(base.tag, BOARDING_CRAFT);
+  t.parent = base;
+  setProp(t, 'Variant_Of_Existing_Type', base.name);
+  const stats = { Tactical_Health: 600, Shield_Points: 0, AI_Combat_Power: 100, Population_Value: 0, Victory_Relevant: 'No' };
+  for (const [k, v] of Object.entries(stats)) setProp(t, k, v);
+  registerRuntimeTypes({ types: [t], hardpoints: [], text: {} });
+}
 const spawnPairs = (t, prefix) => {
   for (let n = 0; n < SPAWN_TIERS; n++) {
     const rows = t.tuples(prefix + n);
@@ -357,10 +372,12 @@ export function hangarStats(design, hull) {
   const asked = design.hangarSize ?? stockSize;
   // a station hangar has bays only: its squadrons are replaced forever, so berths follow the bays
   const size = h?.unlimited ? { launch: asked.launch, capacity: asked.launch } : asked;
+  const wings = design.boarding ?? 0;
   const out = (list, extra = {}) => ({
     list,
+    wings,
     launch: list.reduce((a, e) => a + (e.start || 0), 0),
-    carried: list.reduce((a, e) => a + (e.start || 0) + Math.max(0, e.reserve || 0), 0),
+    carried: list.reduce((a, e) => a + (e.start || 0) + Math.max(0, e.reserve || 0), 0) + wings,
     size,
     limits: lim,
     tons: hangarTons(size),
@@ -379,6 +396,8 @@ export function hangarStats(design, hull) {
   if (size.capacity > 0 && size.launch === 0) problems.push('Hangar: berths need at least one bay to launch from');
   const bays = lim.stockBay || (design.mounts || []).some(m => isBay(db.hardpoint(m.component)));
   if (size.launch > 0 && !bays) problems.push('Hangar: place a hangar bay on the hull for the fighters to launch from');
+  if (!Number.isInteger(wings) || wings < 0) problems.push('Hangar: bad boarding craft count');
+  else if (wings && (h?.unlimited || !size.launch)) problems.push('Hangar: boarding craft need a ship’s hangar');
   // The complement: the design's own, or the stock one while it still fits.
   const fitsStock = h && h.launch <= size.launch && h.capacity <= size.capacity;
   const list = design.hangar ?? (fitsStock ? h.stock : []);
@@ -396,7 +415,7 @@ export function hangarStats(design, hull) {
   if (r.launch > size.launch) problems.push(`Hangar: ${r.launch} active squadrons, the bays launch ${size.launch}`);
   if (!h?.unlimited && r.carried > size.capacity) problems.push(`Hangar: ${r.carried} squadrons, room for ${size.capacity}`);
   r.value = hangarValue(list);
-  r.delta = r.value - hangarValue(h?.stock);
+  r.delta = r.value - hangarValue(h?.stock) + wings * BOARDING_WING_COST;
   return r;
 }
 
@@ -823,6 +842,7 @@ export function buildDesignTypes(design) {
   setProp(t, 'Build_Time_Seconds', s.time);
   setProp(t, 'Text_ID', designTextId(design));
   setProp(t, 'Ship_Design_Id', design.id);
+  if (s.hangar.wings > 0) setProp(t, 'Boarding_Craft', s.hangar.wings);
   if (design.hangar !== undefined || design.hangarSize !== undefined) {
     // The design's complement on tier 0, every higher tier blanked so the stock one never comes back with tech.
     // (A hangar removed from a carrier writes empty rows; one added to a gunship writes rows its hull never had.)
@@ -869,6 +889,7 @@ export function registerDesign(design) {
   unregisterDesign(design);
   registerRuntimeTypes({ types: built.types || [built.type], hardpoints: built.hardpoints || [], text: built.text });
   active.set(designTypeName(design), structuredClone(design));
+  if (design.boarding > 0) ensureBoardingCraft();
   return built.type;
 }
 

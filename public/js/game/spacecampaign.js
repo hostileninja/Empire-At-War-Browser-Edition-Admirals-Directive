@@ -1,3 +1,4 @@
+import { settleRetreat } from './boarding.js'; // boarding actions
 // The rules of a campaign space battle that act on the battle itself: retreat, auto resolve, the victory check and
 // the result handed back to the galaxy. They run wherever the battle is stepped (the page, or the battle thread),
 // against `game`, which supplies world, setup, campaignBook, tacticalVictory, tacticalStory, tacticalCampaign and
@@ -23,6 +24,7 @@ export function spaceRetreat(game, cb) {
         !e.isStation &&
         !e.underConstruction &&
         !e.hyper &&
+        !e.boardingLock && // boarding actions: held in place
         // a squadron's own type usually has no Hyperspace tag, its fighters do: it leaves with them
         (e.type?.bool('Hyperspace') ||
           !!e.squad?.type?.bool('Hyperspace') ||
@@ -116,6 +118,10 @@ export function spaceRetreat(game, cb) {
       w.retreatState = null;
     },
     remove: (e, lost) => {
+      if (e.boardingLock) {
+        if (settleRetreat(w, e)) return; // boarding actions: taken as its fleet left
+        lost = false;
+      }
       if (e.isSquad || e.fighters) {
         e.dead = true;
         if (!lost) e.retreated = true;

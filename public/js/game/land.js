@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { topUpLandCredits, battlePopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
 import { unitTeamColor } from './teamcolor.js';
 import { db } from '../gamedata.js';
 import { hardpointModes, modeAllows } from './firemodes.js';
@@ -1033,6 +1034,9 @@ export class LandWorld {
     this.units = [];
     this.squads = [];
     this.shots = [];
+    // console cheats: whether this battle takes them, and who has which one on
+    this.cheats = false;
+    this.cheatFlags = null;
     this.toPose = [];
     this.mapObjects = new Map();
     this.groups = [];
@@ -2622,6 +2626,7 @@ export class LandWorld {
   }
   popCap(side) {
     if (this.shooter) return this.shooter.fieldCap(side);
+    if (battlePopulationLifted(this)) return UNLIMITED_POPULATION;
     if (this.popOverride) return this.popOverride;
     if (this.campaign && side !== this.campaignAttacker) return db.constants.num('Max_Ground_Forces_On_Planet', 10);
     if (this.campaign) {
@@ -2723,9 +2728,11 @@ export class LandWorld {
       pt.ground = this.sites.find(s => s.point === pt) || null;
     }
     const s = pt.ground,
-      o = s && s.structure && !s.structure.dead ? s.structure : null;
+      o = s && s.structure && !s.structure.dead ? s.structure : pt.bunker && !pt.bunker.dead ? pt.bunker : null;
     if (s && !s.capturable && (o || s.building)) return pt.side;
-    if (o && o.holds && o.holds.length) return o.holds[0].side;
+    // A garrisoned structure belongs to whoever is inside: it neither decays to neutral nor falls to infantry outside.
+    const held = o?.holds?.find(q => q.members.some(u => !u.dead && u.inside === o));
+    if (held) return held.side;
     const owned = pt.side >= 0;
     let lead = -1,
       any = false;
@@ -2921,7 +2928,7 @@ export class LandWorld {
     if (!this.siteOptions(site, side).includes(uc)) return 'Cannot be built there';
     if (this.credits[side] < costOf(uc, this.factions[side])) return 'Not enough credits';
     this.credits[side] -= costOf(uc, this.factions[side]);
-    const secs = timeOf(uc) * this.mods[side].build;
+    const secs = timeOf(uc) * this.mods[side].build * (this.cheatFlags ? this.cheatFlags.buildFactor(side) : 1);
     site.building = { uc, type: uc, side, left: secs, total: secs };
     return null;
   }
@@ -3189,7 +3196,8 @@ export class LandWorld {
     const why = this.cantBuy(u, type, side);
     if (why) return why;
     this.credits[side] -= costOf(type, this.factions[side]);
-    const secs = timeOf(type) * this.mods[side].build * this.combatFactor(u, MOD.BUILD);
+    const secs =
+      timeOf(type) * this.mods[side].build * this.combatFactor(u, MOD.BUILD) * (this.cheatFlags ? this.cheatFlags.buildFactor(side) : 1);
     this.queueOf(side, type).push({ type, left: secs, total: secs, from: u, side });
     return null;
   }
@@ -5779,6 +5787,7 @@ export class LandWorld {
 
   hurt(u, amount, from, how = '', shot = null) {
     if (u.dead || u.invulnUntil > this.time || u.limbo) return;
+    if (this.cheatFlags && this.cheatFlags.isGodlike(u, u.side)) return;
     if (this.retreatState?.list.has(u)) {
       if (this.retreatState.phase === 'flight') return;
       amount *= this.retreatState.damaged(u.side);
@@ -7615,7 +7624,12 @@ export class LandWorld {
         sy += u.y;
         if (u.path.length && u.path[0] !== u.slotPt) ext = true;
       }
-      if (!live) continue;
+      // A squad wholly inside a transport leaves its formation box where it boarded: mark the box stale so it is
+      // centred on the squad again when the soldiers come out, instead of their slots pulling them back there.
+      if (!live) {
+        q.ext = true;
+        continue;
+      }
       if (ext) {
         q.ext = true;
         box.path.length = 0;
@@ -9236,6 +9250,7 @@ export class LandWorld {
       this.updateTransports(dt);
       this.syncCombatBonuses();
       this.updateEconomy(dt);
+      if (this.cheatFlags) topUpLandCredits(this);
       tickCollisions(this);
       this.tickTeams(dt);
       this.tickGroups(dt);
@@ -9454,7 +9469,11 @@ export class LandWorld {
         u.x = u.inside.x;
         u.y = u.inside.y;
         u.z = u.inside.z + u.inside.aimZ * 0.5;
-        if (u.gunner) this.fight(u, dt);
+        if (u.gunner) {
+          // Many mod infantry shoot through hardpoints (guns) rather than one weapon, the same as on foot.
+          if (u.guns && u.side >= 0) this.fireGuns(u, dt);
+          this.fight(u, dt);
+        }
         continue;
       }
       if (u.rope) {

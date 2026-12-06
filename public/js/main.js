@@ -1,4 +1,5 @@
 import { tacticalIntro } from './game/tacticalintro.js';
+import { cheatsAllowed } from './game/cheats.js';
 import { TacticalMarker } from './game/tacticalobjects.js';
 import { initCursorLock } from './cursorlock.js';
 import { initSoftCursor } from './softcursor.js';
@@ -25,7 +26,7 @@ import { loadIcons, iconUrl } from './icons.js';
 import { Audio } from './audio.js';
 import { Renderer, loadBlobMaterials } from './game/render.js';
 import { loadTacticalCamera, loadTacticalCameraData } from './game/tacticalcameradata.js';
-import { World, Player, Team, modelsForType, factionArtTypes, buildListFor, isUpgradeType, resetEntityIds, isBuildPadType } from './game/sim.js';
+import { World, Player, Team, modelsForType, buildListFor, isUpgradeType, resetEntityIds, isBuildPadType } from './game/sim.js';
 import { UnitPoses } from './game/unitposes.js';
 import { benchFleet } from './game/benchfleet.js';
 import { seedSim, simSeed } from './game/simrandom.js';
@@ -45,6 +46,7 @@ import { loadHudAssets } from './game/hud.js';
 import { loadGameFonts } from './fonts.js';
 import { diag } from './diag.js';
 import './aidebug.js';
+import './cheatconsole.js';
 import { BenchOverlay } from './benchoverlay.js';
 import { texturesReady, eachTextureReady, loadTexture, textureBytes, dxtSupported, releaseKeptPictures } from './dds.js';
 import { loadParticles } from './particles.js';
@@ -374,9 +376,9 @@ class Game {
           if (t) modelsForType(t, factions, names, seen, later);
         }
       }
-    if (!this.setup.attract && !this.setup.campaign && !instant) {
-      for (const t of factionArtTypes(factions)) if (!seen.has(t) && !later.includes(t)) later.push(t);
-    }
+    // Only what the stations can build and the map holds is loaded before the battle. Anything else a side can
+    // field (a script spawn, a reserve, a station variant a script swaps in) loads when it first appears: a mod
+    // like Thrawn's Revenge has close to 900 such types, most of them galactic conquest units no skirmish uses.
     for (const env of map.environments || []) for (const s of env.skydomes) names.add(s.str('Space_Model_Name'));
     {
       const b = db.constants.str('WaypointFlagModelName').trim();
@@ -526,6 +528,7 @@ class Game {
     audio.human = human;
     world.viewer = human;
     world.fog = this.setup.fog !== false;
+    world.cheats = cheatsAllowed(this.setup, !!this.setup.net);
 
     world.skirmish = !this.setup.attract && !this.setup.benchmark && !this.setup.campaign && !this.setup.instant && !this.setup.sandbox;
     world.campaign = !!this.setup.campaign;
@@ -1610,6 +1613,8 @@ class Game {
   }
   superweaponCamera(unit, target) {
     if (!this.cine) return;
+    // A Battlefront pilot, walker or gunner owns the camera; the shot could not run and would only hide the HUD.
+    if (/^(fly|dead|foot|gun)$/.test(this.spaceShooter?.state || '')) return;
     this.cine.stop();
     this.cine.start();
     this.cine.sequence = superweaponShot(this, unit, target);
@@ -1624,21 +1629,16 @@ class Game {
     stepCinematicJumps(this, dt);
   }
 
-  autoResolveNow() {
-    if (!this.canRetreat()) return;
+  // Settles the battle by auto resolve for `player` (the one who asked). Returns false when it was refused.
+  autoResolveNow(player = this.human) {
+    if (!this.canRetreat()) return false;
     if (this.mirror) {
       if (this.paused && !this.lock) this.togglePause();
       this.command({ c: 'autoresolve' });
-      return;
+      return true;
     }
-    const code = this.retreat.canRetreat(this.human);
-    if (code) {
-      const sfx = this.retreat.refusal(this.human, code);
-      if (sfx) this.audio.play(sfx);
-      return;
-    }
-    if (this.paused) this.togglePause();
-    autoResolveBattle(this, this.human);
+    if (this.paused && !this.retreat.canRetreat(player)) this.togglePause();
+    return autoResolveBattle(this, player);
   }
 
   campaignCheck() {
@@ -3271,6 +3271,8 @@ async function boot() {
     ['optShooterTickets', 'swr-shooter-tickets', 'shooterTickets', 150, 50, 500, 1, { 0: 150, 1: 150 }, 'With Battlefront mode on: each side starts with this many reinforcement tickets. Every soldier lost costs one, every vehicle two, and a side holding more than half the points drains the others by one every 5 s. A side out of tickets loses.'],
     ['optShooterConquest', 'swr-shooter-conquest', 'shooterConquest', 20, 10, 50, 10, {}, 'With Battlefront mode on, in conquest land battles: each infantry company a side sends is worth its soldier count times this many tickets. Vehicles are worth one each and do not respawn.'],
     ['optShooterFocus', 'swr-shooter-focus', 'shooterFocus', 100, 0, 100, 100, { 0: 0, 1: 100 }, 'With Battlefront mode on: how much the edges of the view soften while you aim down the sights. All the way left is off.'],
+    ['optAutosave', 'swr-autosave-minutes', 'autosaveMinutes', 0, 0, 60, 1, {}, 'In galactic conquest: saves the game after this many minutes of unpaused play on the galaxy map, and the advisor says so. In multiplayer only the host saves, with its own setting, and every player sees the notice. All the way left is off.'],
+    ['optAutosaveKeep', 'swr-autosave-keep', 'autosaveKeep', 3, 1, 20, 1, {}, 'In galactic conquest: how many timed autosaves are kept. Once there are this many, the next one writes over the oldest.'],
     ['optShooterBlur', 'swr-shooter-blur', 'shooterBlur', 0, 0, 100, 100, { 0: 0, 1: 100 }, 'With Battlefront mode on: how much fast camera turns smear the view. All the way left is off.']
   ]) {
     const box = $(id);
@@ -3521,7 +3523,7 @@ async function boot() {
       S.send(0, { k: 'sh-hello' });
     });
     audio.unlock?.();
-    launch({ ...setup, direct: true, shooterNet: { role: 'client', session: S, room } });
+    launch({ ...setup, direct: true, shooterNet: { role: 'client', session: S, room, me: S.id } });
     return;
   }
   if (params.has('autostart') || params.has('benchmark')) {

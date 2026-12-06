@@ -2,6 +2,7 @@ import { simRandom } from './simrandom.js';
 import { db } from '../gamedata.js';
 import { stepGambling } from './planetabilities.js';
 import { planetCreditValue } from './planetstats.js';
+import { galacticCreditCapLifted } from './cheats.js';
 
 const bonuses = new WeakMap();
 function incomeBonuses(type) {
@@ -15,6 +16,13 @@ function incomeBonuses(type) {
 
 export function fiscalCycleSeconds() {
   return Math.max(1, Math.round(db.constants.num('Fiscal_Cycle_Time_In_Secs', 45) * 30)) / 30;
+}
+
+// The last lit of the ten cycle pips: the bar fills once over each income cycle.
+export function cyclePipLevel(g) {
+  const f = g.fiscal;
+  if (!f) return -1;
+  return Math.max(0, Math.min(9, Math.trunc((((g.time || 0) - f.previous) / fiscalCycleSeconds()) * 10)));
 }
 
 function politicalFactor(control) {
@@ -174,6 +182,7 @@ export function planetBreakdown(g, p, viewer, tint = null) {
 }
 
 export function creditCap(g, owner) {
+  if (galacticCreditCapLifted(g, owner)) return Infinity;
   if (g.creditCapOverride) return g.creditCapOverride;
   const perPlanet = db.constants.num('Credit_Cap_Per_Planet', 40000);
   return perPlanet < 0 ? Infinity : Math.max(1, g.planets.filter(p => p.owner === owner && !p.background).length) * perPlanet;

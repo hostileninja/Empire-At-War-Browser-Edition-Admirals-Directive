@@ -28,6 +28,7 @@ import { SoldierRig, ROLL_TIME, rollTravel } from './soldierrig.js';
 import { Ragdolls, RAG } from './ragdoll.js';
 import { DigMesh, craterFor } from './terraindig.js';
 import { SkyWar } from './skywar.js';
+import { battlefrontResolveAllowed, resolveLandSkirmish, refusalText } from './battlefrontresolve.js';
 import { LaserBatch } from './laser.js';
 import { groundKind } from './landdecals.js';
 import { Wrecks, WRECK } from './landwreck.js';
@@ -319,6 +320,7 @@ const SHOOTER_CSS = `
 .sh-dmg.kill { color: #ff5a3c; font-size: calc(19px * var(--eaw-k, 1)); }
 .sh-hit.kill svg { transform: scale(1.2); }
 @keyframes sh-pop { from { transform: scale(1.35); } to { transform: scale(1); } }
+.hud-hidden .sh-hud, .hud-hidden .sh-tickets, .hud-hidden .sh-banner, .hud-hidden .sh-hints, .hud-hidden .sh-ann { display: none !important; }
 .sh-banner.show { animation: sh-fade 3.2s linear forwards; }
 @keyframes sh-fade { 0% { opacity: 0; } 8% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
 .sh-vig { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(150,0,0,.5) 85%, rgba(110,0,0,.8) 100%); }
@@ -5060,7 +5062,7 @@ export class Shooter {
       bd = Infinity;
     for (const q of this.crewed) {
       const v = q.members[0];
-      if (!v || q.crew.in || q.side !== this.me) continue;
+      if (!v || q.crew.in || !this.world.ally(q.side, this.me)) continue;
       const d = Math.hypot(v.x - b.x, v.y - b.y) - v.hitRadius;
       if (d < 45 && d < bd) {
         bd = d;
@@ -5070,10 +5072,10 @@ export class Shooter {
     if (best) return this.drive(best);
     for (const q of this.crewed) {
       const v = q.members[0];
-      if (v && q.crew.in && q.side === this.me && v.guns && v.guns.length && !q.crew.gunner && this.near(v, 45)) return this.takeGun(q);
+      if (v && q.crew.in && w.ally(q.side, this.me) && v.guns && v.guns.length && !q.crew.gunner && this.near(v, 45)) return this.takeGun(q);
     }
     for (const h of w.units) {
-      if (h.dead || !h.slots || h.side !== this.me || !this.near(h, 60) || !canGarrison(w, b.squad, h)) continue;
+      if (h.dead || !h.slots || !w.ally(h.side, this.me) || !this.near(h, 60) || !canGarrison(w, b.squad, h)) continue;
       if (!putInside(w, b.squad, h)) continue;
       b.gunner = false;
       this.post = h;
@@ -6463,7 +6465,7 @@ export class Shooter {
       const q = c.vehicle,
         v = q.members[0],
         foot = this.classes().find(x => !x.hero && !x.heroSpawn && !x.vehicle);
-      if (!v || v.dead || q.side !== this.me || (q.crew.in && (foot || !this.botCrew(q)))) return;
+      if (!v || v.dead || !this.world.ally(q.side, this.me) || (q.crew.in && (foot || !this.botCrew(q)))) return;
       if (this.tickets && this.tickets[this.me] <= 0) return;
       this.spawning = true;
       const u = await this.rideBody(q, this.me, foot);
@@ -6616,7 +6618,7 @@ export class Shooter {
       const v = this.game.shooterNet?.byId.get(vid),
         q = v && v.squad,
         foot = this.classes(side).find(k => !k.hero && !k.heroSpawn && !k.vehicle && k.company.name === name) || this.classes(side).find(k => !k.hero && !k.heroSpawn && !k.vehicle);
-      if (!v || v.dead || !q || !this.crewed.has(q) || q.side !== side || (q.crew.in && (foot || !this.botCrew(q)))) return null;
+      if (!v || v.dead || !q || !this.crewed.has(q) || !w.ally(q.side, side) || (q.crew.in && (foot || !this.botCrew(q)))) return null;
       if (!foot && !this.footless(side)) return null;
       if (this.tickets && this.tickets[side] <= 0) return null;
       this.spawning = true;
@@ -6698,7 +6700,7 @@ export class Shooter {
       bd = Infinity;
     for (const q of this.crewed) {
       const v = q.members[0];
-      if (!v || v.dead || q.crew.in || q.side !== u.side) continue;
+      if (!v || v.dead || q.crew.in || !w.ally(q.side, u.side)) continue;
       const d = Math.hypot(v.x - u.x, v.y - u.y) - v.hitRadius;
       if (d < REMOTE.reach && d < bd) {
         bd = d;
@@ -6708,7 +6710,7 @@ export class Shooter {
     if (best && this.remoteEnter(peer, best.members[0])) return { seat: 'drive', id: best.members[0] };
     for (const q of this.crewed) {
       const v = q.members[0];
-      if (!v || v.dead || !q.crew.in || q.crew.gunner || q.side !== u.side || !v.guns || !v.guns.length || !near(v, REMOTE.reach)) continue;
+      if (!v || v.dead || !q.crew.in || q.crew.gunner || !w.ally(q.side, u.side) || !v.guns || !v.guns.length || !near(v, REMOTE.reach)) continue;
       if (q.crew.gunClaim) {
         q.crew.gunClaim.squad.noAI = false;
         q.crew.gunClaim = null;
@@ -6718,7 +6720,7 @@ export class Shooter {
       return { seat: 'gun', id: v };
     }
     for (const h of w.units) {
-      if (h.dead || !h.slots || h.side !== u.side || !near(h, REMOTE.reach + 15) || !canGarrison(w, u.squad, h)) continue;
+      if (h.dead || !h.slots || !w.ally(h.side, u.side) || !near(h, REMOTE.reach + 15) || !canGarrison(w, u.squad, h)) continue;
       if (!putInside(w, u.squad, h)) continue;
       u.gunner = false;
       u.remote.post = h;
@@ -6730,7 +6732,7 @@ export class Shooter {
   remoteEnter(peer, v) {
     const u = this.remotes.get(peer),
       q = v && v.squad;
-    if (!u || u.dead || u.inside || !q || v.dead || !this.crewed.has(q) || q.crew.in || q.side !== u.side) return false;
+    if (!u || u.dead || u.inside || !q || v.dead || !this.crewed.has(q) || q.crew.in || !this.world.ally(q.side, u.side)) return false;
     if (Math.hypot(v.x - u.x, v.y - u.y) - v.hitRadius > REMOTE.reach + 25) return false;
     if (q.crew.claim) {
       q.crew.claim.squad.noAI = false;
@@ -6746,6 +6748,24 @@ export class Shooter {
     }
     u.remote.ride = q;
     return true;
+  }
+
+  // The in-game menu's Auto Resolve: settles the battle from what each side has left (battlefrontresolve.js), for
+  // `side`. A galactic battle uses the campaign's own auto resolve; a multiplayer client asks the host, which settles
+  // it for the client's side.
+  autoResolve(side = this.me, peer = null) {
+    const g = this.game;
+    if (g.over || !battlefrontResolveAllowed(g)) return false;
+    if (this.netClient) {
+      g.shooterNet?.session?.send(0, { k: 'sh-ar' });
+      return true;
+    }
+    const done = g.setup.campaign ? g.autoResolveNow(side) : resolveLandSkirmish(this, side);
+    if (done) return true;
+    const why = refusalText(g.landRetreat, side);
+    if (peer === null) this.announce(why, 'bad');
+    else g.shooterNet?.session?.send(peer, { k: 'sh-why', t: why });
+    return false;
   }
 
   remoteExit(peer) {
@@ -7638,7 +7658,7 @@ export class Shooter {
     const take = this.footless(this.me);
     for (const q of this.crewed) {
       const v = q.members[0];
-      if (!v || v.dead || q.side !== this.me || (q.crew.in && !(take && this.botCrew(q))) || q === this.rideQ || v.health < v.maxHealth * VEH.bail) continue;
+      if (!v || v.dead || !this.world.ally(q.side, this.me) || (q.crew.in && !(take && this.botCrew(q))) || q === this.rideQ || v.health < v.maxHealth * VEH.bail) continue;
       out.push({ company: q.type, unit: v.type, cost: 0, vehicle: q });
     }
     return out;
@@ -8288,6 +8308,10 @@ export class Shooter {
       }
       e.stopImmediatePropagation();
       e.preventDefault();
+      if (pressed(e, 'TOGGLE_HUD')) {
+        if (!e.repeat) document.body.classList.toggle('hud-hidden');
+        return;
+      }
       this.keys.add(e.code);
       if (e.repeat) return;
       if (pressed(e, 'SHOOTER_JUMP')) {
@@ -9336,6 +9360,7 @@ export class Shooter {
       document.head.appendChild(st);
     }
     this.hud = el('div', 'position:fixed;inset:0;pointer-events:none;z-index:40;display:none');
+    this.hud.classList.add('sh-hud');
     this.cross = el('div', 'position:absolute;left:50%;top:50%;line-height:0', this.hud);
     this.vhud = el('div', '', this.hud);
     this.vhud.className = 'sh-vhud';
@@ -9916,18 +9941,18 @@ export class Shooter {
     if (locked && !ride && !this.post && b) {
       for (const q of this.crewed) {
         const v = q.members[0];
-        if (v && !q.crew.in && q.side === this.me && Math.hypot(v.x - b.x, v.y - b.y) - v.hitRadius < 45) {
+        if (v && !q.crew.in && this.world.ally(q.side, this.me) && Math.hypot(v.x - b.x, v.y - b.y) - v.hitRadius < 45) {
           hint = `${this.keyText('SHOOTER_ENTER')}: get in ${this.nameOf(v.type)}`;
           break;
         }
-        if (v && q.crew.in && !q.crew.gunner && q.side === this.me && v.guns && v.guns.length && Math.hypot(v.x - b.x, v.y - b.y) - v.hitRadius < 45) {
+        if (v && q.crew.in && !q.crew.gunner && this.world.ally(q.side, this.me) && v.guns && v.guns.length && Math.hypot(v.x - b.x, v.y - b.y) - v.hitRadius < 45) {
           hint = `${this.keyText('SHOOTER_ENTER')}: man the guns of ${this.nameOf(v.type)}`;
           break;
         }
       }
       if (!hint)
         for (const h of this.world.units)
-          if (!h.dead && h.slots && h.side === this.me && this.near(h, 60) && canGarrison(this.world, b.squad, h)) {
+          if (!h.dead && h.slots && this.world.ally(h.side, this.me) && this.near(h, 60) && canGarrison(this.world, b.squad, h)) {
             hint = `${this.keyText('SHOOTER_ENTER')}: go into ${this.nameOf(h.type)}`;
             break;
           }

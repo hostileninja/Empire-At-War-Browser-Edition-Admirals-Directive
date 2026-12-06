@@ -1,5 +1,6 @@
 import { designHull } from './shiphooks.js'; // ship builder
 import { db } from '../gamedata.js';
+import { galacticPopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
 import { techFactor } from './planetabilities.js';
 import { forceKind, placeStartingForce, isHumanFaction } from './galaxy.js';
 import { planetAllowsCompany } from './invasion.js';
@@ -102,6 +103,7 @@ function queuedCount(g, owner, type) {
 }
 
 export function populationCap(g, owner) {
+  if (galacticPopulationLifted(g)) return UNLIMITED_POPULATION;
   if (g.popCapOverride) return g.popCapOverride;
   const capacity = (n, t) => n + t.num('Additional_Population_Capacity', 0);
   let cap = ownedTypes(g, owner).reduce(capacity, db.faction(owner)?.num('Base_Population_Capacity', 0) || 0);
@@ -648,7 +650,7 @@ enemyInOrbit(g, p, q.owner)
     for (const list of Object.values(p.production)) {
       const q = list[0];
       if (!q) continue;
-      const next = Math.max(0, q.left - seconds);
+      const next = g.cheatFlags && g.cheatFlags.instantBuild.has(q.owner) ? 0 : Math.max(0, q.left - seconds);
       if (q.payg) {
         const amount = q.total > 0 ? ((q.left - next) / q.total) * q.cost : q.cost - (q.paid || 0);
         if (amount > (playerOf(g, q.owner)?.credits ?? 0)) continue;

@@ -376,11 +376,16 @@ Later, a `SpaceGoals` goal (`Board_Capital`) can replace the rule with the exist
 5. **Heroes:** boarding a hero ship (e.g. Executor with Vader aboard) is a lore question. Default: hero ships are boardable but can't be captured: they are scuttled or repelled only. Configurable.
 6. **Upstream churn** in `sim.js`, `land.js` and `shooter.js`. All changes are hook lines; the large files are only imported from.
 
-**Open questions for you**
-1. **Capture in galactic conquest:** does a captured ship permanently join the capturer (my default), and may the AI capture yours?
-2. **Boardable classes:** capital and super only (default), or frigates too?
-3. **Launchers:** transports plus frigate-or-larger with a hangar (default), or only transports?
-4. **Hero ships:** boardable but not capturable (default)?
+**Decided (2026-12-06)**
+1. **Capture in galactic conquest:** a captured ship joins the capturer permanently, and the AI may capture yours.
+2. **Boardable classes:** capital and super only, for now.
+3. **Launchers:** only specific ships that carry boarding craft. This replaces the launcher rule in §2.2 and `launcherClasses` in §2.8.
+4. **Hero ships:** boardable but never captured; they end scuttled, destroyed or with the boarders repelled.
+5. **First mod to test:** Awakening of the Clone Wars (workshop 3387971722).
+
+**Proposed for 3, not yet confirmed:** boarding craft are a hangar complement entry. They take berths, never launch by
+themselves, and go out when the player uses a **Board** ability. A living fighter bay is needed. Stock ships get theirs
+from a list in the config, because the AI never designs ships.
 
 **Cuts if it's too much**, in this order:
 1. Direct soldier control (keep RTS orders).

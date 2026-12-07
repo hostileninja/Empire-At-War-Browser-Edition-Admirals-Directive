@@ -5,6 +5,9 @@ which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine
 ship builder and makes individual ships matter in galactic conquest. It is published with the original author's
 permission.
 
+<img width="160" height="30" alt="image" src="https://github.com/user-attachments/assets/ac90d664-0cd6-4fef-bd6a-695b88bc9aa9" />
+
+
 ## What this mod adds
 <img width="1280" height="733" alt="image" src="https://github.com/user-attachments/assets/b021d80b-a42f-4008-b53d-834e7115008b" />
 

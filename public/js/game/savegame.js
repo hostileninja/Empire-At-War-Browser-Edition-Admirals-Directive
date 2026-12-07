@@ -1,3 +1,4 @@
+import { wreckRestore, wreckSave as savedWrecks } from './wreck.js'; // wrecks
 import { veterancySave, veterancyRestore } from './shipxp.js'; // ship builder
 import { reserveFields } from './shipcondition.js'; // ship builder
 import { boardingSave, boardingRestore } from './boarding.js'; // boarding actions
@@ -297,6 +298,7 @@ function spaceSnapshot(game, name) {
       kind: 'space',
       time: r1(w.time),
       boarding: boardingSave(w, ref), // boarding actions
+      wrecks: savedWrecks(w), // wrecks
       veterancy: veterancySave(w, ref), // ship builder: experience
       environment: game.map.activeEnvironment,
       speed: game.speed,
@@ -729,6 +731,7 @@ export function restore(game, save) {
       return [sw];
     });
   w.time = snap.time || 0;
+  wreckRestore(w, snap.wrecks); // wrecks
   w.recountPop();
   w.updateVisibility();
   return { refs, missing: [...new Set(missing)] };

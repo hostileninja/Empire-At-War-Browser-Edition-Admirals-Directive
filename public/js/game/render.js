@@ -1,3 +1,4 @@
+import { addWreck, removeWreck } from './wreckview.js'; // wrecks
 import * as THREE from 'three';
 import { setPlanetEnvironment, lighting, getModelData, buildModel, updateBillboards, planetClock, programSources } from '../model.js';
 import { refreshModEffects } from '../d3d9/material.js';
@@ -1390,7 +1391,7 @@ export class Renderer {
     const per = type.num('Death_Persistence_Duration', 0),
       limit = spin ? T : per < 0 ? Infinity : (anim ? anim.duration : 0) + per + (end ? 0 : type.num('Death_Fade_Time', 0));
     const kept = spin || ((!!anim || !type.bool('Remove_Upon_Death')) && limit > 0);
-    if (!kept || !data || !u.obj.visible || this.clones.length >= 24) {
+    if (!kept || !data || !u.obj.visible || this.clones.filter(c => !c.hulk).length >= 24) {
       if (rolled) this.explosion(u.x, u.y, u.z, size, false, boom);
       if (end && u.obj.visible) this.explosion(u.x, u.y, u.z, size, false, this.particleOf(end));
       return;
@@ -1454,6 +1455,14 @@ export class Renderer {
       u.wreck = { x: u.x, y: u.y, gone: false };
     }
     this.clones.push({ holder, inst, state, proxies, age: 0, limit, path, wreck: u.wreck || null, end: end ? this.particleOf(end) : '', size: size || 40 });
+  }
+
+  // wrecks
+  addWreck(hulk, age) {
+    addWreck(this, hulk, age);
+  }
+  removeWreck(id) {
+    removeWreck(this, id);
   }
 
   particleOf(name) {

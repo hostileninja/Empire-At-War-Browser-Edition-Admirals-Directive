@@ -1,3 +1,4 @@
+import { leaveWreck, stepWrecks, wreckStrike, wreckHit, wreckBlocks } from './wreck.js'; // wrecks
 import { recordHit, awardKill, rankBonus } from './shipxp.js'; // ship builder: experience
 import { stepBoarding } from './boarding.js'; // boarding actions
 import { hasArcs, rescaleArcs, absorbArc, regenArcs } from './shieldarcs.js'; // ship builder: directional shields
@@ -3697,7 +3698,7 @@ export class World {
     }
     const seen = u.l1x !== undefined;
     // A wreck tumbling away in the fog stays hidden like the ship it was.
-    if (this.viewerSees(u))
+    if (!leaveWreck(this, u, ct) && this.viewerSees(u)) // wrecks: a large ship's hulk stays instead
       this.fx.deathClone(
       u,
       ct.name,
@@ -3903,6 +3904,7 @@ export class World {
       this.losingTeamBonus(0.5);
     }
     if (this.boarding) stepBoarding(this, dt); // boarding actions
+    if (this.wrecks) stepWrecks(this); // wrecks
     this.updateProjectiles(dt);
     times.shots += performance.now() - at;
     at = performance.now();
@@ -5935,13 +5937,15 @@ export class World {
       return null;
     const set = setOf(u),
       rank = o => (set ? priorityOf(set, o.type) : 1);
-    const had = hp.target && !hp.target.dead && hp.target !== ord && this.canBear(u, hp, hp.target) ? hp.target : null;
+    let had = hp.target && !hp.target.dead && hp.target !== ord && this.canBear(u, hp, hp.target) ? hp.target : null;
+    if (had && this.wrecks && wreckBlocks(this, hp, had)) had = null; // wrecks: look for a clear shot instead
     if (had && (rank(had) === 1 || this.time < (hp.lookAt || 0))) return had;
     if (this.time < (hp.lookAt || 0)) return null;
     hp.lookAt = this.time + 0.5;
     let best = had,
       br = had ? rank(had) : Infinity,
-      bd = Infinity;
+      bd = Infinity,
+      walled = null; // wrecks
     hp.worldPos(_p);
     const px = _p.x,
       py = _p.y,
@@ -5959,11 +5963,15 @@ export class World {
       // The held target stays unless something ranks above it; among fresh picks the nearest of the best rank wins.
       if (r < 0 || (best && (r > br || (r === br && (best === had || d >= bd))))) continue;
       if (!this.bearsFrom(hp, o, px, py, arc)) continue;
+      if (this.wrecks && wreckBlocks(this, hp, o)) {
+        walled ||= o; // wrecks: only if nothing is in the clear
+        continue;
+      }
       best = o;
       br = r;
       bd = d;
     }
-    return best;
+    return best || walled;
   }
 
   // Where a hardpoint's shot starts: its fire bones where the drawn model holds them (turret turned, hull banked).
@@ -6456,14 +6464,17 @@ export class World {
           flown = (store.flown[row] += step),
           reach = store.reach[row],
           struck = this.shotStrike(store.team[row], x0, y0, z0, x1, y1, z1, step);
-        if (struck < 0 && !(reach > 0 ? flown >= reach : store.life[row] > 0 && age >= store.life[row])) {
+        let walled = this.wrecks ? wreckStrike(this, x0, y0, z0, x1, y1, z1) : -1; // wrecks
+        if (walled >= 0 && struck >= 0 && this.strikeAlong <= walled) walled = -1;
+        if (walled < 0 && struck < 0 && !(reach > 0 ? flown >= reach : store.life[row] > 0 && age >= store.life[row])) {
           this.shotRows[n] = row;
           ps[n++] = ps[i];
           continue;
         }
         const p = ps[i];
-        if (struck >= 0) this.shotStruck(p, struck, x0, y0, z0);
-        if (this.shotFliesOn(p, struck < 0)) {
+        if (walled >= 0) wreckHit(this, p, x0, y0, z0, walled); // wrecks
+        else if (struck >= 0) this.shotStruck(p, struck, x0, y0, z0);
+        if (this.shotFliesOn(p, struck < 0 && walled < 0)) {
           this.shotRows[n] = row;
           ps[n++] = p;
         } else {
@@ -6590,7 +6601,11 @@ export class World {
       }
       if (keep) {
         const struck = this.shotStrike(p.team, x0, y0, z0, p.x, p.y, p.z, step);
-        if (struck >= 0) {
+        const walled = this.wrecks ? wreckStrike(this, x0, y0, z0, p.x, p.y, p.z) : -1; // wrecks
+        if (walled >= 0 && !(struck >= 0 && this.strikeAlong <= walled)) {
+          wreckHit(this, p, x0, y0, z0, walled);
+          keep = false;
+        } else if (struck >= 0) {
           this.shotStruck(p, struck, x0, y0, z0);
           keep = false;
         }

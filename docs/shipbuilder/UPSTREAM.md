@@ -107,6 +107,19 @@ Fleet reinforcements (`inbound.js`, `inboundhud.js`) add these:
 | `main.js` | inbound ships' types in the campaign model preload |
 | `ui.js` | `inboundHud(this)` in `drawOverlay` |
 
+## Wreck hooks
+
+New files: `wreck.js` (the battle side), `wreckview.js` (drawing), `wreckroute.js` (route planning; it must have no
+imports, or the route threads fail to start). Test: `tools/test-wrecks.mjs`.
+
+| File | Hook |
+| --- | --- |
+| `sim.js` | `leaveWreck` in `kill` (instead of `deathClone`); `stepWrecks` in the step; `wreckStrike`/`wreckHit` in `updateProjectiles`; `wreckBlocks` in `hardpointTarget` |
+| `pathcore.js` | `wreckObstacles` in `fieldsAvoidedOn` and `detourObstacles` |
+| `pathfind.js`, `pathworker.js` | `wreckCircles` sent to the route threads |
+| `render.js` | `addWreck`/`removeWreck`; hulks do not count towards the death clone limit |
+| `savegame.js` | wrecks saved, and restored after the battle clock |
+
 ## Resolving a conflict
 
 1. `git status` lists the conflicted files; open each and find the `<<<<<<<` markers.

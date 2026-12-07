@@ -6,19 +6,23 @@ ship builder and makes individual ships matter in galactic conquest. It is publi
 permission.
 
 ## What this mod adds
+<img width="1280" height="733" alt="image" src="https://github.com/user-attachments/assets/b021d80b-a42f-4008-b53d-834e7115008b" />
 
 - **Ship designer:** in galactic conquest, build your own variants of ships and space stations. Swap weapons, place
   new gun mounts, change the fighter hangar, shields, armor, engines and abilities, all within a tonnage budget.
-- **Designer research and refits:** unlock designer options with a research tree, and refit ships you already own.
+
+  <img width="1274" height="725" alt="image" src="https://github.com/user-attachments/assets/260be334-a8d8-4b78-a85c-9e92c1056470" />
+
+- **Ship component research and refits:** unlock designer options with a research tree, and refit ships you already own.
 - **Design codes:** share a design as a single line of text.
 - **Persistent ship damage:** damaged ships stay damaged between battles until they are repaired.
 - **Named ships with experience:** ships earn ranks, and you choose which one arrives as reinforcement.
 - **Fleet rosters:** one list of everything you have in space.
 - **Directional shields:** shielded ships have separate fore, aft, port and starboard shields.
 - **Boarding actions:** board and capture enemy capital ships. First phase, for the human player only.
-- **Ship stats:** ship descriptions show hull, shields, weapons and fighters as numbers.
+- **Ship stats:** ship descriptions show hull, shields, weapons and fighters.
 
-The ship designer works in single-player galactic conquest only, and the computer does not design ships. Details are in
+The ship designer works in single-player galactic conquest only, and the computer does not design ships yet. Details are in
 [the ship builder notes](docs/shipbuilder/DESIGN.md) and [the boarding notes](docs/boarding/DESIGN.md).
 
 ## How to play it

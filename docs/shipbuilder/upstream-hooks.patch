@@ -22,28 +22,32 @@ index fca682f..2c42f2c 100644
    return cats.some(c => tc.has(c));
  }
 diff --git a/public/js/game/campaignbattle.js b/public/js/game/campaignbattle.js
-index bf1832a..65d020f 100644
+index bf1832a..122c7c7 100644
 --- a/public/js/game/campaignbattle.js
 +++ b/public/js/game/campaignbattle.js
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,6 @@
 +import { capturedShips } from './boarding.js'; // boarding actions
-+import { applyCondition, battleConditions } from './shipcondition.js'; // ship builder: persistent damage
++import { applyCondition, battleConditions, battleExperience } from './shipcondition.js'; // ship builder: persistent damage
++import { takeRank } from './shipxp.js'; // ship builder: experience
  import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
  
  import { db } from '../gamedata.js';
-@@ -517,6 +519,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -517,7 +520,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        if (u.companyType) companies.push([u.companyType, e]);
        if (hyper && !w.tacticalSuperweapons?.record(e)) w.startHyperspace(e);
        book.entity.set(u.gid, e);
 +      applyCondition(w, e, u.cond); // ship builder: persistent damage
        takeUnitName(e, u.unitName);
++      takeRank(e, u); // ship builder: experience
      }
      const flagship = lead ? pickFlagship(spawned) : null;
-@@ -674,6 +677,8 @@ export function battleResult(w, book, cb, winnerTeam) {
+     if (flagship && (aboard.length || companies.some(([c]) => c.list('Company_Units').some(n => flagshipRider(db.type(n))))))
+@@ -674,6 +679,9 @@ export function battleResult(w, book, cb, winnerTeam) {
      stationFought: cb.defender.station || null,
      orbitalFought: [...(book.orbital || new Map()).keys()],
      winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
 +    condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
++    experience: battleExperience(book, w), // ship builder: experience
 +    captured: capturedShips(w), // boarding actions
      ...linked
    };
@@ -97,7 +101,7 @@ index c5a7b49..c510d32 100644
      }
      case 'special': {
 diff --git a/public/js/game/galactic.js b/public/js/game/galactic.js
-index 7ba9640..969604d 100644
+index 7ba9640..f99fdd4 100644
 --- a/public/js/game/galactic.js
 +++ b/public/js/game/galactic.js
 @@ -1,3 +1,9 @@
@@ -140,7 +144,7 @@ index 7ba9640..969604d 100644
              if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
            });
        });
-+    applyBattleConditions(g, r); // ship builder: persistent damage (before the dead are dropped)
++    applyBattleConditions(g, r, this); // ship builder: persistent damage (before the dead are dropped)
      g.fleets.forEach((f, fi) => {
        if (f.planet === r.planet && !f.leg) f.units = f.units.filter((u, ui) => alive.has(fi + ':' + ui) || !this.shipInBattle(u, f, r));
      });
@@ -392,7 +396,7 @@ index 9e68099..a82d418 100644
        if (forceKind(q.type) === 'station' && q.type.num('Base_Level', 0) < 2) {
          for (const u of p.orbitalStructures) u.dead = true;
 diff --git a/public/js/game/galaxy.js b/public/js/game/galaxy.js
-index 76eff39..02aa5aa 100644
+index 76eff39..ceffe3a 100644
 --- a/public/js/game/galaxy.js
 +++ b/public/js/game/galaxy.js
 @@ -1,3 +1,4 @@
@@ -420,7 +424,11 @@ index 76eff39..02aa5aa 100644
      })),
      planets: g.planets.map(p => ({
        owner: p.owner,
-@@ -516,6 +521,7 @@ export function snapshotGalaxy(g) {
+@@ -513,9 +518,11 @@ export function snapshotGalaxy(g) {
+           checkContestedSpace: u.checkContestedSpace,
+           ...(u.nid ? { nid: u.nid } : {}),
+           ...(u.unitName ? { unitName: u.unitName } : {}),
++          ...(u.xp ? { xp: u.xp } : {}), // ship builder: experience
            ...(u.raiding ? { raiding: true } : {}),
            ...(u.owner ? { owner: u.owner } : {}),
            ...(u.pathfinder ? { pathfinder: true } : {}),
@@ -428,7 +436,7 @@ index 76eff39..02aa5aa 100644
            ...(Number.isInteger(u.guiIndex) ? { guiIndex: u.guiIndex } : {}),
            ...(u.speedScale ? { speedScale: u.speedScale } : {}),
            ...(u.group !== undefined ? { group: u.group } : {}),
-@@ -567,9 +573,15 @@ export function applyGalaxy(g, s) {
+@@ -567,9 +574,15 @@ export function applyGalaxy(g, s) {
    g.visibilityByFaction = s.visibility?.byFaction
      ? Object.fromEntries(Object.entries(s.visibility.byFaction).map(([k, v]) => [k, visibilityState(v)]))
      : undefined;
@@ -462,33 +470,35 @@ index 19e504d..b57ed9e 100644
          // The slot's Disabled_Texture_Name is drawn over the icon, as the original does.
          const slot = `r_${String(r).padStart(2, '0')}${String(c).padStart(2, '0')}`;
 diff --git a/public/js/game/planetoverview.js b/public/js/game/planetoverview.js
-index 81a339f..38087d9 100644
+index 81a339f..0013cb6 100644
 --- a/public/js/game/planetoverview.js
 +++ b/public/js/game/planetoverview.js
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { stackOf } from './unitstatus.js'; // ship builder
 +import { conditionBadge } from './shipcondition.js'; // ship builder: persistent damage
  import { slotFor, activateSlot, isHero } from './abilityslots.js';
  import { db } from '../gamedata.js';
  import { iconCanvasRect, iconUrl } from '../icons.js';
-@@ -498,6 +499,7 @@ export class PlanetOverview extends NativePanel {
+@@ -498,6 +500,7 @@ export class PlanetOverview extends NativePanel {
      const type = record && (record.carries || record.type),
        on = !!type && strategicStealth({ type }, record.owner);
      (slot.grab ||= new Pointers(slot.el)).set(slot.source ? 'POINTER_CAN_GRAB' : null);
-+    conditionBadge(slot, record); // ship builder: damage color
++    conditionBadge(slot, record, record && stackOf(this.game.galaxy, record)); // ship builder: damage and rank
      if (!on) {
        if (slot.badgeEl) slot.badgeEl.hidden = true;
        return;
 diff --git a/public/js/game/savegame.js b/public/js/game/savegame.js
-index 884f2f2..2530172 100644
+index 884f2f2..fc0606d 100644
 --- a/public/js/game/savegame.js
 +++ b/public/js/game/savegame.js
-@@ -1,3 +1,5 @@
+@@ -1,3 +1,6 @@
++import { veterancySave, veterancyRestore } from './shipxp.js'; // ship builder
 +import { reserveFields } from './shipcondition.js'; // ship builder
 +import { boardingSave, boardingRestore } from './boarding.js'; // boarding actions
  import { db } from '../gamedata.js';
  import { buildListFor, spaceHealthMultiplier } from './sim.js';
  import { useAbility, refreshMods } from './abilities.js';
-@@ -88,6 +90,7 @@ function spaceCampaign(game, ref) {
+@@ -88,6 +91,7 @@ function spaceCampaign(game, ref) {
          gid: u.gid,
          type: u.type.name,
          team: u.team,
@@ -496,34 +506,37 @@ index 884f2f2..2530172 100644
          ...(u.companyType ? { companyType: u.companyType.name || u.companyType } : {})
        })),
        absent: book.absent.slice(),
-@@ -290,6 +293,7 @@ function spaceSnapshot(game, name) {
+@@ -290,6 +294,8 @@ function spaceSnapshot(game, name) {
      battle: {
        kind: 'space',
        time: r1(w.time),
 +      boarding: boardingSave(w, ref), // boarding actions
++      veterancy: veterancySave(w, ref), // ship builder: experience
        environment: game.map.activeEnvironment,
        speed: game.speed,
        camera: { x: r1(R.rig.x), y: r1(R.rig.y), dist: r1(R.rig.dist), yaw: +R.rig.yaw.toFixed(3), pitch: +R.rig.pitch.toFixed(3) },
-@@ -701,6 +705,7 @@ export function restore(game, save) {
+@@ -701,6 +707,8 @@ export function restore(game, save) {
        else if (!r) w.storyBlips.set(n, { x, y });
      }
    }
 +  boardingRestore(w, snap.boarding, get); // boarding actions
++  veterancyRestore(w, snap.veterancy, get); // ship builder: experience
    restoreTacticalSuperweapons(w, snap.superweapons, get);
    if (Array.isArray(snap.specialWeapons))
      w.specialWeapons = snap.specialWeapons.flatMap(o => {
 diff --git a/public/js/game/sim.js b/public/js/game/sim.js
-index 3039095..67737b4 100644
+index 3039095..c6d42bc 100644
 --- a/public/js/game/sim.js
 +++ b/public/js/game/sim.js
-@@ -1,3 +1,6 @@
+@@ -1,3 +1,7 @@
++import { recordHit, awardKill, rankBonus } from './shipxp.js'; // ship builder: experience
 +import { stepBoarding } from './boarding.js'; // boarding actions
 +import { hasArcs, rescaleArcs, absorbArc, regenArcs } from './shieldarcs.js'; // ship builder: directional shields
 +import { addMountBones } from './shiphooks.js'; // ship builder
  import { ScanAhead } from './scanjobs.js';
  import { topUpSpaceCredits, battlePopulationLifted, liftSpacePopulationCaps } from './cheats.js';
  import { TacticalMarker } from './tacticalobjects.js';
-@@ -1197,6 +1200,8 @@ export class Unit {
+@@ -1197,6 +1201,8 @@ export class Unit {
        ...w.modelOpts
      });
      this.obj.add(this.model.root);
@@ -532,7 +545,16 @@ index 3039095..67737b4 100644
      const r = this.model.radius * this.scale;
      this.fxReach = Math.max(this.fxReach, this.model.drawRadius * this.scale);
      this.revealSize = r;
-@@ -1777,7 +1782,8 @@ export class Unit {
+@@ -1758,7 +1764,7 @@ export class Unit {
+       energy: f(MOD.ENERGY),
+       range: f(MOD.RANGE),
+       hm: 1,
+-      fireRate: f(MOD.FIRE_RATE),
++      fireRate: f(MOD.FIRE_RATE) * rankBonus(this), // ship builder: experienced ships
+       sight: f(MOD.SIGHT)
+     };
+     const adj = p && p.adjust,
+@@ -1777,7 +1783,8 @@ export class Unit {
      if (b.health !== (old.health ?? 1)) this.rescaleHealth(b.health / (old.health ?? 1));
      const oldMax = this.maxShield;
      this.maxShield = this.type.num('Shield_Points', 0) * b.shield * (adj ? adj.shield : 1);
@@ -542,7 +564,15 @@ index 3039095..67737b4 100644
      else if (this.shield > this.maxShield) this.shield = this.maxShield;
      if (this.energy && b.energy !== (old.energy ?? 1)) {
        const e = this.energy,
-@@ -3367,8 +3373,8 @@ export class World {
+@@ -3279,6 +3286,7 @@ export class World {
+   }
+ 
+   damage(target, amount, opts) {
++    if (opts?.from) recordHit(target, amount, opts.from); // ship builder: experience
+     const hook = this.onUnitHit,
+       from = opts && opts.from;
+     if (!hook || !from || target.dead || inJump(target) || target.invulnerable || target.limbo) return this.applyDamage(target, amount, opts);
+@@ -3367,8 +3375,8 @@ export class World {
      } else if (shields && target.shield > 0 && target.maxShield > 0) {
        const k = db.damageMod(damageType, target.shieldArmor),
          d = amount * k,
@@ -553,7 +583,15 @@ index 3039095..67737b4 100644
        if (target.shield <= 0) {
          target.shield = 0;
          target.shieldDownTimer = db.constants.num('Depleted_Shield_Disable_Time', 5);
-@@ -3893,6 +3899,7 @@ export class World {
+@@ -3654,6 +3662,7 @@ export class World {
+       u.health = Math.max(1, u.health);
+       return;
+     }
++    awardKill(u); // ship builder: experience
+     this.removeUnit(u);
+     if (u.mapIndex !== undefined && !u.squad) this.mapGone.add(u.mapIndex);
+     this.respawnLater(u);
+@@ -3893,6 +3902,7 @@ export class World {
        this.bonusTimer += 0.5;
        this.losingTeamBonus(0.5);
      }
@@ -561,7 +599,16 @@ index 3039095..67737b4 100644
      this.updateProjectiles(dt);
      times.shots += performance.now() - at;
      at = performance.now();
-@@ -4027,7 +4034,7 @@ export class World {
+@@ -4019,7 +4029,7 @@ export class World {
+       if ((u.shieldTick += dt) >= every && u.ionUntil > this.time) u.shieldTick -= every;
+       else if (u.shieldTick >= every) {
+         u.shieldTick -= every;
+-        let next = Math.max(0, Math.min(u.maxShield, u.shield + u.shieldRate * base * u.mods.shieldRegen * u.shieldGenerators()));
++        let next = Math.max(0, Math.min(u.maxShield, u.shield + u.shieldRate * base * u.mods.shieldRegen * rankBonus(u) * u.shieldGenerators())); // ship builder: rank
+         if (u.shieldDownTimer > 0) next = Math.min(next, (this.depletedCap ??= db.constants.num('Depleted_Shield_Regen_Cap', 0.25)));
+         const gain = next - u.shield;
+         if (gain > 0 && u.energy) {
+@@ -4027,7 +4037,7 @@ export class World {
            if (cost > u.energy.value) next = u.shield;
            else u.energy.value -= cost;
          }

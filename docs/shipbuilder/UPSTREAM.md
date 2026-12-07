@@ -95,6 +95,18 @@ Boarding actions add these (`docs/boarding/DESIGN.md`):
 | `galactic.js` | `joinCaptured(g, pl, r)` after the dead are dropped from the fleets |
 | `spacecampaign.js` | in `spaceRetreat`: `!e.boardingLock` in `going`, `settleRetreat` at the top of `remove` |
 
+Fleet reinforcements (`inbound.js`, `inboundhud.js`) add these:
+
+| Upstream file | Hook |
+|---|---|
+| `galactic.js` | `pullIn` on arrival only in network games; `...inboundField(this, b)` in the space battle set-up; `landArrived` in `applyResult` before the tally, `mergeFleets` after a space result |
+| `galacticbattles.js` | `joinNearby` at the top of `space()` |
+| `campaignbattle.js` | `placeInbound` at the end of `placeCampaignBattle`; `...inboundResult(book)` in the battle result |
+| `spacecampaignworker.js` | `stepInbound(game)` before the victory step |
+| `savegame.js` | `book.arrived` saved and restored with a space battle |
+| `main.js` | inbound ships' types in the campaign model preload |
+| `ui.js` | `inboundHud(this)` in `drawOverlay` |
+
 ## Resolving a conflict
 
 1. `git status` lists the conflicted files; open each and find the `<<<<<<<` markers.

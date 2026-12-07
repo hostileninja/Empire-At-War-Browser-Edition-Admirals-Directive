@@ -346,3 +346,18 @@ stars on planet and reinforcement icons, and in hover text, Fleet rosters and th
 Space ships and stations show their numbers in place of the game's description, in both the galaxy and battle popups:
 hull, shield, weapons with counts, and fighters as launched/reserve at the player's tech level. Fighter squadrons and
 ground units keep their own text.
+
+## Fleet reinforcements
+
+`inbound.js`. In single-player galactic conquest, a fleet of either side that is already travelling to a planet joins a
+space battle there if it is at most 30 seconds of galaxy travel away. Each of those seconds is 10 seconds of battle, so
+the last jump in 5 minutes after the start. The three numbers are at the top of the file.
+
+- Ships jump in behind where their side started. Over the population cap they wait in the reinforcement pool.
+- A countdown is shown for your own fleets only (`inboundhud.js`).
+- Fleets that are further away, or that the battle ends before, stay in transit and arrive on the galaxy map as usual.
+  That includes a side that has lost every ship on the field: its late fleet does not keep the battle going.
+- Auto-resolve has no clock: only fleets at most 5 seconds away take part.
+- The original rule (the first fleet to arrive pulls every other one in at once) is now kept only in network games.
+- Not covered: land battles, story-linked missions, superweapons.
+- Tested headless in `tools/test-inbound.mjs`.

@@ -1,3 +1,4 @@
+import { inboundHud } from './inboundhud.js'; // fleet reinforcements
 import { chosenShip } from './shipchoice.js'; // ship builder
 import { boardingHud } from './boardinghud.js'; // boarding actions
 import { drawShieldArcs } from './shieldhud.js'; // ship builder: directional shields
@@ -1962,6 +1963,7 @@ export class UI {
   drawOverlay(g) {
     if (this.game.endScreen) return;
     boardingHud(this, g); // boarding actions
+    inboundHud(this); // fleet reinforcements
     this.layoutDogfights();
     const p = {},
       me = this.player;

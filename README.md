@@ -24,6 +24,8 @@ permission.
 - **Persistent ship damage:** damaged ships stay damaged between battles until they are repaired.
 - **Named ships with experience:** ships earn ranks, and you choose which one arrives as reinforcement.
 - **Fleet rosters:** one list of everything you have in space.
+- **Fleet reinforcements:** fleets already on their way to a planet jump into the battle there, later the further out
+  they were.
 - **Directional shields:** shielded ships have separate fore, aft, port and starboard shields.
 - **Boarding actions:** board and capture enemy capital ships. First phase, for the human player only.
 - **Ship stats:** ship descriptions show hull, shields, weapons and fighters.

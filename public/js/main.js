@@ -337,7 +337,8 @@ class Game {
         ...(cb.defender.orbital || []).map(o => o.type ?? o),
         ...(cb.planetWeapons || []),
         ...cb.attacker.units.map(u => u.type),
-        ...cb.defender.units.map(u => u.type)
+        ...cb.defender.units.map(u => u.type),
+        ...(cb.inbound || []).flatMap(wave => wave.units.map(u => u.type)) // fleet reinforcements
       ]) {
         const t = db.type(n);
         if (t) modelsForType(t, factions, names, seen, null);

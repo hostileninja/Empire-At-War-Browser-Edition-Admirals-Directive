@@ -1,3 +1,4 @@
+import { placeInbound, inboundResult } from './inbound.js'; // fleet reinforcements
 import { capturedShips } from './boarding.js'; // boarding actions
 import { applyCondition, battleConditions, battleExperience } from './shipcondition.js'; // ship builder: persistent damage
 import { takeRank } from './shipxp.js'; // ship builder: experience
@@ -591,6 +592,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
       const at = t === teams[d.team] ? defend : entry;
       t.spawnPoints.push({ x: at.x, y: at.y, heading: Number.isFinite(at.heading) ? at.heading : Math.atan2(-at.y, -at.x) });
     }
+  placeInbound(w, cb, book.anchors); // fleet reinforcements
   w.recountPop();
   return book;
 }
@@ -682,6 +684,7 @@ export function battleResult(w, book, cb, winnerTeam) {
     condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
     experience: battleExperience(book, w), // ship builder: experience
     captured: capturedShips(w), // boarding actions
+    ...inboundResult(book), // fleet reinforcements
     ...linked
   };
 }

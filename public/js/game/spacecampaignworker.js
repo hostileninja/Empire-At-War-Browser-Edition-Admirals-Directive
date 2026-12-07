@@ -1,3 +1,4 @@
+import { stepInbound } from './inbound.js'; // fleet reinforcements
 import { conditionReinforcement } from './shipcondition.js'; // ship builder: persistent damage
 // A campaign (galactic conquest) space battle on the battle thread: rebuilds what the page set up around the battle
 // (the book of who fought, the treasury, retreat, victory, tactical superweapons, the story plots) and steps it with
@@ -255,6 +256,7 @@ export async function campaignBattle(game, m, refs, thing, events) {
         pendingWinner = null;
         events.push(['game', 'campaignWinner', [plain(result.team), !!result.suppressNotice, flags, true]]);
       }
+      stepInbound(game); // fleet reinforcements
       const outcome = campaignVictoryStep(game);
       if (outcome) {
         if (w.tacticalSessions) outcome.credits = tacticalCredits(w);

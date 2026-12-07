@@ -1,3 +1,4 @@
+import { inboundField, landArrived } from './inbound.js'; // fleet reinforcements
 import { numberShips } from './shipnames.js'; // ship builder
 import { unitStatus } from './unitstatus.js'; // ship builder hover details
 import { joinCaptured } from './boardinggalaxy.js'; // boarding actions
@@ -3334,6 +3335,7 @@ export class GalacticGame {
         planetWeapons: (pl.groundStructures || [])
           .filter(u => !u.dead && u.type.bool('Is_Special_Weapon_In_Space') && u.type.num('Special_Weapon_Index', -1) >= 0)
           .map(u => u.type.name),
+        ...inboundField(this, b), // fleet reinforcements
         attacker: { team: 0, units: units(b.attacker) },
         defender: {
           team: 1,
@@ -3359,6 +3361,7 @@ export class GalacticGame {
     if (r.credits) this.applyTacticalCredits(r);
     if (r.mode !== 'land') this.victory.superweaponBattle(r);
     this.victory.tacticalDeaths(r);
+    const came = landArrived(this, r); // fleet reinforcements: before anything counts the ships in orbit
     const story = this.story,
       context = story && this.galaxy.planets[r.planet] ? story.battleContext(this.galaxy.planets[r.planet], r.sides) : null,
       tally = this.battleTally(r);
@@ -3461,6 +3464,7 @@ export class GalacticGame {
     if (r.planetDestroyed) destroyPlanet(this, pl, false);
     told(pl, lost, r.winner === 'attacker' ? 0 : 1, true);
     for (const u of wrecked) u.dead = true;
+    if (came.length) this.mergeFleets(); // fleet reinforcements
     this.logBattle(r, tally);
     this.lastResult = r;
   }
@@ -4408,7 +4412,8 @@ export class GalacticGame {
           this.story?.fleetEntered?.({ ...f, raid: raid ? p : undefined }, this.galaxy.planets[p]);
           delete f.raid;
           if (raid) for (const u of raid) u.raiding = true;
-          if (!raid && blocks(this.galaxy, p, f.owner, f))
+          // fleet reinforcements: in single player the fleets still on their way keep flying and join the battle late
+          if (this.net && !raid && blocks(this.galaxy, p, f.owner, f))
             for (const o of pullIn(this.galaxy, p, f)) this.story?.fleetEntered?.(o, this.galaxy.planets[p]);
           this.mergeFleets();
           // the fleet it merged into in its own orbital slot, not just any of the owner's fleets here

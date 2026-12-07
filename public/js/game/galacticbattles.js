@@ -1,3 +1,4 @@
+import { joinNearby } from './inbound.js'; // fleet reinforcements
 import { spreadAutoDamage } from './shipcondition.js'; // ship builder: persistent damage
 import { retreatDestination } from './fleetretreat.js';
 import { db } from '../gamedata.js';
@@ -144,8 +145,9 @@ export class GalacticBattles {
   }
   space(p, attacker, defender) {
     const g = this.game.galaxy,
-      planet = g.planets[p],
-      { sides, result, row, context } = this.resolve(p, attacker, defender, true);
+      planet = g.planets[p];
+    joinNearby(this.game, p, [attacker, defender]); // fleet reinforcements
+    const { sides, result, row, context } = this.resolve(p, attacker, defender, true);
     const deaths = fn => (this.game.story?.deaths ? this.game.story.deaths(fn) : fn());
     deaths(() => {
       for (const i of [1, 0])

@@ -387,7 +387,15 @@ Later, a `SpaceGoals` goal (`Board_Capital`) can replace the rule with the exist
 themselves, and go out when the player uses a **Board** ability. A living fighter bay is needed. Stock ships are left
 alone until boarding works for the player.
 
+## Visible interiors: shelved
+
+Built and then set aside (2026-12-06); kept on the local branch `boarding-interior-shelved`. Boarding is the phase 1
+head-count fight, shown only by the bar under the ship.
+
 ## As built (phase 1)
+
+- Only the first craft needs the shield down. Once one has cut in, later wings (one every 10 s) follow through the
+  breach until the boarding ends.
 
 Code: `boarding.js` (rules), `boardinghud.js` (button and bar), `boardinggalaxy.js` (captured ships), numbers in
 `BOARDING`. Test: `tools/test-boarding.mjs`.

@@ -35,6 +35,11 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shieldhud.js` | The shield display: the ship's own silhouette (or a ring) split into the four arcs |
 | `public/js/game/shiphooks.js` | The helpers upstream files call (`designHull`, `typeListed`, `addMountBones`), kept out of upstream files |
 | `public/js/game/shipbuilderpanel.js` | The designer window (and the HUD button) |
+| `public/js/game/shipresearch.js` | Designer research: the tree, its costs and what it gates |
+| `public/js/game/shipicons.js` | The mark on a variant's icon (hooks: one line at the end of `icons.js`) |
+| `public/js/game/unitstatus.js` | Strength and damage lines on hover (hooks: `galactic.js`, `galacticencyclopedia.js`) |
+| `public/js/game/shiproster.js` | Fleet rosters: the list of a player's units in space |
+| `public/js/game/shipcode.js` | Design codes |
 | `public/shipbuilder-dev.html` | Dev page |
 | `tools/test-shipdesign*.mjs`, `tools/shipbuilder-slots.mjs`, `tools/shipbuilder-sync.mjs` | Tests and tools |
 | `docs/shipbuilder/` | Docs |
@@ -45,6 +50,9 @@ mentions the ship builder, a design, or `Ship_Design_Id`, so `git grep -n -i "sh
 conflicted file finds them quickly.
 
 ## The hooks (what to re-apply if a conflict drops one)
+
+Designer research adds two more: `galaxy.js` saves and restores `player.research` beside `designs`; `galactic.js`
+imports `stepResearch` and calls it after `stepRepairs`.
 
 | Upstream file | Hook | Why |
 |---|---|---|

@@ -271,3 +271,4 @@ export function warmIcons(names) {
     step();
   });
 }
+export const editAtlas = edit => (([atlas, pixels] = edit(rects, atlas, pixels)), urls.clear()); // ship builder: marked variant icons

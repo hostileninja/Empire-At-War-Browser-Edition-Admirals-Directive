@@ -293,29 +293,23 @@ sd.unregisterDesign(design);
   sd.unregisterDesign(design);
 }
 
-// A placed mount shows the battery model its weapon came with, scaled from its own ship to this hull.
+// A placed mount is a firing point only: it puts no model on the hull.
 {
   const vsd = db.type('Victory_Destroyer');
   const comp = db.hardpoint('HP_Acclamator_Weapon_BL');
   if (vsd && comp?.str('Model_To_Attach')) {
-    const look = sd.mountLook(comp, vsd);
     const design = { id: 'LOOK', owner: 'Empire', hull: vsd.name, name: 'Look', slots: {}, hangarSize: { launch: 0, capacity: 0 }, mounts: [{ p: [0, 0, 60], yaw: 0, arc: 180, component: comp.name }] };
     const st = sd.designStats(design);
     assert.ok(st.valid, st.problems.join('; '));
     const t = sd.registerDesign(design);
     const names = new Set();
     S.modelsForType(t, null, names, new Set());
-    assert.ok(names.has(look.model) || [...names].some(n => n.toUpperCase() === look.model.toUpperCase()), 'the battery model is preloaded');
     await preloadModels([...names].filter(Boolean));
     const { w, a } = setup(31);
     const ship = w.spawn(t, a, 0, 0, 0);
     const hp = ship.hardpoints.at(-1);
-    assert.ok(hp.part, 'the mount carries a battery model');
-    const m = new THREE.Matrix4().copy(hp.part.matrix),
-      sc = new THREE.Vector3();
-    m.decompose(new THREE.Vector3(), new THREE.Quaternion(), sc);
-    near(sc.x, look.scale, 'battery model scaled from its own ship to this hull');
-    console.log(`mount model ok: ${look.model} at ×${look.scale} on the ${vsd.name}`);
+    assert.ok(hp.isWeapon && !hp.part && !hp.def.str('Model_To_Attach'), 'the mount is a weapon with no model');
+    console.log(`mount ok: ${comp.name} on the ${vsd.name} adds no model`);
     sd.unregisterDesign(design);
   }
 }

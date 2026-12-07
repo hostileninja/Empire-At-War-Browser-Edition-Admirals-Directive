@@ -33,7 +33,7 @@
           .filter(t => t.bool('Build_Initially_Locked') && t.num('Tech_Level', 0) <= tech)
           .filter(t => t.list('Affiliation').some(a => a.toUpperCase() === faction.toUpperCase()))
           .map(t => t.name);
-        const player = { faction, tech, maxTech: 5, unlockedTypes, lockedTypes: [], disabledTypes: [], designs: [] };
+        const player = { faction, tech, maxTech: 5, unlockedTypes, lockedTypes: [], disabledTypes: [], designs: [], credits: 20000 };
         const game = { me: faction, galaxy: { players: [player], fleets: [], planets: [] }, ui: null, net: null };
         const panel = new ShipBuilderPanel(game);
         globalThis.shipBuilder = panel;

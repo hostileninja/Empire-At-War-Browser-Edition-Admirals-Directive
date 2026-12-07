@@ -7,8 +7,12 @@ import { db } from '../gamedata.js';
 import { preloadModels, getModelData, buildModel } from '../model.js';
 import { pauseGalactic } from './galacticpause.js';
 import * as sd from './shipdesign.js';
+import * as sr from './shipresearch.js';
+import { encodeDesign, decodeDesign, codeBlock } from './shipcode.js';
 import { refitCandidates, queueRefit, REFIT_LABOR_SHARE } from './shiprefit.js';
 import { payAsYouGo } from './galacticproduction.js';
+import { fleetRoster } from './shiproster.js';
+import { conditionColor } from './shipcondition.js';
 
 const up = s => String(s || '').toUpperCase();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -89,7 +93,7 @@ function addStyles() {
 .sb-panel button.sb-primary{border-color:var(--accent,#4fb3ff);color:#fff;background:rgba(79,179,255,.3)}
 .sb-panel input[type=text],.sb-panel select{font:inherit;color:inherit;background:rgba(0,0,0,.35);border:1px solid var(--line,#2b4a66);padding:5px 6px;width:100%}
 .sb-panel input[type=range]{width:100%}
-.sb-design{display:flex;gap:4px;align-items:stretch}.sb-design>button:first-child{flex:1;min-width:0}.sb-list .sb-design>button:last-child{width:34px;flex:0 0 34px;text-align:center}
+.sb-design{display:flex;gap:4px;align-items:stretch}.sb-design>button:first-child{flex:1;min-width:0}.sb-list .sb-design>button:not(:first-child){width:34px;flex:0 0 34px;text-align:center}
 .sb-design small{display:block;color:var(--dim,#7f95ab)}
 .sb-bar{height:10px;background:rgba(255,255,255,.06);border:1px solid var(--line,#2b4a66);margin:4px 0}
 .sb-bar>div{height:100%;background:var(--accent,#4fb3ff)}.sb-bar.over>div{background:var(--bad,#ff6b5e)}
@@ -103,6 +107,19 @@ function addStyles() {
 .sb-insp label{display:block;margin:6px 0 2px;color:var(--dim,#7f95ab)}
 .sb-row{display:flex;gap:6px;margin-top:8px;align-items:stretch}.sb-row>*{flex:1;min-height:32px}
 .sb-slots{display:grid;gap:3px}.sb-slots label{display:grid;grid-template-columns:28px 1fr;align-items:center;gap:4px}
+.sb-research{flex:1;overflow:auto;padding:12px 16px}
+.sb-rhead{display:flex;gap:24px;align-items:center;flex-wrap:wrap;color:var(--dim,#7f95ab)}.sb-rhead b{color:var(--ink,#d7e6f5);font-weight:normal}
+.sb-rhead label{display:flex;gap:6px;align-items:center;margin-left:auto;cursor:pointer}
+.sb-tree{position:relative;margin:8px 0}.sb-tree.off{filter:grayscale(1);opacity:.5}.sb-panel .sb-tree.off .sb-node{cursor:default;opacity:1}.sb-tree svg{position:absolute;inset:0;pointer-events:none}
+.sb-tree path{fill:none;stroke:var(--line,#2b4a66);stroke-width:2}.sb-tree path.on{stroke:var(--good,#6be675)}
+.sb-panel .sb-node{position:absolute;width:190px;height:66px;padding:5px 8px;text-align:left;overflow:hidden;line-height:1.25;background:#08131f}
+.sb-node small{display:block;color:var(--dim,#7f95ab);font-size:11px}
+.sb-panel .sb-node.ready{border-color:var(--accent,#4fb3ff)}
+.sb-panel .sb-node.done{border-color:var(--good,#6be675);background:#0c2016}
+.sb-panel .sb-node.active{border-color:var(--gold,#ffd76a)}
+.sb-panel .sb-node.locked{opacity:.5;cursor:default}
+.sb-node i{position:absolute;left:0;bottom:0;height:3px;background:var(--gold,#ffd76a)}
+.sb-panel .sb-node.root{cursor:default;text-align:center}.sb-panel .sb-node.bureau{width:130px}
 .sb-msg{min-height:1.4em;color:var(--gold,#ffd76a);margin:6px 0}
 .sb-open-btn{position:absolute;z-index:2;font:11px 'Eurostile','Bank Gothic','Segoe UI',Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;
   color:var(--ink,#d7e6f5);background:rgba(6,14,24,.85);border:1px solid var(--line,#2b4a66);padding:3px 8px;cursor:pointer;pointer-events:auto}
@@ -162,8 +179,10 @@ export class ShipBuilderPanel {
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', 'Starship designer');
     this.root.innerHTML = `
-      <div class="sb-head"><h2>Starship Design Bureau</h2><div class="sb-tabs" role="tablist"><button data-act="tab-design" class="sel" role="tab">Design</button><button data-act="tab-refit" role="tab">Refits</button></div><button data-act="close" aria-label="Close">✕</button></div>
+      <div class="sb-head"><h2>Starship Design Bureau</h2><div class="sb-tabs" role="tablist"><button data-act="tab-design" class="sel" role="tab">Design</button><button data-act="tab-research" role="tab">Research</button><button data-act="tab-refit" role="tab">Refits</button><button data-act="tab-roster" role="tab">Fleet rosters</button></div><button data-act="close" aria-label="Close">✕</button></div>
       <div class="sb-refit" data-refit hidden></div>
+      <div class="sb-research" data-research hidden></div>
+      <div class="sb-refit" data-roster hidden></div>
       <div class="sb-body">
         <aside class="sb-left"><h3>Hulls</h3><ul class="sb-list" data-hulls></ul><h3>Your designs</h3><ul class="sb-list" data-designs></ul></aside>
         <main class="sb-view">
@@ -179,6 +198,8 @@ export class ShipBuilderPanel {
           <dl class="sb-stats" data-stats></dl>
           <div data-problems></div>
           <div class="sb-row"><button class="sb-primary" data-act="save">Save design</button><button data-act="reset">Reset to stock</button></div>
+          <input type="text" data-code aria-label="Design code" placeholder="Paste a design code here" spellcheck="false" autocomplete="off">
+          <div class="sb-row"><button data-act="copy-code">Copy this design’s code</button><button data-act="load-code">Load pasted code</button></div>
           <div class="sb-msg" data-msg role="status"></div>
           <div class="sb-insp" data-insp hidden></div>
           <h3>Abilities</h3><div data-abilities></div>
@@ -200,6 +221,7 @@ export class ShipBuilderPanel {
       stats: $('[data-stats]'),
       problems: $('[data-problems]'),
       msg: $('[data-msg]'),
+      code: $('[data-code]'),
       insp: $('[data-insp]'),
       slots: $('[data-slots]'),
       systems: $('[data-systems]'),
@@ -213,8 +235,12 @@ export class ShipBuilderPanel {
       if (act === 'close') this.close();
       else if (act === 'save') this.save();
       else if (act === 'reset') this.resetStock();
+      else if (act === 'copy-code') this.copyCode();
+      else if (act === 'load-code') this.loadCode();
       else if (act === 'tab-design') this.showTab('design');
       else if (act === 'tab-refit') this.showTab('refit');
+      else if (act === 'tab-research') this.showTab('research');
+      else if (act === 'tab-roster') this.showTab('roster');
     });
     this.el.name.addEventListener('input', () => (this.design.name = this.el.name.value));
     this.onKey = e => {
@@ -242,12 +268,121 @@ export class ShipBuilderPanel {
 
   // ---------- refits ----------
   showTab(tab) {
-    const refit = tab === 'refit';
-    this.root.querySelector('.sb-body').hidden = refit;
-    this.root.querySelector('[data-refit]').hidden = !refit;
-    this.root.querySelector('[data-act=tab-design]').classList.toggle('sel', !refit);
-    this.root.querySelector('[data-act=tab-refit]').classList.toggle('sel', refit);
-    if (refit) this.renderRefits();
+    const q = s => this.root.querySelector(s);
+    q('.sb-body').hidden = tab !== 'design';
+    q('[data-refit]').hidden = tab !== 'refit';
+    q('[data-research]').hidden = tab !== 'research';
+    q('[data-roster]').hidden = tab !== 'roster';
+    for (const t of ['design', 'refit', 'research', 'roster']) q(`[data-act=tab-${t}]`).classList.toggle('sel', t === tab);
+    if (tab === 'refit') this.renderRefits();
+    else if (tab === 'research') this.renderResearch();
+    else if (tab === 'roster') this.renderRoster();
+    else this.refresh();
+  }
+
+  // The designer's own upgrades as a tree: one row a branch, each node needing the one to its left.
+  renderResearch(note = '') {
+    const box = this.root.querySelector('[data-research]');
+    const player = this.player,
+      active = player.research?.active || [],
+      on = sr.researchRequired(player),
+      nodes = sr.nodesFor(player);
+    const W = 190,
+      H = 66,
+      ROOT = 130,
+      STEP = 215,
+      ROW = 80;
+    const x = col => ROOT + 50 + col * STEP,
+      y = row => row * ROW,
+      // the bureau sits beside the upgrade rows, above the weapon lists
+      mid = (Math.max(...nodes.filter(n => n.branch).map(n => n.row)) * ROW) / 2;
+    const width = x(Math.max(...nodes.map(n => n.col))) + W,
+      height = y(Math.max(...nodes.map(n => n.row))) + H;
+    const lines = nodes.map(n => {
+      const to = y(n.row) + H / 2,
+        lit = player.research?.done.includes(n.id) ? ' class="on"' : '';
+      const d = n.from
+        ? `M ${x(0) + W} ${y(n.from.row) + H / 2} H ${x(0) + W + 12} V ${y(n.row) - (ROW - H) / 2} H ${x(n.col) + W / 2} V ${y(n.row)}`
+        : n.col
+          ? `M ${x(n.col - 1) + W} ${to} H ${x(n.col)}`
+          : `M ${ROOT} ${mid + H / 2} H ${ROOT + 25} V ${to} H ${x(0)}`;
+      return `<path${lit} d="${d}"/>`;
+    });
+    box.innerHTML = `
+      <div class="sb-rhead">
+        <span>Credits <b>${Math.trunc(player.credits || 0)}</b></span>
+        <span>Projects under way <b>${active.length} of ${sr.SLOTS}</b></span>
+        <label><input type="checkbox" data-required ${on ? 'checked' : ''}> Enable research requirements for ship design</label>
+      </div>
+      <p style="color:var(--dim)">${
+        on
+          ? 'Click a blue project to pay for it; click one under way to cancel it. Work advances one day each income cycle while the galaxy runs. Hulls and weapons still come from the game’s own research.'
+          : 'Research is switched off: every designer upgrade is available.'
+      }</p>
+      <div class="sb-msg" role="status">${esc(note)}</div>
+      <div class="sb-tree${on ? '' : ' off'}" style="width:${width}px;height:${height}px"><svg width="${width}" height="${height}">${lines.join('')}</svg></div>`;
+    const tree = box.querySelector('.sb-tree');
+    const place = (cls, left, top, html) => {
+      const b = document.createElement('button');
+      b.className = 'sb-node ' + cls;
+      b.style.left = left + 'px';
+      b.style.top = top + 'px';
+      b.innerHTML = html;
+      tree.append(b);
+      return b;
+    };
+    place('done root bureau', 0, mid, 'Design bureau<small>Where every branch starts</small>');
+    for (const n of nodes) {
+      if (n.heading) {
+        place('root', x(n.col), y(n.row), `${esc(n.name)}<small>Each launcher or cannon is its own project</small>`).disabled = !on;
+        continue;
+      }
+      const status = sr.nodeStatus(player, n),
+        job = active.find(a => a.id === n.id);
+      const line =
+        status === 'done'
+          ? 'Researched'
+          : job
+            ? `${job.left} ${job.left === 1 ? 'day' : 'days'} left · click to cancel`
+            : n.weapon && !n.available
+              ? 'Build its ship first'
+              : `${n.cost} cr · ${n.days} days`;
+      const b = place(
+        status,
+        x(n.col),
+        y(n.row),
+        `${esc(n.name)}<small>${esc(n.weapon ? `Size ${n.size}` : n.text)}</small><small>${line}</small>${job ? `<i style="width:${100 * (1 - job.left / n.days)}%"></i>` : ''}`
+      );
+      b.disabled = !on;
+      b.title = `${n.name}: ${n.text}.${status === 'locked' && n.needs ? ` Needs ${sr.nodeById(n.needs).name}.` : ''}`;
+      b.onclick = () => {
+        if (status === 'done') return;
+        if (job) sr.cancelResearch(this.galaxy, player, n.id);
+        const why = job ? null : sr.startResearch(this.galaxy, player, n.id);
+        this.game.ui?.refresh?.();
+        this.renderResearch(why || (job ? `${n.name} cancelled.` : `Researching ${n.name}.`));
+      };
+    }
+    box.querySelector('[data-required]').onchange = e => {
+      sr.setResearchRequired(player, e.target.checked);
+      this.renderResearch();
+    };
+  }
+
+  // Everything the player has in space.
+  renderRoster() {
+    const rows = fleetRoster(this.galaxy, this.player.faction);
+    const condition = r => {
+      const color = conditionColor(r.hull) || (r.lost ? '#f2c744' : null);
+      const lost = r.lost ? `, ${r.lost} hardpoint${r.lost > 1 ? 's' : ''} destroyed` : '';
+      return color ? `<span style="color:${color}">Hull ${Math.round(r.hull * 100)}%${lost}</span>` : 'Full strength';
+    };
+    this.root.querySelector('[data-roster]').innerHTML = rows.length
+      ? `<p style="color:var(--dim);margin-top:0">${rows.length} ${rows.length === 1 ? 'unit' : 'units'} in space: ships, squadrons, stations and orbital structures.</p>
+        <table><thead><tr><th>Ship</th><th>Name</th><th>Design</th><th>Location</th><th>Condition</th></tr></thead><tbody>${rows
+          .map(r => `<tr><td>${esc(r.ship)}</td><td>${esc(r.name || '—')}</td><td>${esc(r.design || 'Stock')}</td><td>${esc(r.location)}</td><td>${condition(r)}</td></tr>`)
+          .join('')}</tbody></table>`
+      : '<p>You have no units in space.</p>';
   }
 
   // Ships in orbit of your shipyards that can become another variant of their hull: the stock ship or a design.
@@ -359,7 +494,12 @@ export class ShipBuilderPanel {
         : 'Delete';
       del.setAttribute('aria-label', del.title);
       del.onclick = () => this.retireOrDelete(d, used);
-      li.append(open, del);
+      const share = document.createElement('button');
+      share.textContent = '⧉';
+      share.title = 'Copy this design’s code';
+      share.setAttribute('aria-label', share.title);
+      share.onclick = () => this.shareCode(d);
+      li.append(open, share, del);
       designs.append(li);
     }
   }
@@ -457,7 +597,7 @@ export class ShipBuilderPanel {
     const d = this.design;
     d.name = (this.el.name.value || '').trim() || `${label(this.hull)} Variant`;
     const s = sd.designStats(d);
-    if (!s.valid) return this.say('Fix the problems listed above first.');
+    if (!s.valid || sr.researchProblems(d, this.player).length) return this.say('Fix the problems listed above first.');
     const list = (this.player.designs ||= []);
     if (list.some(x => x.name.toLowerCase() === d.name.toLowerCase())) return this.say('You already have a design with that name.');
     const saved = structuredClone(d);
@@ -475,6 +615,43 @@ export class ShipBuilderPanel {
     );
     this.renderLeft();
     this.game.ui?.refresh?.();
+  }
+
+  // ---------- design codes ----------
+  async copyCode() {
+    const d = this.design;
+    if (!d) return;
+    d.name = (this.el.name.value || '').trim() || `${label(this.hull)} Variant`;
+    if (!sd.designStats(d).valid) return this.say('Fix the problems listed above first.');
+    await this.shareCode(d);
+  }
+
+  async shareCode(d) {
+    const box = this.el.code;
+    box.value = await encodeDesign(d);
+    box.select();
+    try {
+      await navigator.clipboard.writeText(box.value);
+      this.say('Code copied.');
+    } catch {
+      this.say('Copy the code from the box above (Ctrl+C).');
+    }
+  }
+
+  // Opens a pasted code in the editor; saving it is up to the player.
+  async loadCode() {
+    let design;
+    try {
+      design = await decodeDesign(this.el.code.value);
+    } catch (e) {
+      return this.say(e.message);
+    }
+    const why = codeBlock(design, this.player);
+    if (why) return this.say(why);
+    this.startDesign(db.type(design.hull), design);
+    this.design.name = this.el.name.value = design.name || this.design.name;
+    this.el.code.value = '';
+    this.say(`Loaded ${this.design.name}. Press Save design to keep it.`);
   }
 
   // ---------- right column ----------
@@ -499,9 +676,10 @@ export class ShipBuilderPanel {
       <dt>Combat rating</dt><dd>${Math.round(s.strength * 100)}%${delta(s.strength * 100, 100, '%')}</dd>
       <dt>Weapons</dt><dd>${s.weapons} (${this.design.mounts.length} placed)</dd>
       ${s.hangar.size.launch || s.hangar.hangar ? `<dt>Squadrons</dt><dd>${s.hangar.launch} active · ${s.hangar.carried} carried${delta(s.hangar.delta, 0, ' cr')}</dd>` : ''}`;
-    this.el.problems.innerHTML = s.valid
-      ? '<div class="sb-ok">Ready to save.</div>'
-      : `<ul class="sb-problems">${s.problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+    const problems = [...(s.problems || []), ...sr.researchProblems(this.design, this.player)];
+    this.el.problems.innerHTML = problems.length
+      ? `<ul class="sb-problems">${problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`
+      : '<div class="sb-ok">Ready to save.</div>';
     this.renderAbilities(s);
     this.renderSystems(s);
     this.renderHangar(s);
@@ -966,8 +1144,7 @@ export class ShipBuilderPanel {
     this.scene.add(sun);
     this.hullGroup = new THREE.Group();
     this.markerGroup = new THREE.Group();
-    this.mountModels = new THREE.Group();
-    this.scene.add(this.hullGroup, this.markerGroup, this.mountModels);
+    this.scene.add(this.hullGroup, this.markerGroup);
     this.orbit = { theta: -2.2, phi: 0.95, dist: 1000, target: new THREE.Vector3() };
     this.ray = new THREE.Raycaster();
     const resize = () => {
@@ -1166,43 +1343,8 @@ export class ShipBuilderPanel {
     return bone ? new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld) : null;
   }
 
-  // The battery models of placed mounts, as the battle will show them (loaded on first use).
-  updateMountModels() {
-    const g = this.mountModels;
-    g.clear();
-    const want = [];
-    for (const m of this.design.mounts) {
-      const look = sd.mountLook(db.hardpoint(m.component), this.hull);
-      if (!look.model) continue;
-      const data = getModelData(look.model);
-      if (!data) {
-        want.push(look.model);
-        continue;
-      }
-      const inst = buildModel(data, { headless: true });
-      inst.root.traverse(o => o.isMesh && (o.material = this.hullMat));
-      inst.root.matrixAutoUpdate = false;
-      inst.root.matrix.compose(
-        new THREE.Vector3(...m.p),
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -(m.pitch || 0) * D, (m.yaw || 0) * D, 'ZYX')),
-        new THREE.Vector3().setScalar(look.scale || 1)
-      );
-      g.add(inst.root);
-    }
-    if (want.length && !this.loadingParts) {
-      this.loadingParts = true;
-      preloadModels(want)
-        .catch(() => {})
-        .then(() => {
-          this.loadingParts = false;
-          if (this.open) this.updateMountModels();
-        });
-    }
-  }
-
   updateMarkers() {
     if (!this.inst || !this.design) return;
-    this.updateMountModels();
     const g = this.markerGroup;
     for (const m of g.children) m.geometry?.dispose();
     g.clear();

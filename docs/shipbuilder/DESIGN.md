@@ -51,7 +51,7 @@ everything else.
 bones are a new bone `CUSTOM_…_MOUNTnn`, and its fire cone is the chosen arc. When the unit's model is built
 (`sim.js` `takeModelShape`), `addMountBones` (`model.js`) adds these as plain nodes to **that model instance only**.
 The shared model data is untouched, so cached rest poses and prebuilt instances stay valid. The engine already fires
-along a bone's X axis, so yaw is all a mount needs. In v1 a mount has no turret model (muzzle flash only).
+along a bone's X axis, so yaw is all a mount needs. A mount has no turret model (muzzle flash only).
 
 Model axes (EaW `.alo`): bow −Y, port +X, up +Z. The UI shows facing as a bearing: 0° bow, 90° starboard.
 
@@ -169,13 +169,17 @@ of the stock weapon tonnage, and dropping one frees it. The design's type gets i
 `Abilities` blocks: the hull's passive specs (upgrades, auras) plus the chosen `Unit_Ability` nodes and their specs.
 The parsed XML nodes are shared, never copied or changed.
 
-## Placed mount models
+## Design codes
 
-A placed weapon shows the **battery model it comes with** (its stock hardpoint's `Model_To_Attach`, plus its turret
-and barrel bones), not a muzzle only. Stock models are built for their own ship's `Scale_Factor`, so the mount bone
-carries `s` = source scale ÷ this hull's scale and the part is drawn through the bone's matrix. Aim is unaffected:
-`frameOf` normalizes axes. Ship battery models are shaped for their own hull, so on another hull they're an
-approximation. Weapons whose stock hardpoint has no model (corvette lasers) stay muzzle-only.
+`shipcode.js` turns a design into one line of text (`EAWSHIP1.` + compressed JSON) and back. **Copy this design's
+code** and **Load pasted code** are in the designer. Loading opens the design in the editor; it is saved only when the
+player saves it. A code is refused if it is for another faction, needs a hull or weapon the game does not have (another
+mod), or uses anything the player has not researched.
+
+## No added or removed geometry
+
+The designer never changes what a ship physically looks like. A swapped slot keeps the slot's own turret model, a
+removed slot keeps it as unarmed art, and a placed mount adds no model (its shots come from the point chosen).
 
 ## Component research
 
@@ -184,6 +188,25 @@ only from **hulls and squadrons the player can build now**. That covers tech lev
 `disabledTypes`, which is how mods grey out unresearched units. So component research follows whatever research the
 game or mod uses, with no mod-specific code. Validation stays faction-wide, so a saved design stays valid if a mod
 later disables something. A dedicated research tree can replace or extend `designableHulls(player)` later.
+
+## Designer research
+
+`shipresearch.js`, the **Research** tab (a node tree). It gates only what the designer adds, so it works with any mod's
+own research, which still decides hulls and weapons:
+
+| Branch | Without research | Nodes (credits, days) |
+|---|---|---|
+| Shields, armor, engines | stock or lower | +1 (1000, 3), +2 (2000, 5), +3 (3500, 8) |
+| Weapon mounts | no placed weapons (hangar bays are free) | 2 (1000, 3), 4 (1500, 4), 8 (2500, 6), 12 (3500, 8) |
+| Weapons | lasers and mass drivers anywhere; a hull's own weapon in its own slot | one node for each ion cannon, missile and torpedo launcher, by size: S (600, 2), M (900, 3), L (1300, 4), XL (1800, 5) |
+| Modules | the hull's own abilities | added abilities (2500, 6), boarding craft (3000, 6) |
+
+The weapon nodes are read from the faction's weapons in the game or mod data, grouped by hardpoint `Type`, one node for
+each name the designer shows. A weapon whose ship the player cannot build yet cannot be researched.
+
+Up to 3 projects run at once, paid up front; cancelling refunds the share not worked. A day is one income cycle. A
+checkbox switches the requirement off for the campaign. Saved designs keep working; saving a design or loading a design
+code checks the research. The AI neither designs nor researches.
 
 ## Refits
 
@@ -291,8 +314,16 @@ heading. Once an arc is down, hits from that side reach the hull and hardpoints 
 2. **AI designs:** the AI never designs ships. It does fight player designs.
 3. **Battle in the worker, end to end:** the hook is in place and the sim is tested headless, but a galactic battle
    with a design hasn't been played through in the browser yet.
-4. **Mount visuals:** battery models are hull-shaped, so a generic per-faction turret set (new art) would look better.
 5. **Moving a mount:** for now it's remove and re-place.
 7. Station garrison **ships** editable (needs a rule for what a ship slot weighs). AI picking station designs.
-8. A dedicated research tree for components (see "Component research").
 6. Tuning (above). Build-limited hulls (Executor). Encyclopedia text for designs.
+
+## Fleet rosters
+
+A fourth tab lists everything the player has in space: ship, individual name, design (or Stock), planet or destination, and
+condition. Squadrons, stations and orbital structures are included; troop transports are not (`shiproster.js`).
+
+## Telling units apart
+
+A variant's icon carries a diamond in the top left corner, colored by design (six colors in turn). Hovering a unit at a
+planet adds live lines to its description: name, combat strength (less when damaged) and damage.

@@ -19,6 +19,8 @@ const flag = f => process.argv.includes(f);
 // The upstream files the ship builder hooks into (see UPSTREAM.md).
 const HOOKED = [
   'public/js/gamedata.js',
+  'public/js/icons.js',
+  'public/js/game/galacticencyclopedia.js',
   'public/js/game/sim.js',
   'public/js/game/galacticproduction.js',
   'public/js/game/galaxy.js',
@@ -40,7 +42,7 @@ const HOOKED = [
   'public/js/game/savegame.js',
   'public/js/game/spacecampaign.js'
 ];
-const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-boarding.mjs', 'test-module-graph.mjs'];
+const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-shipcode.mjs', 'test-shipresearch.mjs', 'test-shiproster.mjs', 'test-unitstatus.mjs', 'test-boarding.mjs', 'test-module-graph.mjs'];
 
 function writePatch() {
   const diff = git('diff', `${UPSTREAM}...HEAD`, '--', ...HOOKED);

@@ -102,6 +102,26 @@ const run = (w, seconds, until) => {
   assert.match(order(s).why, /Readying/);
 }
 
+// 1b. the first breach needs the shield down; later craft follow through it even once it is back up
+{
+  const s = setup();
+  dropShields(s.them);
+  order(s);
+  assert.ok(
+    run(s.w, 60, () => s.w.boarding.list[0]?.boarders > 0),
+    'the first wave is in'
+  );
+  const b = s.w.boarding.list[0];
+  s.them.shield = s.them.maxShield;
+  if (s.them.arcs) s.them.arcs.cur.splice(0, 4, ...s.them.arcs.max);
+  s.us.boardingReady = 0;
+  assert.deepEqual(order(s), {}, 'a second wave may follow');
+  assert.ok(
+    run(s.w, 60, () => b.craft.length === 4 && b.craft.every(c => c.in || c.unit.dead)),
+    'and docks'
+  );
+}
+
 // 2. capture: the ship is held still, rooms fall, it changes sides with its damage
 let capturedType;
 {

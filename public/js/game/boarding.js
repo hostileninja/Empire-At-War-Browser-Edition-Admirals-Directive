@@ -10,11 +10,11 @@ import { BOARDING_CRAFT } from './shipdesign.js';
 export const BOARDING = {
   boardableClasses: ['CAPITAL', 'SUPER'],
   launchRange: 2500, // world units between the carrier and the target
-  launchCooldown: 20, // s between wings from one carrier
+  launchCooldown: 10, // s between wings from one carrier
   craftPerLaunch: 2,
   troopsPerCraft: 10,
   craftSpeed: 220, // world units per second
-  shieldGate: 0.1, // the facing shield arc must be at or below this share
+  shieldGate: 0.1, // to cut a first breach the facing shield arc must be at or below this share
   breachTime: 6, // s from docking to troops inside
   crewPerHealth: 1 / 300, // defenders per point of maximum hull
   crewMin: 10,
@@ -42,6 +42,8 @@ export function facingShield(target, x, y) {
   return target.arcs.max[i] > 0 ? target.arcs.cur[i] / target.arcs.max[i] : 0;
 }
 
+const breached = (w, target, team) => !!w.boarding?.list.some(b => b.target === target && b.player.team === team && b.lock);
+
 // Why this ship cannot board that one, or null.
 export function boardBlock(w, launcher, target) {
   if (!launcher || launcher.dead || launcher.isSquad || !(wingsLeft(launcher) > 0)) return 'No boarding craft left';
@@ -52,7 +54,9 @@ export function boardBlock(w, launcher, target) {
   if (target.isStation || !BOARDING.boardableClasses.includes(target.sizeClass)) return 'Only capital ships can be boarded';
   if (target.hyper || target.cannotDie || gone(target)) return 'That ship cannot be boarded now';
   if (Math.hypot(target.x - launcher.x, target.y - launcher.y) > BOARDING.launchRange) return 'Too far away';
-  if (facingShield(target, launcher.x, launcher.y) > BOARDING.shieldGate) return 'Shields are up on that side';
+  // once a craft has cut in, more can follow through the breach whatever the shields do
+  if (!breached(w, target, launcher.player.team) && facingShield(target, launcher.x, launcher.y) > BOARDING.shieldGate)
+    return 'Shields are up on that side';
   return null;
 }
 
@@ -202,7 +206,7 @@ function stepOne(w, b, dt) {
         u.x += (dx / d) * move;
         u.y += (dy / d) * move;
         u.z += (t.z - u.z) * Math.min(1, dt);
-      } else if (facingShield(t, u.x, u.y) <= BOARDING.shieldGate) {
+      } else if (b.lock || facingShield(t, u.x, u.y) <= BOARDING.shieldGate) {
         c.docked = dt;
         c.dx = u.x - t.x;
         c.dy = u.y - t.y;

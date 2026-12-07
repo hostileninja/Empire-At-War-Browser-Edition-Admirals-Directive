@@ -1,3 +1,4 @@
+import { markedIcon } from './shipicons.js';
 // Ship builder: turns a player's design (a base hull plus a component in each slot) into ordinary game types.
 // A design becomes a variant of its hull (`parent` = the hull type), and each filled slot becomes a variant of the
 // chosen component's template hardpoint that keeps the slot's own model, bones and fire arc. Once registered, the
@@ -84,7 +85,7 @@ export function componentTonnage(h) {
 
 // Components with identical behavior (the same gun mounted left and right) collapse into one catalog entry.
 export const componentKey = h => signature(h);
-const signature = h =>
+export const signature = h =>
   [
     'Type',
     'Fire_Projectile_Type',
@@ -183,7 +184,7 @@ export function componentCatalog(faction, player = null) {
 // ---- Player-placed mounts ----
 // A mount is a weapon the player put anywhere on the hull: { p: [x, y, z] in model space, yaw, pitch (degrees, the
 // direction its fire arc is centered on), arc (degrees, 30–360), component: hardpoint name }.
-// It has no turret model in v1 (muzzle only). It costs the weapon's tonnage scaled by its arc, plus a fixed overhead
+// It adds nothing to the model: no turret, only where the shots come from. It costs the weapon's tonnage scaled by its arc, plus a fixed overhead
 // per mount, so many tiny guns don't beat a few real batteries.
 export const MAX_MOUNTS = 12;
 export const MIN_ARC = 30;
@@ -431,26 +432,6 @@ function factionHas(owner, h) {
 export const fits = (component, slot) => !slot.locked && SIZE_ORDER.indexOf(component.size ?? 'S') <= SIZE_ORDER.indexOf(slot.size);
 
 // Price, build time and tonnage of a design. A stock loadout reproduces the stock ship's price and time exactly.
-// The model a placed mount shows: the weapon's own battery (Model_To_Attach of its stock hardpoint), and the scale
-// that keeps it its real size on this hull (stock models are built for their own ship's Scale_Factor).
-const sourceHulls = new Map();
-export function mountLook(component, hull) {
-  const model = component?.str('Model_To_Attach') || '';
-  if (!model) return { model: '', scale: 1 };
-  if (!sourceHulls.has(component.name)) {
-    let src = null;
-    for (const t of db.types.values())
-      if (t.str('Space_Model_Name') && t.list('HardPoints').some(n => up(n) === up(component.name))) {
-        src = t;
-        if (isDesignableHull(t)) break;
-      }
-    sourceHulls.set(component.name, src);
-  }
-  const src = sourceHulls.get(component.name);
-  const scale = src ? src.num('Scale_Factor', 1) / Math.max(1e-6, hull.num('Scale_Factor', 1)) : 1;
-  return { model, scale: Math.round(scale * 1000) / 1000 };
-}
-
 // ---- Ability modules ----
 // A ship's activated abilities are Unit_Ability nodes (in Unit_Abilities_Data), some naming a spec node in Abilities
 // (GUI_Activated_Ability_Name). A design may set `abilities: [key]` (omitted = the hull's own), each key
@@ -789,19 +770,9 @@ export function buildDesignTypes(design) {
     setProp(h, 'Fire_Bone_B', bone);
     setProp(h, 'Fire_Cone_Width', m.arc ?? 180);
     setProp(h, 'Fire_Cone_Height', m.arcUp ?? 90);
-    // The weapon's own battery model goes on the mount (a muzzle alone if it never had one), scaled from the ship it
-    // was made for to this hull so it keeps its real size. Its turret and barrel bones live in that model.
-    const look = mountLook(component, s.hull);
-    if (look.model) {
-      setProp(h, 'Model_To_Attach', look.model);
-      for (const k of ['Turret_Bone_Name', 'Barrel_Bone_Name']) {
-        const v = component.raw(k);
-        if (v?.length) setProp(h, k, v);
-      }
-    }
     hardpoints.push(h);
     names.push(h.name);
-    bones.push({ name: bone, p: m.p.map(Number), yaw: +m.yaw || 0, pitch: +m.pitch || 0, ...(look.scale !== 1 ? { s: look.scale } : {}) });
+    bones.push({ name: bone, p: m.p.map(Number), yaw: +m.yaw || 0, pitch: +m.pitch || 0 });
   });
   // Armor toughens every hardpoint: the generated ones directly, the stock ones the design reuses through a variant.
   const armorF = systemFactor('armor', s.systems.armor);
@@ -842,6 +813,8 @@ export function buildDesignTypes(design) {
   setProp(t, 'Build_Time_Seconds', s.time);
   setProp(t, 'Text_ID', designTextId(design));
   setProp(t, 'Ship_Design_Id', design.id);
+  const icon = markedIcon(s.hull.str('Icon_Name'), design.id);
+  if (icon) setProp(t, 'Icon_Name', icon);
   if (s.hangar.wings > 0) setProp(t, 'Boarding_Craft', s.hangar.wings);
   if (design.hangar !== undefined || design.hangarSize !== undefined) {
     // The design's complement on tier 0, every higher tier blanked so the stock one never comes back with tech.

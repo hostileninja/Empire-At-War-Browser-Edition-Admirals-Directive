@@ -136,7 +136,7 @@ export class GalacticEncyclopedia {
       }
     );
   }
-  async showType(type, droid = true, cost) {
+  async showType(type, droid = true, cost, status = []) {
     // A type with no name text and no description has nothing to show (mods hide helper objects this way, such as the
     // Thrawns Revenge popup activator), so no popup instead of one titled with the internal type name.
     if (!type.str('Text_ID').trim() && !type.list('Encyclopedia_Text').some(id => id.trim())) {
@@ -204,6 +204,7 @@ export class GalacticEncyclopedia {
       }
     }
     items.push(this.image('e_line.tga', width / 2 - padding, 0, { end: true }));
+    for (const line of status) items.push(...this.text(line, 'ENCYCLOPEDIA_TEXT', { tint: [255, 215, 56, 255] })); // ship builder
     for (const id of [...type.list('Encyclopedia_Text'), ...type.list('Hero_Ability')]) items.push(...this.text(db.t(id)));
     const groups = [type.list('Encyclopedia_Good_Against'), type.list('Encyclopedia_Vulnerable_To')];
     if (groups.some(g => g.length)) {

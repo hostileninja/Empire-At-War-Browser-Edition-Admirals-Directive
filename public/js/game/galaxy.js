@@ -430,7 +430,8 @@ export function snapshotGalaxy(g) {
       ...(p.blackMarketTutorial ? { blackMarketTutorial: true } : {}),
       ...(p.sabotageTutorial ? { sabotageTutorial: true } : {}),
       corruptionMissions: (p.corruptionMissions || Array(8).fill(0)).slice(),
-      ...(p.designs?.length ? { designs: structuredClone(p.designs) } : {})
+      ...(p.designs?.length ? { designs: structuredClone(p.designs) } : {}),
+      ...(p.research ? { research: structuredClone(p.research) } : {}) // ship builder research
     })),
     planets: g.planets.map(p => ({
       owner: p.owner,
@@ -577,6 +578,7 @@ export function applyGalaxy(g, s) {
     const player = g.players.find(p => p.faction === saved.faction);
     if (player) {
       player.designs = structuredClone(saved.designs || []);
+      player.research = saved.research && structuredClone(saved.research); // ship builder research
       registerDesigns(player.designs);
       if (Object.hasOwn(saved, 'ai')) player.ai = saved.ai;
       player.lastSpaceDefense = saved.lastSpaceDefense ?? undefined;

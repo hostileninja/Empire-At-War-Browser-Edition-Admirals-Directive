@@ -1,3 +1,4 @@
+import { withBoardingTest } from './boardingtest.js'; // boarding test ship
 import { db, factionColor } from '../gamedata.js';
 import { iconUrl } from '../icons.js';
 import { contentNow } from '../content.js';
@@ -78,7 +79,7 @@ export async function openInstantBattle({ maps, factions, audio, cancel, start, 
     color: null,
     ...extra
   });
-  const rosterOf = p => instantRoster(p.faction);
+  const rosterOf = p => withBoardingTest(p.faction, instantRoster(p.faction)); // boarding test ship
   const mine = p => (net ? p.kind === 'human' && p.peer === myId() : p.kind === 'you');
   const canEdit = p => (!net ? true : host ? mine(p) || p.kind !== 'human' : mine(p));
   const prune = p => {

@@ -1,6 +1,8 @@
+import { unitStatus } from './unitstatus.js'; // ship builder hover details
 import { joinCaptured } from './boardinggalaxy.js'; // boarding actions
 import { conditionField, applyBattleConditions, stepRepairs } from './shipcondition.js'; // ship builder: persistent damage
 import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
+import { stepResearch } from './shipresearch.js'; // ship builder research
 import { expansion } from '../edition.js';
 import { topUpGalacticCredits, battlePopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
 import { refreshModEffects } from '../d3d9/material.js';
@@ -2349,7 +2351,8 @@ export class GalacticGame {
       shown = view?.slot.record;
     if (shown && !view.slot.el.hidden && this.overview && !this.overview.root.hidden) {
       const type = shown.carries || shown.type;
-      tips.hover({ id: 'overview:' + view.slot.name, key: 'overview:' + type.name, show: () => encyclopedia.showType(type, false) });
+      const status = unitStatus(this.galaxy, shown); // ship builder: strength and damage, live
+      tips.hover({ id: 'overview:' + view.slot.name, key: 'overview:' + type.name + status.join(), show: () => encyclopedia.showType(type, false, undefined, status) });
       return;
     }
     const idle = this.mouse.in !== false && !this.dragFleet && this.dragGround === undefined,
@@ -4337,6 +4340,7 @@ export class GalacticGame {
       {
         const payments = stepIncome(this.galaxy, dt);
         stepRepairs(this.galaxy, this); // ship builder: daily repairs; the AI pulls badly damaged fleets back
+        stepResearch(this.galaxy, this); // ship builder research
         if (this.galaxy.cheatFlags) topUpGalacticCredits(this.galaxy);
         this.ai?.income(payments);
         stepCorruption(this);

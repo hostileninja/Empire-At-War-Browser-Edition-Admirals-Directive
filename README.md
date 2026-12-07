@@ -1,5 +1,8 @@
 # Empire at War: Browser Edition - Braeden's Mod
 
+<img width="1730" height="909" alt="EAWModLogo" src="https://github.com/user-attachments/assets/e29e7778-ec11-4b2c-9b98-dd14cb9c8bb1" />
+
+
 A mod of [Glenn332's Empire at War: Browser Edition](https://github.com/Glenn332/Empire-At-War-Browser-Edition),
 which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine in your browser. This version adds a
 ship builder and makes individual ships matter in galactic conquest. It is published with the original author's

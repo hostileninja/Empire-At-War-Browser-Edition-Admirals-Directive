@@ -22,6 +22,8 @@ git merge upstream/main
 node tools/test-shipdesign.mjs && node tools/test-shipdesign-battle.mjs && node tools/test-shipdesign-galaxy.mjs && node tools/test-module-graph.mjs
 ```
 
+`README.md` and the description in `package.json` are the mod's own. If a merge conflicts there, keep ours.
+
 ## Why conflicts are rare
 
 Almost everything is in **new files** that upstream never touches:

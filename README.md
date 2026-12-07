@@ -1,55 +1,47 @@
-<p align="center">
-  <img src="https://playeaw.com/icons/share.jpg" alt="Star Wars: Empire at War - Browser Edition" width="800">
-</p>
+# Empire at War: Browser Edition - Braeden's Mod
 
-<p align="center">
-  <b><a href="https://playeaw.com">Play now at playeaw.com</a></b>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Glenn332/Empire-At-War-Browser-Edition/releases/latest/download/EmpireAtWarBrowserEdition-setup.exe">Windows app</a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/Glenn332/Empire-At-War-Browser-Edition/blob/main/progression.md">Progress</a>
-  &nbsp;·&nbsp;
-  <a href="https://discord.gg/KMv48XHfQe">Discord</a>
-</p>
+A mod of [Glenn332's Empire at War: Browser Edition](https://github.com/Glenn332/Empire-At-War-Browser-Edition),
+which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine in your browser. This version adds a
+ship builder and makes individual ships matter in galactic conquest. It is published with the original author's
+permission.
 
-<p align="center">
-  <a href="https://ko-fi.com/Z4S429CUIG"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a>
-  <a href="https://discord.gg/KMv48XHfQe"><img src="public/icons/discord-button.svg" alt="Join our Discord"></a>
-</p>
+## What this mod adds
 
-# Empire at War: Browser Edition
+- **Ship designer:** in galactic conquest, build your own variants of ships and space stations. Swap weapons, place
+  new gun mounts, change the fighter hangar, shields, armor, engines and abilities, all within a tonnage budget.
+- **Designer research and refits:** unlock designer options with a research tree, and refit ships you already own.
+- **Design codes:** share a design as a single line of text.
+- **Persistent ship damage:** damaged ships stay damaged between battles until they are repaired.
+- **Named ships with experience:** ships earn ranks, and you choose which one arrives as reinforcement.
+- **Fleet rosters:** one list of everything you have in space.
+- **Directional shields:** shielded ships have separate fore, aft, port and starboard shields.
+- **Boarding actions:** board and capture enemy capital ships. First phase, for the human player only.
+- **Ship stats:** ship descriptions show hull, shields, weapons and fighters as numbers.
 
-*Star Wars: Empire at War* came out in 2006, and *Forces of Corruption* followed it. Nearly twenty years on, people
-still play them, and the modding community keeps them alive with huge total-conversion mods. The original engine has
-not kept up. It is 32-bit and single-threaded, and it was built for the hardware of its day. Large mod battles can
-bring a modern PC to its knees.
+The ship designer works in single-player galactic conquest only, and the computer does not design ships. Details are in
+[the ship builder notes](docs/shipbuilder/DESIGN.md) and [the boarding notes](docs/boarding/DESIGN.md).
 
-This project brings the game back on a new engine that runs in your browser. It reads your own copy of the game, so
-you get the same units, maps, models, sounds, scripts and AI, and it is built to keep big battles running smoothly.
+## How to play it
 
-## Where to play
+The mod is on the `shipbuilder` branch. [playeaw.com](https://playeaw.com) and the original's Windows app run the
+original game **without** these additions, so run this one on your own computer. You need
+[Git](https://git-scm.com), [Node.js](https://nodejs.org) and your own copy of *Star Wars: Empire at War - Gold Pack*.
 
-- **In the browser:** go to [playeaw.com](https://playeaw.com). Use Chrome, Edge, Brave or Firefox on a computer.
-- **As a Windows app:** [download the installer](https://github.com/Glenn332/Empire-At-War-Browser-Edition/releases/latest/download/EmpireAtWarBrowserEdition-setup.exe).
-  The app finds your Steam install and your Workshop mods by itself, and it updates itself.
+```bash
+git clone -b shipbuilder https://github.com/hostileninja/Empire-At-War-Browser-Edition-Braeden-s-Mod.git
+cd Empire-At-War-Browser-Edition-Braeden-s-Mod
+npm install
+npm start
+```
 
-You need your own copy of *Star Wars: Empire at War - Gold Pack* (the base game and *Forces of Corruption*), for
-example from Steam. Nothing of the game is hosted or shipped here. On first start, you point the game at your
-installed game folder. You can also import the folder once as a single archive, which works in every browser and
-lets you play offline afterwards. The start page walks you through both options.
+Then open http://localhost:8377/. The server reads the game from a `Star Wars Empire at War` folder next to this one,
+or from `SWR_GAME=<path>`. Nothing of the game is hosted or shipped here.
 
-## What you can play
+## The base game
 
-- **Space skirmish:** the original maps, factions, units, heroes, abilities and HUD, against the computer or
-  friends.
-- **Land skirmish:** ground battles with reinforcement points, buildings, garrisons and turrets.
-- **Galactic conquest:** the campaigns and the galaxy map, with invasions that lead into real space and land
-  battles. This mode is still in progress.
-- **Multiplayer:** internet and LAN games through the original lobby screens, including saving a multiplayer game.
-- **Mods:** Steam Workshop and local mods load the way the original loads them, and you can stack several in your
-  own order. Fixes are made in the engine, never for one particular mod.
-
-[progression.md](progression.md) shows exactly what is finished, what is partial and what is still missing.
+Everything below comes from the original project: space and land skirmish, galactic conquest, multiplayer and mods.
+[progression.md](progression.md) shows what is finished, partial and missing. If you enjoy it, support its author on
+[Ko-fi](https://ko-fi.com/Z4S429CUIG) or join the [original's Discord](https://discord.gg/KMv48XHfQe).
 
 ## Built for big battles
 
@@ -125,24 +117,14 @@ The code lives in a few places:
 
 ## Use of AI
 
-This project is AI-assisted. I use AI to:
-
-- study how the original engine behaves, which is where it helps the most,
-- write functions, from editor autocomplete to fully generated functions,
-- write most of the automated tests,
-- write git commit messages.
-
-Implementation is done with Anthropic's Claude models and testing with OpenAI's GPT models.
-
-I inspect and test every generated function myself, and everything that ships is my responsibility. Game behaviour
-is checked by hand against the original game and against the mods people have sent me, and automated tests guard
-against regressions.
-
-The project has no generated assets. Every model, texture, sound and voice line comes from your own copy of the game.
+The additions in this mod were written with Anthropic's Claude. The original project is also AI-assisted; see
+[its README](https://github.com/Glenn332/Empire-At-War-Browser-Edition#use-of-ai). The project has no generated assets:
+every model, texture, sound and voice line comes from your own copy of the game.
 
 ## License
 
-Copyright (C) 2026 Glenn332
+Copyright (C) 2026 Glenn332 (original engine)  
+Modifications copyright (C) 2026 hostileninja, made in December 2026
 
 The engine's code is free software: you can redistribute it and/or modify it under the terms of the GNU General
 Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option)

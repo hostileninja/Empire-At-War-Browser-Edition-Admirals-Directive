@@ -17,6 +17,12 @@ assert.deepEqual(unitStatus(g, wing[0]), ['Combat strength: 100/100 (2 units tog
 wing[1].cond = { hull: 0.5 };
 assert.deepEqual(unitStatus(g, wing[0]), ['Combat strength: 75/100 (2 units together)', '1 damaged, worst hull 50%']);
 
+const pair = [
+  { type: isd, unitName: 'Avenger', xp: 120 },
+  { type: isd, unitName: 'Tyrant' }
+];
+assert.equal(unitStatus({ fleets: [{ units: pair }], planets: [] }, pair[0])[0], 'Ships: Avenger ★, Tyrant');
+
 const data = new Uint8ClampedArray(52 * 52 * 4);
 paintMark(data, 52, 52, 52, [1, 2, 3]);
 const at = (x, y) => [...data.subarray((y * 52 + x) * 4, (y * 52 + x) * 4 + 4)];

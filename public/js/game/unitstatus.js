@@ -1,10 +1,11 @@
 // Ship builder: the live lines under a unit's description when you hover over it at a planet: its combat strength and
 // condition as they are now. The tooltip rebuilds whenever these lines change.
 import { conditionOf } from './shipcondition.js';
-import { earnsXp, rankOf, rankName, progress, RANKS } from './shipxp.js';
+import { earnsXp, rankOf, rankName, progress, stars, RANKS } from './shipxp.js';
 
 const typeOf = u => u.carries || u.type;
 const percent = v => Math.round(v * 100);
+const MAX_NAMES = 12;
 
 // The units the hovered icon stands for: those of its type in the same fleet or garrison.
 export function stackOf(g, record) {
@@ -46,7 +47,15 @@ export function unitStatus(g, record) {
     const lost = destroyed(record);
     if (damaged.length)
       lines.push(`Damaged: hull at ${percent(conditionOf(record))}%${lost ? `, ${lost} hardpoint${lost > 1 ? 's' : ''} destroyed` : ''}`);
-  } else if (damaged.length)
+  } else {
+    // a stack: whose ships these are, with their rank stars
+    const names = units.filter(x => x.unitName).map(x => `${x.unitName} ${stars(x.xp)}`.trim());
+    if (names.length)
+      lines.unshift(
+        `Ships: ${names.slice(0, MAX_NAMES).join(', ')}${names.length > MAX_NAMES ? ` and ${names.length - MAX_NAMES} more` : ''}`
+      );
+  }
+  if (units.length > 1 && damaged.length)
     lines.push(`${damaged.length} damaged, worst hull ${percent(Math.min(...damaged.map(conditionOf)))}%`);
   return lines;
 }

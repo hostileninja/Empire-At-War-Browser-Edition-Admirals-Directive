@@ -168,7 +168,9 @@ export function execute(world, player, cmd) {
       if (!type) return {};
       const x = clampX(cmd.x),
         y = clampY(cmd.y);
+      world.wantedShip = cmd.ship ?? null; // ship builder: the ship picked from the list
       const why = world.deployReinforcement(player, type, x, y, num(cmd.h));
+      world.wantedShip = null; // ship builder
       return why ? { why } : {};
     }
     case 'special': {

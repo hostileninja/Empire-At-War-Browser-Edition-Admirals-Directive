@@ -327,3 +327,9 @@ condition. Squadrons, stations and orbital structures are included; troop transp
 
 A variant's icon carries a diamond in the top left corner, colored by design (six colors in turn). Hovering a unit at a
 planet adds live lines to its description: name, combat strength (less when damaged) and damage.
+
+## Choosing a ship
+
+In a campaign space battle the reinforcement menu keeps one entry per type. Right-click it to list those ships with name,
+strength and damage, and pick one to place; a plain click brings the strongest. Ships without a listed name are numbered
+by hull, and Fleet rosters can rename any of your ships. Single player only.

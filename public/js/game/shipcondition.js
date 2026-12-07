@@ -105,16 +105,32 @@ export function battleConditions(book, w = null) {
   return out;
 }
 
-// A reinforcement arrives from the reserve: it starts with the condition of the galaxy ship it stands for — the
-// last not-yet-called waiting ship of its type, the one battleResult pairs it with when it is the only one called.
+// What the battle's saved reserve list must keep of a ship. The battle thread starts from that list.
+export const reserveFields = u => ({
+  ...conditionField(u),
+  ...(u.unitName ? { unitName: u.unitName } : {}),
+  ...(u.eid !== undefined ? { eid: u.eid, arrival: u.arrival } : {})
+});
+
+// How strong a ship is now, and the order the reserve gives its ships up in: strongest first.
+export const shipStrength = u => Math.round((u.type?.num?.('AI_Combat_Power', 0) || 0) * conditionOf(u));
+export const byStrength = (a, b) => shipStrength(b) - shipStrength(a) || conditionOf(b) - conditionOf(a);
+
+// A reinforcement arrives from the reserve: it is the ship the player picked (w.wantedShip), else the strongest of its
+// type, and starts with that ship's condition. Returns the galaxy ship's id.
+//
+// The battle result pairs reserve ships with arrivals by type and order (the first of a type are taken to be still in
+// reserve, the rest match the arrivals as they were called), so the list is put in that order here.
 export function conditionReinforcement(book, w, e, team) {
-  if (!book || !e || e.isSquad || e.fighters) return;
-  const used = (book.conditionUsed ||= new Set());
-  const list = (book.waiting || []).filter(u => u.team === team && u.type && u.type.name === e.type.name && !used.has(u.gid));
-  const u = list[list.length - 1];
-  if (!u) return;
-  used.add(u.gid);
+  if (!book || !e || e.isSquad || e.fighters) return null;
+  const left = (book.waiting || []).filter(u => u.team === team && u.type && u.type.name === e.type.name && u.eid === undefined);
+  const u = left.find(x => x.gid === w.wantedShip) || left.sort(byStrength)[0];
+  if (!u) return null;
+  u.eid = e.id ?? null;
+  u.arrival = 1 + Math.max(0, ...book.waiting.map(x => x.arrival || 0));
+  book.waiting.sort((a, b) => (a.arrival || 0) - (b.arrival || 0));
   applyCondition(w, e, u.cond);
+  return u.gid;
 }
 
 // The galaxy takes the result: before it drops the dead, while battle ids ("fleet:unit") still match its fleets.

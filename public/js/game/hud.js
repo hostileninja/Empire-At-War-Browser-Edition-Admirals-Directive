@@ -1,3 +1,4 @@
+import { chosenShipSlot } from './shipchoice.js'; // ship builder
 import { FAST_FORWARD } from './galacticspeed.js';
 import { db, loadFileList } from '../gamedata.js';
 import { fetchText, fetchBinary } from '../vfs.js';
@@ -2259,6 +2260,7 @@ export class CommandBar {
       s.style.setProperty('--over', css(iconAdditiveUrl('i_button_unit_frame_select.tga')));
       s.innerHTML = `<span>${n > 1 ? n : ''}</span>`;
       s.onmouseenter = () => this.tipOn('rein' + i, t);
+      chosenShipSlot(this.ui, s, t); // ship builder: right-click to choose the ship
       if (full(t)) {
         // The slot's Disabled_Texture_Name is drawn over the icon, as the original does.
         const slot = `r_${String(r).padStart(2, '0')}${String(c).padStart(2, '0')}`;

@@ -1,3 +1,4 @@
+import { numberShips } from './shipnames.js'; // ship builder
 import { unitStatus } from './unitstatus.js'; // ship builder hover details
 import { joinCaptured } from './boardinggalaxy.js'; // boarding actions
 import { conditionField, applyBattleConditions, stepRepairs } from './shipcondition.js'; // ship builder: persistent damage
@@ -4341,6 +4342,7 @@ export class GalacticGame {
         const payments = stepIncome(this.galaxy, dt);
         stepRepairs(this.galaxy, this); // ship builder: daily repairs; the AI pulls badly damaged fleets back
         stepResearch(this.galaxy, this); // ship builder research
+        if (!this.net) numberShips(this.galaxy, this.me); // ship builder: tell your ships apart
         if (this.galaxy.cheatFlags) topUpGalacticCredits(this.galaxy);
         this.ai?.income(payments);
         stepCorruption(this);

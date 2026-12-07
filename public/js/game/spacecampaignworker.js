@@ -162,7 +162,8 @@ export async function campaignBattle(game, m, refs, thing, events) {
       team = data.player.team.id;
     if (!called.has(team)) called.set(team, []);
     called.get(team).push(data.entity);
-    conditionReinforcement(game.campaignBook, w, data.entity, team); // ship builder: reinforcements keep their damage
+    const ship = conditionReinforcement(game.campaignBook, w, data.entity, team); // ship builder: which ship arrived, with its damage
+    if (ship) events.push(['ui', 'shipArrived', [plain(data.entity), ship]]); // ship builder
   };
   await installTacticalBattle(game);
   // Tactical superweapons: the targets are map objects (scenery on the page), in map order on both sides.

@@ -12,6 +12,7 @@ import { encodeDesign, decodeDesign, codeBlock } from './shipcode.js';
 import { refitCandidates, queueRefit, REFIT_LABOR_SHARE } from './shiprefit.js';
 import { payAsYouGo } from './galacticproduction.js';
 import { fleetRoster } from './shiproster.js';
+import { numberShips, renameShip, isShip, MAX_NAME } from './shipnames.js';
 import { conditionColor } from './shipcondition.js';
 
 const up = s => String(s || '').toUpperCase();
@@ -248,6 +249,13 @@ export class ShipBuilderPanel {
       // The galaxy's hotkeys must not fire while the designer is open (typing a name, for one). Default actions such
       // as typing into the name field still happen.
       e.stopPropagation();
+      const box = e.target.dataset?.shipName !== undefined ? e.target : null;
+      if (box && (e.key === 'Enter' || e.key === 'Escape')) {
+        e.preventDefault();
+        if (e.key === 'Escape') box.value = box.defaultValue;
+        box.blur(); // keeps the name
+        return;
+      }
       if (e.key === 'Escape') {
         e.stopPropagation();
         if (this.armed) this.arm(null);
@@ -371,7 +379,9 @@ export class ShipBuilderPanel {
 
   // Everything the player has in space.
   renderRoster() {
+    numberShips(this.galaxy, this.player.faction);
     const rows = fleetRoster(this.galaxy, this.player.faction);
+    const renamable = r => isShip(r.record) && (this.galaxy.fleets || []).some(f => f.units.includes(r.record));
     const condition = r => {
       const color = conditionColor(r.hull) || (r.lost ? '#f2c744' : null);
       const lost = r.lost ? `, ${r.lost} hardpoint${r.lost > 1 ? 's' : ''} destroyed` : '';
@@ -380,9 +390,23 @@ export class ShipBuilderPanel {
     this.root.querySelector('[data-roster]').innerHTML = rows.length
       ? `<p style="color:var(--dim);margin-top:0">${rows.length} ${rows.length === 1 ? 'unit' : 'units'} in space: ships, squadrons, stations and orbital structures.</p>
         <table><thead><tr><th>Ship</th><th>Name</th><th>Design</th><th>Location</th><th>Condition</th></tr></thead><tbody>${rows
-          .map(r => `<tr><td>${esc(r.ship)}</td><td>${esc(r.name || '—')}</td><td>${esc(r.design || 'Stock')}</td><td>${esc(r.location)}</td><td>${condition(r)}</td></tr>`)
+          .map(r => `<tr><td>${esc(r.ship)}</td><td>${esc(r.name || '—')}${renamable(r) ? ` <button data-rename="${rows.indexOf(r)}" aria-label="Rename ${esc(r.name || r.ship)}" title="Rename">✎</button>` : ''}</td><td>${esc(r.design || 'Stock')}</td><td>${esc(r.location)}</td><td>${condition(r)}</td></tr>`)
           .join('')}</tbody></table>`
       : '<p>You have no units in space.</p>';
+    for (const b of this.root.querySelectorAll('[data-rename]')) b.onclick = () => this.renameRow(rows[+b.dataset.rename], b.parentElement);
+  }
+
+  renameRow(row, cell) {
+    const input = Object.assign(document.createElement('input'), { defaultValue: row.name, maxLength: MAX_NAME });
+    input.setAttribute('aria-label', 'Ship name');
+    input.dataset.shipName = '';
+    input.onblur = () => {
+      if (input.value !== row.name) renameShip(this.player, row.record, input.value);
+      this.renderRoster();
+    };
+    cell.replaceChildren(input);
+    input.focus();
+    input.select();
   }
 
   // Ships in orbit of your shipyards that can become another variant of their hull: the stock ship or a design.

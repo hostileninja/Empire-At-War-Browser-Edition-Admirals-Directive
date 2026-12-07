@@ -29,6 +29,7 @@ export function fleetRoster(g, faction) {
       name: record.unitName || '',
       design: hull === type ? '' : label(type),
       location,
+      record,
       hull: conditionOf(record),
       lost: record.cond?.hp?.filter(x => !(x > 0)).length || 0
     });

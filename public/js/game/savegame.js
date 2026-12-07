@@ -1,3 +1,4 @@
+import { reserveFields } from './shipcondition.js'; // ship builder
 import { boardingSave, boardingRestore } from './boarding.js'; // boarding actions
 import { db } from '../gamedata.js';
 import { buildListFor, spaceHealthMultiplier } from './sim.js';
@@ -89,6 +90,7 @@ function spaceCampaign(game, ref) {
         gid: u.gid,
         type: u.type.name,
         team: u.team,
+        ...reserveFields(u), // ship builder: damage, name and whether it has arrived
         ...(u.companyType ? { companyType: u.companyType.name || u.companyType } : {})
       })),
       absent: book.absent.slice(),

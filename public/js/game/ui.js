@@ -1,3 +1,4 @@
+import { chosenShip } from './shipchoice.js'; // ship builder
 import { boardingHud } from './boardinghud.js'; // boarding actions
 import { drawShieldArcs } from './shieldhud.js'; // ship builder: directional shields
 import { FAST_FORWARD } from './galacticspeed.js';
@@ -1131,7 +1132,7 @@ export class UI {
     let r = null;
     for (let i = 0; i < pl.list.length; i++) {
       const p = pl.at[i];
-      r = this.game.command({ c: 'reinforce', type: pl.list[i].name, x: p.x, y: p.y, h: pl.face });
+      r = this.game.command({ c: 'reinforce', type: pl.list[i].name, x: p.x, y: p.y, h: pl.face, ...chosenShip(this, pl.list[i]) });
       if (r && r.why) return;
     }
     const one = pl.list.length === 1 && pl.list[0],

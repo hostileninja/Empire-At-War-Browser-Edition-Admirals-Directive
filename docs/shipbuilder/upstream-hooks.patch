@@ -216,10 +216,15 @@ index 17e521b..09af905 100644
      const player = this.game.galaxy.players.find(p => key(p.faction) === key(defender));
      if (player) player[space ? 'lastSpaceDefense' : 'lastGroundDefense'] = this.game.galaxy.time;
 diff --git a/public/js/game/galacticencyclopedia.js b/public/js/game/galacticencyclopedia.js
-index e1a22ef..6f53604 100644
+index e1a22ef..2a35aba 100644
 --- a/public/js/game/galacticencyclopedia.js
 +++ b/public/js/game/galacticencyclopedia.js
-@@ -136,7 +136,7 @@ export class GalacticEncyclopedia {
+@@ -1,3 +1,4 @@
++import { shipStats } from './shipstats.js'; // ship builder
+ import { db } from '../gamedata.js';
+ import { fontFamily } from '../fonts.js';
+ import { componentFont, loadComponentFont, paintNativeText } from '../nativefont.js';
+@@ -136,7 +137,7 @@ export class GalacticEncyclopedia {
        }
      );
    }
@@ -228,14 +233,18 @@ index e1a22ef..6f53604 100644
      // A type with no name text and no description has nothing to show (mods hide helper objects this way, such as the
      // Thrawns Revenge popup activator), so no popup instead of one titled with the internal type name.
      if (!type.str('Text_ID').trim() && !type.list('Encyclopedia_Text').some(id => id.trim())) {
-@@ -204,6 +204,7 @@ export class GalacticEncyclopedia {
+@@ -204,7 +205,10 @@ export class GalacticEncyclopedia {
        }
      }
      items.push(this.image('e_line.tga', width / 2 - padding, 0, { end: true }));
+-    for (const id of [...type.list('Encyclopedia_Text'), ...type.list('Hero_Ability')]) items.push(...this.text(db.t(id)));
 +    for (const line of status) items.push(...this.text(line, 'ENCYCLOPEDIA_TEXT', { tint: [255, 215, 56, 255] })); // ship builder
-     for (const id of [...type.list('Encyclopedia_Text'), ...type.list('Hero_Ability')]) items.push(...this.text(db.t(id)));
++    const stats = shipStats(type, this.game?.galaxy?.players.find(p => p.faction === this.game.me)?.tech); // ship builder: ships show their numbers
++    for (const line of stats || []) items.push(...this.text(line));
++    for (const id of [...(stats ? [] : type.list('Encyclopedia_Text')), ...type.list('Hero_Ability')]) items.push(...this.text(db.t(id)));
      const groups = [type.list('Encyclopedia_Good_Against'), type.list('Encyclopedia_Vulnerable_To')];
      if (groups.some(g => g.length)) {
+       items.push(this.image('e_line2.tga', Math.trunc(width / 2 - padding) - padding, 0, { end: true }));
 diff --git a/public/js/game/galactichud.js b/public/js/game/galactichud.js
 index 7f9813d..c12c8d5 100644
 --- a/public/js/game/galactichud.js
@@ -453,15 +462,32 @@ index 76eff39..ceffe3a 100644
        player.lastSpaceDefense = saved.lastSpaceDefense ?? undefined;
        player.lastGroundDefense = saved.lastGroundDefense ?? undefined;
 diff --git a/public/js/game/hud.js b/public/js/game/hud.js
-index 19e504d..b57ed9e 100644
+index 19e504d..aaabb06 100644
 --- a/public/js/game/hud.js
 +++ b/public/js/game/hud.js
-@@ -1,3 +1,4 @@
+@@ -1,3 +1,5 @@
++import { shipStats } from './shipstats.js'; // ship builder
 +import { chosenShipSlot } from './shipchoice.js'; // ship builder
  import { FAST_FORWARD } from './galacticspeed.js';
  import { db, loadFileList } from '../gamedata.js';
  import { fetchText, fetchBinary } from '../vfs.js';
-@@ -2259,6 +2260,7 @@ export class CommandBar {
+@@ -1398,12 +1400,14 @@ export class CommandBar {
+     const craft = db.type(type.list('Squadron_Units')[0]);
+     const name = (craft && db.t(craft.str('Text_ID'))) || db.t(src('Text_ID').str('Text_ID')) || type.name.replace(/_/g, ' ');
+     const cls = db.t(src('Encyclopedia_Unit_Class').str('Encyclopedia_Unit_Class'));
+-    const text = src('Encyclopedia_Text')
++    const stats = shipStats(type, (builder?.player ?? this.ui?.game?.human)?.techLevel); // ship builder: ships show their numbers
++    let text = src('Encyclopedia_Text')
+       .list('Encyclopedia_Text')
+       .map(id => db.text.get(id.toUpperCase()))
+       .filter(s => s !== undefined)
+       .join('\n')
+       .replace(/\\n/g, '\n');
++    if (stats) text = stats.join('\n'); // ship builder
+     const icons = k =>
+       src(k)
+         .list(k)
+@@ -2259,6 +2263,7 @@ export class CommandBar {
        s.style.setProperty('--over', css(iconAdditiveUrl('i_button_unit_frame_select.tga')));
        s.innerHTML = `<span>${n > 1 ? n : ''}</span>`;
        s.onmouseenter = () => this.tipOn('rein' + i, t);

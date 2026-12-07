@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="48" viewBox="0 0 220 48" role="img" aria-label="Play Now">
+  <rect x="1" y="1" width="218" height="46" rx="8" fill="#30d5c8" stroke="#7ff5e8" stroke-width="2"/>
+  <path d="M52 15 L70 24 L52 33 Z" fill="#010307"/>
+  <text x="84" y="31" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="2" fill="#010307">PLAY NOW</text>
+</svg>

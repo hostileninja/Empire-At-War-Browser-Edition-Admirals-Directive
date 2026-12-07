@@ -2,7 +2,7 @@
 
 <img width="1730" height="909" alt="EAWModLogo" src="https://github.com/user-attachments/assets/e29e7778-ec11-4b2c-9b98-dd14cb9c8bb1" />
 
-https://hostileninja.github.io/Empire-At-War-Browser-Edition-Braeden-s-Mod/?v=2
+<a href="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Braeden-s-Mod/"><img src="docs/play-now.svg" alt="Play Now" height="48"></a>
 
 A mod of [Glenn332's Empire at War: Browser Edition](https://github.com/Glenn332/Empire-At-War-Browser-Edition),
 which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine in your browser. This version adds a

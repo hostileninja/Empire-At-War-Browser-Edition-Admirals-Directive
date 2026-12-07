@@ -553,6 +553,58 @@ index 19e504d..aaabb06 100644
        if (full(t)) {
          // The slot's Disabled_Texture_Name is drawn over the icon, as the original does.
          const slot = `r_${String(r).padStart(2, '0')}${String(c).padStart(2, '0')}`;
+diff --git a/public/js/game/pathcore.js b/public/js/game/pathcore.js
+index 75f1157..2e3d1b5 100644
+--- a/public/js/game/pathcore.js
++++ b/public/js/game/pathcore.js
+@@ -1,3 +1,4 @@
++import { wreckObstacles } from './wreckroute.js'; // wrecks
+ const MOVING = 1,
+   STILL = 2,
+   FIELD = 4;
+@@ -560,7 +561,9 @@ export class PathCore {
+     let touchedKinds = 0;
+     for (const field of hazards) if (touches(u.x, u.y, field) || touches(gx, gy, field)) touchedKinds |= kindOf(field);
+     this.avoidedFor = u;
+-    return (this.avoidedFields = touchedKinds ? hazards.filter(field => !(kindOf(field) & touchedKinds)) : hazards);
++    const avoided = touchedKinds ? hazards.filter(field => !(kindOf(field) & touchedKinds)) : hazards,
++      hulks = wreckObstacles(this.world.wreckCircles, u, reach); // wrecks
++    return (this.avoidedFields = hulks.length ? avoided.concat(hulks) : avoided);
+   }
+ 
+   // The fields that are hazards to the unit, in field order. Without a fly-through order they depend only on
+@@ -658,6 +661,7 @@ export class PathCore {
+       if (holds(u.x, u.y, field.x, field.y, field.r + q.r) || holds(gx, gy, field.x, field.y, field.r + q.r)) droppedKinds |= fieldKind(field);
+     for (const field of hazards)
+       if (!(fieldKind(field) & droppedKinds)) obstacles.push({ x: field.x, y: field.y, hard: field.r + q.r, padded: 0 });
++    for (const c of wreckObstacles(this.world.wreckCircles, u, q.r)) obstacles.push({ x: c.x, y: c.y, hard: c.r + q.r, padded: 0 }); // wrecks
+     return obstacles;
+   }
+ 
+diff --git a/public/js/game/pathfind.js b/public/js/game/pathfind.js
+index b047c71..a45370a 100644
+--- a/public/js/game/pathfind.js
++++ b/public/js/game/pathfind.js
+@@ -224,6 +224,7 @@ export class Pathfinder extends PathCore {
+       max: { x: w.max.x, y: w.max.y },
+       scell: SCELL,
+       fields: w.fields.map(f => ({ x: f.x, y: f.y, r: f.r, asteroid: !!f.asteroid, ion: !!f.ion })),
++      wrecks: w.wreckCircles || null, // wrecks
+       still: this.still.map(e => ({ id: e.o.id, x: e.x, y: e.y, dx: e.dx, dy: e.dy, ext: e.ext, layer: e.layer, structure: e.structure })),
+       tracks: this.tracking().map(r => ({
+         id: r.o.id,
+diff --git a/public/js/game/pathworker.js b/public/js/game/pathworker.js
+index 5630b52..ff8cd72 100644
+--- a/public/js/game/pathworker.js
++++ b/public/js/game/pathworker.js
+@@ -18,6 +18,7 @@ function world(m) {
+   w.min = m.min;
+   w.max = m.max;
+   w.fields = m.fields;
++  w.wreckCircles = m.wrecks; // wrecks
+   core.still.length = 0;
+   for (const l of core.cells.values()) l.length = 0;
+   for (const e of m.still) {
 diff --git a/public/js/game/planetoverview.js b/public/js/game/planetoverview.js
 index 81a339f..0013cb6 100644
 --- a/public/js/game/planetoverview.js
@@ -571,18 +623,52 @@ index 81a339f..0013cb6 100644
      if (!on) {
        if (slot.badgeEl) slot.badgeEl.hidden = true;
        return;
+diff --git a/public/js/game/render.js b/public/js/game/render.js
+index 7b6c843..8a0968d 100644
+--- a/public/js/game/render.js
++++ b/public/js/game/render.js
+@@ -1,3 +1,4 @@
++import { addWreck, removeWreck } from './wreckview.js'; // wrecks
+ import * as THREE from 'three';
+ import { setPlanetEnvironment, lighting, getModelData, buildModel, updateBillboards, planetClock, programSources } from '../model.js';
+ import { refreshModEffects } from '../d3d9/material.js';
+@@ -1390,7 +1391,7 @@ export class Renderer {
+     const per = type.num('Death_Persistence_Duration', 0),
+       limit = spin ? T : per < 0 ? Infinity : (anim ? anim.duration : 0) + per + (end ? 0 : type.num('Death_Fade_Time', 0));
+     const kept = spin || ((!!anim || !type.bool('Remove_Upon_Death')) && limit > 0);
+-    if (!kept || !data || !u.obj.visible || this.clones.length >= 24) {
++    if (!kept || !data || !u.obj.visible || this.clones.filter(c => !c.hulk).length >= 24) {
+       if (rolled) this.explosion(u.x, u.y, u.z, size, false, boom);
+       if (end && u.obj.visible) this.explosion(u.x, u.y, u.z, size, false, this.particleOf(end));
+       return;
+@@ -1456,6 +1457,14 @@ export class Renderer {
+     this.clones.push({ holder, inst, state, proxies, age: 0, limit, path, wreck: u.wreck || null, end: end ? this.particleOf(end) : '', size: size || 40 });
+   }
+ 
++  // wrecks
++  addWreck(hulk, age) {
++    addWreck(this, hulk, age);
++  }
++  removeWreck(id) {
++    removeWreck(this, id);
++  }
++
+   particleOf(name) {
+     const t = db.type(name);
+     return t ? t.str('Space_Model_Name') || t.str('Land_Model_Name') : '';
 diff --git a/public/js/game/savegame.js b/public/js/game/savegame.js
-index 884f2f2..c6bf212 100644
+index 884f2f2..3e70b16 100644
 --- a/public/js/game/savegame.js
 +++ b/public/js/game/savegame.js
-@@ -1,3 +1,6 @@
+@@ -1,3 +1,7 @@
++import { wreckRestore, wreckSave as savedWrecks } from './wreck.js'; // wrecks
 +import { veterancySave, veterancyRestore } from './shipxp.js'; // ship builder
 +import { reserveFields } from './shipcondition.js'; // ship builder
 +import { boardingSave, boardingRestore } from './boarding.js'; // boarding actions
  import { db } from '../gamedata.js';
  import { buildListFor, spaceHealthMultiplier } from './sim.js';
  import { useAbility, refreshMods } from './abilities.js';
-@@ -88,9 +91,11 @@ function spaceCampaign(game, ref) {
+@@ -88,9 +92,11 @@ function spaceCampaign(game, ref) {
          gid: u.gid,
          type: u.type.name,
          team: u.team,
@@ -594,7 +680,7 @@ index 884f2f2..c6bf212 100644
        station: book.station ? (!book.station.dead && ref(book.station)) || gone(book.station) : null,
        orbital: [...(book.orbital || [])].map(([gid, e]) => [gid, e && ((!e.dead && ref(e)) || gone(e))]),
        called: [...(book.called || new Map())].map(([team, list]) => [team, list.map(e => (!e.dead && ref(e)) || gone(e))])
-@@ -108,6 +113,7 @@ export function restoreSpaceCampaign(game, save, refs) {
+@@ -108,6 +114,7 @@ export function restoreSpaceCampaign(game, save, refs) {
      .map(u => ({ ...u, type: db.type(u.type), ...(u.companyType ? { companyType: db.type(u.companyType) } : {}) }))
      .filter(u => u.type);
    book.absent = c.book.absent.slice();
@@ -602,16 +688,17 @@ index 884f2f2..c6bf212 100644
    book.station = c.book.station ? get(c.book.station) : null;
    book.orbital = new Map((c.book.orbital || []).map(([gid, r]) => [gid, r && get(r)]));
    book.called = new Map(c.book.called.map(([team, list]) => [+team, list.map(get)]));
-@@ -290,6 +296,8 @@ function spaceSnapshot(game, name) {
+@@ -290,6 +297,9 @@ function spaceSnapshot(game, name) {
      battle: {
        kind: 'space',
        time: r1(w.time),
 +      boarding: boardingSave(w, ref), // boarding actions
++      wrecks: savedWrecks(w), // wrecks
 +      veterancy: veterancySave(w, ref), // ship builder: experience
        environment: game.map.activeEnvironment,
        speed: game.speed,
        camera: { x: r1(R.rig.x), y: r1(R.rig.y), dist: r1(R.rig.dist), yaw: +R.rig.yaw.toFixed(3), pitch: +R.rig.pitch.toFixed(3) },
-@@ -701,6 +709,8 @@ export function restore(game, save) {
+@@ -701,6 +711,8 @@ export function restore(game, save) {
        else if (!r) w.storyBlips.set(n, { x, y });
      }
    }
@@ -620,11 +707,20 @@ index 884f2f2..c6bf212 100644
    restoreTacticalSuperweapons(w, snap.superweapons, get);
    if (Array.isArray(snap.specialWeapons))
      w.specialWeapons = snap.specialWeapons.flatMap(o => {
+@@ -719,6 +731,7 @@ export function restore(game, save) {
+       return [sw];
+     });
+   w.time = snap.time || 0;
++  wreckRestore(w, snap.wrecks); // wrecks
+   w.recountPop();
+   w.updateVisibility();
+   return { refs, missing: [...new Set(missing)] };
 diff --git a/public/js/game/sim.js b/public/js/game/sim.js
-index 3039095..c6d42bc 100644
+index 3039095..6646869 100644
 --- a/public/js/game/sim.js
 +++ b/public/js/game/sim.js
-@@ -1,3 +1,7 @@
+@@ -1,3 +1,8 @@
++import { leaveWreck, stepWrecks, wreckStrike, wreckHit, wreckBlocks } from './wreck.js'; // wrecks
 +import { recordHit, awardKill, rankBonus } from './shipxp.js'; // ship builder: experience
 +import { stepBoarding } from './boarding.js'; // boarding actions
 +import { hasArcs, rescaleArcs, absorbArc, regenArcs } from './shieldarcs.js'; // ship builder: directional shields
@@ -632,7 +728,7 @@ index 3039095..c6d42bc 100644
  import { ScanAhead } from './scanjobs.js';
  import { topUpSpaceCredits, battlePopulationLifted, liftSpacePopulationCaps } from './cheats.js';
  import { TacticalMarker } from './tacticalobjects.js';
-@@ -1197,6 +1201,8 @@ export class Unit {
+@@ -1197,6 +1202,8 @@ export class Unit {
        ...w.modelOpts
      });
      this.obj.add(this.model.root);
@@ -641,7 +737,7 @@ index 3039095..c6d42bc 100644
      const r = this.model.radius * this.scale;
      this.fxReach = Math.max(this.fxReach, this.model.drawRadius * this.scale);
      this.revealSize = r;
-@@ -1758,7 +1764,7 @@ export class Unit {
+@@ -1758,7 +1765,7 @@ export class Unit {
        energy: f(MOD.ENERGY),
        range: f(MOD.RANGE),
        hm: 1,
@@ -650,7 +746,7 @@ index 3039095..c6d42bc 100644
        sight: f(MOD.SIGHT)
      };
      const adj = p && p.adjust,
-@@ -1777,7 +1783,8 @@ export class Unit {
+@@ -1777,7 +1784,8 @@ export class Unit {
      if (b.health !== (old.health ?? 1)) this.rescaleHealth(b.health / (old.health ?? 1));
      const oldMax = this.maxShield;
      this.maxShield = this.type.num('Shield_Points', 0) * b.shield * (adj ? adj.shield : 1);
@@ -660,7 +756,7 @@ index 3039095..c6d42bc 100644
      else if (this.shield > this.maxShield) this.shield = this.maxShield;
      if (this.energy && b.energy !== (old.energy ?? 1)) {
        const e = this.energy,
-@@ -3279,6 +3286,7 @@ export class World {
+@@ -3279,6 +3287,7 @@ export class World {
    }
  
    damage(target, amount, opts) {
@@ -668,7 +764,7 @@ index 3039095..c6d42bc 100644
      const hook = this.onUnitHit,
        from = opts && opts.from;
      if (!hook || !from || target.dead || inJump(target) || target.invulnerable || target.limbo) return this.applyDamage(target, amount, opts);
-@@ -3367,8 +3375,8 @@ export class World {
+@@ -3367,8 +3376,8 @@ export class World {
      } else if (shields && target.shield > 0 && target.maxShield > 0) {
        const k = db.damageMod(damageType, target.shieldArmor),
          d = amount * k,
@@ -679,7 +775,7 @@ index 3039095..c6d42bc 100644
        if (target.shield <= 0) {
          target.shield = 0;
          target.shieldDownTimer = db.constants.num('Depleted_Shield_Disable_Time', 5);
-@@ -3654,6 +3662,7 @@ export class World {
+@@ -3654,6 +3663,7 @@ export class World {
        u.health = Math.max(1, u.health);
        return;
      }
@@ -687,15 +783,25 @@ index 3039095..c6d42bc 100644
      this.removeUnit(u);
      if (u.mapIndex !== undefined && !u.squad) this.mapGone.add(u.mapIndex);
      this.respawnLater(u);
-@@ -3893,6 +3902,7 @@ export class World {
+@@ -3688,7 +3698,7 @@ export class World {
+     }
+     const seen = u.l1x !== undefined;
+     // A wreck tumbling away in the fog stays hidden like the ship it was.
+-    if (this.viewerSees(u))
++    if (!leaveWreck(this, u, ct) && this.viewerSees(u)) // wrecks: a large ship's hulk stays instead
+       this.fx.deathClone(
+       u,
+       ct.name,
+@@ -3893,6 +3903,8 @@ export class World {
        this.bonusTimer += 0.5;
        this.losingTeamBonus(0.5);
      }
 +    if (this.boarding) stepBoarding(this, dt); // boarding actions
++    if (this.wrecks) stepWrecks(this); // wrecks
      this.updateProjectiles(dt);
      times.shots += performance.now() - at;
      at = performance.now();
-@@ -4019,7 +4029,7 @@ export class World {
+@@ -4019,7 +4031,7 @@ export class World {
        if ((u.shieldTick += dt) >= every && u.ionUntil > this.time) u.shieldTick -= every;
        else if (u.shieldTick >= every) {
          u.shieldTick -= every;
@@ -704,7 +810,7 @@ index 3039095..c6d42bc 100644
          if (u.shieldDownTimer > 0) next = Math.min(next, (this.depletedCap ??= db.constants.num('Depleted_Shield_Regen_Cap', 0.25)));
          const gain = next - u.shield;
          if (gain > 0 && u.energy) {
-@@ -4027,7 +4037,7 @@ export class World {
+@@ -4027,7 +4039,7 @@ export class World {
            if (cost > u.energy.value) next = u.shield;
            else u.energy.value -= cost;
          }
@@ -713,6 +819,75 @@ index 3039095..c6d42bc 100644
        }
      }
      if (u.hpDriven) this.pullPools(u);
+@@ -5925,13 +5937,15 @@ export class World {
+       return null;
+     const set = setOf(u),
+       rank = o => (set ? priorityOf(set, o.type) : 1);
+-    const had = hp.target && !hp.target.dead && hp.target !== ord && this.canBear(u, hp, hp.target) ? hp.target : null;
++    let had = hp.target && !hp.target.dead && hp.target !== ord && this.canBear(u, hp, hp.target) ? hp.target : null;
++    if (had && this.wrecks && wreckBlocks(this, hp, had)) had = null; // wrecks: look for a clear shot instead
+     if (had && (rank(had) === 1 || this.time < (hp.lookAt || 0))) return had;
+     if (this.time < (hp.lookAt || 0)) return null;
+     hp.lookAt = this.time + 0.5;
+     let best = had,
+       br = had ? rank(had) : Infinity,
+-      bd = Infinity;
++      bd = Infinity,
++      walled = null; // wrecks
+     hp.worldPos(_p);
+     const px = _p.x,
+       py = _p.y,
+@@ -5949,11 +5963,15 @@ export class World {
+       // The held target stays unless something ranks above it; among fresh picks the nearest of the best rank wins.
+       if (r < 0 || (best && (r > br || (r === br && (best === had || d >= bd))))) continue;
+       if (!this.bearsFrom(hp, o, px, py, arc)) continue;
++      if (this.wrecks && wreckBlocks(this, hp, o)) {
++        walled ||= o; // wrecks: only if nothing is in the clear
++        continue;
++      }
+       best = o;
+       br = r;
+       bd = d;
+     }
+-    return best;
++    return best || walled;
+   }
+ 
+   // Where a hardpoint's shot starts: its fire bones where the drawn model holds them (turret turned, hull banked).
+@@ -6446,14 +6464,17 @@ export class World {
+           flown = (store.flown[row] += step),
+           reach = store.reach[row],
+           struck = this.shotStrike(store.team[row], x0, y0, z0, x1, y1, z1, step);
+-        if (struck < 0 && !(reach > 0 ? flown >= reach : store.life[row] > 0 && age >= store.life[row])) {
++        let walled = this.wrecks ? wreckStrike(this, x0, y0, z0, x1, y1, z1) : -1; // wrecks
++        if (walled >= 0 && struck >= 0 && this.strikeAlong <= walled) walled = -1;
++        if (walled < 0 && struck < 0 && !(reach > 0 ? flown >= reach : store.life[row] > 0 && age >= store.life[row])) {
+           this.shotRows[n] = row;
+           ps[n++] = ps[i];
+           continue;
+         }
+         const p = ps[i];
+-        if (struck >= 0) this.shotStruck(p, struck, x0, y0, z0);
+-        if (this.shotFliesOn(p, struck < 0)) {
++        if (walled >= 0) wreckHit(this, p, x0, y0, z0, walled); // wrecks
++        else if (struck >= 0) this.shotStruck(p, struck, x0, y0, z0);
++        if (this.shotFliesOn(p, struck < 0 && walled < 0)) {
+           this.shotRows[n] = row;
+           ps[n++] = p;
+         } else {
+@@ -6580,7 +6601,11 @@ export class World {
+       }
+       if (keep) {
+         const struck = this.shotStrike(p.team, x0, y0, z0, p.x, p.y, p.z, step);
+-        if (struck >= 0) {
++        const walled = this.wrecks ? wreckStrike(this, x0, y0, z0, p.x, p.y, p.z) : -1; // wrecks
++        if (walled >= 0 && !(struck >= 0 && this.strikeAlong <= walled)) {
++          wreckHit(this, p, x0, y0, z0, walled);
++          keep = false;
++        } else if (struck >= 0) {
+           this.shotStruck(p, struck, x0, y0, z0);
+           keep = false;
+         }
 diff --git a/public/js/game/spacebattlehooks.js b/public/js/game/spacebattlehooks.js
 index 1898e9e..e8e2666 100644
 --- a/public/js/game/spacebattlehooks.js

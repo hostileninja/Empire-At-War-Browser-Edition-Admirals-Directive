@@ -518,6 +518,7 @@ export function snapshotGalaxy(g) {
           checkContestedSpace: u.checkContestedSpace,
           ...(u.nid ? { nid: u.nid } : {}),
           ...(u.unitName ? { unitName: u.unitName } : {}),
+          ...(u.xp ? { xp: u.xp } : {}), // ship builder: experience
           ...(u.raiding ? { raiding: true } : {}),
           ...(u.owner ? { owner: u.owner } : {}),
           ...(u.pathfinder ? { pathfinder: true } : {}),

@@ -1,3 +1,4 @@
+import { veterancySave, veterancyRestore } from './shipxp.js'; // ship builder
 import { reserveFields } from './shipcondition.js'; // ship builder
 import { boardingSave, boardingRestore } from './boarding.js'; // boarding actions
 import { db } from '../gamedata.js';
@@ -294,6 +295,7 @@ function spaceSnapshot(game, name) {
       kind: 'space',
       time: r1(w.time),
       boarding: boardingSave(w, ref), // boarding actions
+      veterancy: veterancySave(w, ref), // ship builder: experience
       environment: game.map.activeEnvironment,
       speed: game.speed,
       camera: { x: r1(R.rig.x), y: r1(R.rig.y), dist: r1(R.rig.dist), yaw: +R.rig.yaw.toFixed(3), pitch: +R.rig.pitch.toFixed(3) },
@@ -706,6 +708,7 @@ export function restore(game, save) {
     }
   }
   boardingRestore(w, snap.boarding, get); // boarding actions
+  veterancyRestore(w, snap.veterancy, get); // ship builder: experience
   restoreTacticalSuperweapons(w, snap.superweapons, get);
   if (Array.isArray(snap.specialWeapons))
     w.specialWeapons = snap.specialWeapons.flatMap(o => {

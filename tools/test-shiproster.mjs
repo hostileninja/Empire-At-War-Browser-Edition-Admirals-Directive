@@ -33,9 +33,9 @@ assert.equal(rows.length, 4, 'two ships, a squadron and a station; no transports
 const flag = rows.find(r => r.name === 'Devastator');
 const { record: flagRecord, ...flagRow } = flag;
 assert.equal(flagRecord, g.fleets[0].units[0]);
-assert.deepEqual(flagRow, { ship: 'Star_Destroyer', name: 'Devastator', design: 'Line Breaker', location: 'Kuat', hull: 0.5, lost: 2 });
+assert.deepEqual(flagRow, { ship: 'Star_Destroyer', name: 'Devastator', design: 'Line Breaker', location: 'Kuat', xp: 0, hull: 0.5, lost: 2 });
 const { record, ...first } = rows[0];
-assert.deepEqual(first, { ship: 'Star_Destroyer', name: '', design: '', location: 'In transit to Abregado', hull: 1, lost: 0 });
+assert.deepEqual(first, { ship: 'Star_Destroyer', name: '', design: '', location: 'In transit to Abregado', xp: 0, hull: 1, lost: 0 });
 assert.ok(rows.some(r => r.ship === 'Station' && r.location === 'Kuat'));
 assert.deepEqual(fleetRoster({ planets: [], fleets: [] }, 'Empire'), []);
 console.log('fleet roster ok: ships, squadrons, stations, transit and damage');

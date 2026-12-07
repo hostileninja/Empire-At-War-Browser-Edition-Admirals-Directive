@@ -9,6 +9,7 @@
 import { db } from '../gamedata.js';
 import { takeUnitName } from './unitnames.js';
 import { conditionOf, shipStrength, byStrength } from './shipcondition.js';
+import { rankName, stars, RANKS, rankOf } from './shipxp.js';
 
 const label = t => db.t(t.str('Text_ID')) || t.name;
 const bookOf = ui => (ui.game?.mirror && !ui.game.setup?.net ? ui.game.campaignBook : null);
@@ -26,6 +27,7 @@ export function shipLine(u) {
   return {
     name: u.unitName || label(u.type),
     strength: shipStrength(u),
+    rank: `${stars(u.xp)} ${rankName(u.xp)}`.trim(),
     condition: hull >= 0.999 && !lost ? 'Full' : `Hull ${Math.round(hull * 100)}%${lost ? `, ${lost} lost` : ''}`
   };
 }
@@ -36,7 +38,7 @@ function listen(ui) {
   ui.shipArrived = (entity, gid) => {
     ui.arrivedShips.add(gid);
     const u = bookOf(ui)?.waiting.find(x => x.gid === gid);
-    if (u) takeUnitName(entity, u.unitName);
+    if (u?.unitName) takeUnitName(entity, rankOf(u.xp) ? `${u.unitName} (${RANKS[rankOf(u.xp)]})` : u.unitName);
   };
 }
 
@@ -64,8 +66,8 @@ function openList(ui, type, ships, x, y, full) {
       b = document.createElement('button');
     b.setAttribute('role', 'menuitem');
     b.style.cssText =
-      'display:grid;grid-template-columns:180px 110px 130px;gap:8px;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:5px 8px;cursor:pointer';
-    for (const text of [line.name, `Strength ${line.strength}`, line.condition])
+      'display:grid;grid-template-columns:180px 110px 130px 110px;gap:8px;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:5px 8px;cursor:pointer';
+    for (const text of [line.name, `Strength ${line.strength}`, line.condition, line.rank])
       b.append(Object.assign(document.createElement('span'), { textContent: text }));
     b.onpointerenter = () => (b.style.background = '#12304c');
     b.onpointerleave = () => (b.style.background = 'none');
@@ -95,6 +97,13 @@ function openList(ui, type, ships, x, y, full) {
 export function chosenShipSlot(ui, slot, type) {
   if (!bookOf(ui) || type.list('Squadron_Units').length) return;
   listen(ui);
+  // stars on the entry for the best rank waiting behind it
+  const best = reserveShips(bookOf(ui), ui.game.human.team.id, type, ui.arrivedShips).reduce((a, u) => Math.max(a, u.xp || 0), 0);
+  if (rankOf(best)) {
+    const mark = Object.assign(document.createElement('i'), { textContent: stars(best) });
+    mark.style.cssText = 'position:absolute;right:1px;top:0;font:bold 11px sans-serif;color:#ffd738;text-shadow:0 0 2px #000;pointer-events:none';
+    slot.append(mark);
+  }
   // an ordinary click forgets a pick that was never placed
   slot.addEventListener('mousedown', e => e.button === 0 && (ui.wantedShip = null));
   slot.addEventListener('contextmenu', e => {

@@ -1,5 +1,6 @@
 import { capturedShips } from './boarding.js'; // boarding actions
-import { applyCondition, battleConditions } from './shipcondition.js'; // ship builder: persistent damage
+import { applyCondition, battleConditions, battleExperience } from './shipcondition.js'; // ship builder: persistent damage
+import { takeRank } from './shipxp.js'; // ship builder: experience
 import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
 
 import { db } from '../gamedata.js';
@@ -521,6 +522,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
       book.entity.set(u.gid, e);
       applyCondition(w, e, u.cond); // ship builder: persistent damage
       takeUnitName(e, u.unitName);
+      takeRank(e, u); // ship builder: experience
     }
     const flagship = lead ? pickFlagship(spawned) : null;
     if (flagship && (aboard.length || companies.some(([c]) => c.list('Company_Units').some(n => flagshipRider(db.type(n))))))
@@ -678,6 +680,7 @@ export function battleResult(w, book, cb, winnerTeam) {
     orbitalFought: [...(book.orbital || new Map()).keys()],
     winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
     condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
+    experience: battleExperience(book, w), // ship builder: experience
     captured: capturedShips(w), // boarding actions
     ...linked
   };

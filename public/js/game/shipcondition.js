@@ -10,6 +10,7 @@
 //   on screen     conditionColor / conditionBadge — no color at full strength, then green, yellow, red
 import { isHumanFaction } from './galaxy.js';
 import { humanPath } from './fleets.js';
+import { earnsXp, experienceFor, takeRank, rankName, rankOf, stars, SURVIVE_XP } from './shipxp.js';
 
 // Repair per galactic day, as a share of full health: an owned planet without a station, a station at level 1,
 // and each station level above that. Destroyed hardpoints are rebuilt only at a station.
@@ -32,8 +33,10 @@ const clamp = v => Math.max(0, Math.min(1, v));
 // A ship's overall condition (its hull share): 1 when undamaged.
 export const conditionOf = rec => (rec && rec.cond && Number.isFinite(rec.cond.hull) ? rec.cond.hull : 1);
 // What the battle needs to know about a ship's condition (nothing when undamaged).
-export const conditionField = rec =>
-  rec && rec.cond ? { cond: { hull: rec.cond.hull, ...(rec.cond.hp ? { hp: rec.cond.hp.slice() } : {}) } } : {};
+export const conditionField = rec => ({
+  ...(rec && rec.cond ? { cond: { hull: rec.cond.hull, ...(rec.cond.hp ? { hp: rec.cond.hp.slice() } : {}) } } : {}),
+  ...(rec && rec.xp ? { xp: rec.xp } : {})
+});
 
 // ---- battles ----
 const MUTE = new Proxy(function () {}, { get: () => MUTE, apply: () => undefined });
@@ -73,13 +76,12 @@ export function readCondition(e) {
   return { hull: round(hull), hp: hp.map(round) };
 }
 
-// Every fielded ship's condition by galaxy id, for the battle result. A ship missing from it (not fielded) keeps
-// its record as it was; null means repaired to full (can't happen in a battle, kept for clarity).
-export function battleConditions(book, w = null) {
-  const out = {};
+// Every ship that was on the field, with its entity, by galaxy id.
+function fieldedShips(book, w) {
+  const out = new Map();
   for (const [gid, e] of book.entity || []) {
     if (!e || e.isSquad || e.fighters) continue;
-    out[gid] = readCondition(e);
+    out.set(gid, e);
   }
   // Reinforcements called in from the reserve: paired with their galaxy ships the way battleResult pairs them (by
   // type, in order; the first of a type still in reserve stay there, the called ones match the rest).
@@ -98,11 +100,32 @@ export function battleConditions(book, w = null) {
         const e = book.called?.get(team)?.find(x => x.type === u.type && !matched.has(x));
         if (!e) continue;
         matched.add(e);
-        if (!e.isSquad && !e.fighters && (!e.dead || e.retreated)) out[u.gid] = readCondition(e);
+        if (!e.isSquad && !e.fighters && (!e.dead || e.retreated)) out.set(u.gid, e);
       }
     }
   }
   return out;
+}
+
+// For the battle result: each fielded ship's condition. A ship missing from it (not fielded) keeps its record as it
+// was; null means unharmed.
+export const battleConditions = (book, w = null) => Object.fromEntries([...fieldedShips(book, w)].map(([gid, e]) => [gid, readCondition(e)]));
+
+// And the experience of each ship that came out alive.
+export const battleExperience = (book, w = null) =>
+  Object.fromEntries([...fieldedShips(book, w)].filter(([, e]) => !e.dead || e.retreated).map(([gid, e]) => [gid, experienceFor(e)]));
+
+// Adds experience to a galaxy ship; a new rank is told to its owner.
+function addExperience(record, points, owner, game) {
+  if (!earnsXp(record) || !(points > 0)) return;
+  const before = rankOf(record.xp);
+  record.xp = (record.xp || 0) + points;
+  if (rankOf(record.xp) > before && owner === (game?.localFaction ?? game?.me))
+    game?.galacticLog?.message(`${record.unitName || 'A ship'} is now ${rankName(record.xp)} ${stars(record.xp)}`, {
+      urgent: false,
+      color: [255, 215, 56],
+      kind: 'production'
+    });
 }
 
 // What the battle's saved reserve list must keep of a ship. The battle thread starts from that list.
@@ -114,7 +137,7 @@ export const reserveFields = u => ({
 
 // How strong a ship is now, and the order the reserve gives its ships up in: strongest first.
 export const shipStrength = u => Math.round((u.type?.num?.('AI_Combat_Power', 0) || 0) * conditionOf(u));
-export const byStrength = (a, b) => shipStrength(b) - shipStrength(a) || conditionOf(b) - conditionOf(a);
+export const byStrength = (a, b) => shipStrength(b) - shipStrength(a) || conditionOf(b) - conditionOf(a) || (b.xp || 0) - (a.xp || 0);
 
 // A reinforcement arrives from the reserve: it is the ship the player picked (w.wantedShip), else the strongest of its
 // type, and starts with that ship's condition. Returns the galaxy ship's id.
@@ -130,11 +153,17 @@ export function conditionReinforcement(book, w, e, team) {
   u.arrival = 1 + Math.max(0, ...book.waiting.map(x => x.arrival || 0));
   book.waiting.sort((a, b) => (a.arrival || 0) - (b.arrival || 0));
   applyCondition(w, e, u.cond);
+  takeRank(e, u);
   return u.gid;
 }
 
 // The galaxy takes the result: before it drops the dead, while battle ids ("fleet:unit") still match its fleets.
-export function applyBattleConditions(g, r) {
+export function applyBattleConditions(g, r, game = null) {
+  for (const [gid, points] of Object.entries(r?.experience || {})) {
+    const [fi, ui] = String(gid).split(':').map(Number),
+      f = g.fleets[fi];
+    if (f?.units[ui]) addExperience(f.units[ui], points, f.units[ui].owner ?? f.owner, game);
+  }
   const c = r && r.condition;
   if (!c) return;
   for (const [gid, cond] of Object.entries(c)) {
@@ -150,6 +179,9 @@ export function applyBattleConditions(g, r) {
 // Auto-resolve: survivors on each side take part of that side's lost strength as hull damage (their hardpoints
 // follow in the next battle, which keeps hull and hardpoints within the game's own margin of each other).
 export function spreadAutoDamage(result) {
+  // an auto-resolved battle gives experience for coming through it, not for kills
+  for (const side of result.sides || [])
+    for (const u of side.alive) if (u.record && !u.station && !u.transport && earnsXp(u.record)) u.record.xp = (u.record.xp || 0) + SURVIVE_XP;
   (result.sides || []).forEach((side, i) => {
     const before = result.initial?.[i]?.[0]?.power,
       after = result.remaining?.[i]?.[0]?.power;
@@ -256,9 +288,33 @@ export function conditionText(recs) {
 // The planet overview's unit icons: a small health bar along the bottom of a damaged ship's icon, filled to its
 // condition and colored green / yellow / red (the worst ship of a stacked slot). Undamaged ships show none. Hovering
 // the bar says what it means.
-export function conditionBadge(slot, record) {
+function rankBadge(slot, recs) {
+  const best = recs.reduce((a, r) => Math.max(a, r.xp || 0), 0);
+  let el = slot.rankEl;
+  if (!rankOf(best)) {
+    if (el) el.hidden = true;
+    return;
+  }
+  if (!el) {
+    el = slot.rankEl = document.createElement('div');
+    el.style.cssText = 'position:absolute;z-index:3;color:#ffd738;font:bold 11px sans-serif;text-shadow:0 0 2px #000,0 0 2px #000;pointer-events:none';
+    slot.el.appendChild(el);
+  }
+  el.hidden = false;
+  el.textContent = stars(best);
+  const host = el.offsetParent || slot.el,
+    img = slot.img.getBoundingClientRect(),
+    box = host.getBoundingClientRect(),
+    sx = host.offsetWidth ? box.width / host.offsetWidth : 1,
+    sy = host.offsetHeight ? box.height / host.offsetHeight : 1;
+  el.style.left = Math.max(0, (img.right - box.left) / sx - el.offsetWidth) + 'px';
+  el.style.top = (img.top - box.top) / sy + 'px';
+}
+
+export function conditionBadge(slot, record, stack = null) {
   if (!slot || !slot.img || typeof document === 'undefined') return;
-  const recs = slot.source?.records?.length ? slot.source.records : record ? [record] : [];
+  const recs = record ? stack || [record] : [];
+  rankBadge(slot, recs);
   const worst = recs.reduce((a, r) => Math.min(a, conditionOf(r)), 1);
   const color = conditionColor(worst);
   slot.img.style.outline = '';

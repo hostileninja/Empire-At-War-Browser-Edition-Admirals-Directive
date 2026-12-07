@@ -333,3 +333,10 @@ planet adds live lines to its description: name, combat strength (less when dama
 In a campaign space battle the reinforcement menu keeps one entry per type. Right-click it to list those ships with name,
 strength and damage, and pick one to place; a plain click brings the strongest. Ships without a listed name are numbered
 by hull, and Fleet rosters can rename any of your ships. Single player only.
+
+## Experience
+
+Individual ships only. 50 XP for coming out of a battle alive, 30 per population point of each enemy ship destroyed (150
+for a station), shared by the damage each ship and its fighters did to it; auto-resolve gives the survival points only. Veteran at 100, Elite at 300, Legendary at 700, each rank
++5% fire rate and shield recharge. XP stays through refits and is lost with the ship. The AI earns it too. Rank shows as
+stars on planet and reinforcement icons, and in hover text, Fleet rosters and the ship list.

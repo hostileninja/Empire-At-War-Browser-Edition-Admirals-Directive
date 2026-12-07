@@ -13,6 +13,7 @@ import { refitCandidates, queueRefit, REFIT_LABOR_SHARE } from './shiprefit.js';
 import { payAsYouGo } from './galacticproduction.js';
 import { fleetRoster } from './shiproster.js';
 import { numberShips, renameShip, isShip, MAX_NAME } from './shipnames.js';
+import { rankName, stars, progress, earnsXp, RANK_BONUS, SURVIVE_XP } from './shipxp.js';
 import { conditionColor } from './shipcondition.js';
 
 const up = s => String(s || '').toUpperCase();
@@ -387,10 +388,14 @@ export class ShipBuilderPanel {
       const lost = r.lost ? `, ${r.lost} hardpoint${r.lost > 1 ? 's' : ''} destroyed` : '';
       return color ? `<span style="color:${color}">Hull ${Math.round(r.hull * 100)}%${lost}</span>` : 'Full strength';
     };
+    const rank = r =>
+      renamable(r) && earnsXp(r.record)
+        ? `<span style="color:${r.xp ? '#ffd738' : 'inherit'}">${stars(r.xp)} ${rankName(r.xp)}</span> <small style="color:var(--dim)">${progress(r.xp)}</small>`
+        : '—';
     this.root.querySelector('[data-roster]').innerHTML = rows.length
-      ? `<p style="color:var(--dim);margin-top:0">${rows.length} ${rows.length === 1 ? 'unit' : 'units'} in space: ships, squadrons, stations and orbital structures.</p>
-        <table><thead><tr><th>Ship</th><th>Name</th><th>Design</th><th>Location</th><th>Condition</th></tr></thead><tbody>${rows
-          .map(r => `<tr><td>${esc(r.ship)}</td><td>${esc(r.name || '—')}${renamable(r) ? ` <button data-rename="${rows.indexOf(r)}" aria-label="Rename ${esc(r.name || r.ship)}" title="Rename">✎</button>` : ''}</td><td>${esc(r.design || 'Stock')}</td><td>${esc(r.location)}</td><td>${condition(r)}</td></tr>`)
+      ? `<p style="color:var(--dim);margin-top:0">${rows.length} ${rows.length === 1 ? 'unit' : 'units'} in space: ships, squadrons, stations and orbital structures. Ships earn ${SURVIVE_XP} XP for surviving a battle and more for destroying enemy ships; each rank gives ${100 * RANK_BONUS}% faster fire and shield recharge.</p>
+        <table><thead><tr><th>Ship</th><th>Name</th><th>Design</th><th>Location</th><th>Condition</th><th>Rank</th></tr></thead><tbody>${rows
+          .map(r => `<tr><td>${esc(r.ship)}</td><td>${esc(r.name || '—')}${renamable(r) ? ` <button data-rename="${rows.indexOf(r)}" aria-label="Rename ${esc(r.name || r.ship)}" title="Rename">✎</button>` : ''}</td><td>${esc(r.design || 'Stock')}</td><td>${esc(r.location)}</td><td>${condition(r)}</td><td>${rank(r)}</td></tr>`)
           .join('')}</tbody></table>`
       : '<p>You have no units in space.</p>';
     for (const b of this.root.querySelectorAll('[data-rename]')) b.onclick = () => this.renameRow(rows[+b.dataset.rename], b.parentElement);

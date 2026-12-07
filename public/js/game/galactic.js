@@ -3420,7 +3420,7 @@ export class GalacticGame {
             if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
           });
       });
-    applyBattleConditions(g, r); // ship builder: persistent damage (before the dead are dropped)
+    applyBattleConditions(g, r, this); // ship builder: persistent damage (before the dead are dropped)
     g.fleets.forEach((f, fi) => {
       if (f.planet === r.planet && !f.leg) f.units = f.units.filter((u, ui) => alive.has(fi + ':' + ui) || !this.shipInBattle(u, f, r));
     });

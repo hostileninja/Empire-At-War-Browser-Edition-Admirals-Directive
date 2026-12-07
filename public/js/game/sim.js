@@ -1,3 +1,4 @@
+import { recordHit, awardKill, rankBonus } from './shipxp.js'; // ship builder: experience
 import { stepBoarding } from './boarding.js'; // boarding actions
 import { hasArcs, rescaleArcs, absorbArc, regenArcs } from './shieldarcs.js'; // ship builder: directional shields
 import { addMountBones } from './shiphooks.js'; // ship builder
@@ -1763,7 +1764,7 @@ export class Unit {
       energy: f(MOD.ENERGY),
       range: f(MOD.RANGE),
       hm: 1,
-      fireRate: f(MOD.FIRE_RATE),
+      fireRate: f(MOD.FIRE_RATE) * rankBonus(this), // ship builder: experienced ships
       sight: f(MOD.SIGHT)
     };
     const adj = p && p.adjust,
@@ -3285,6 +3286,7 @@ export class World {
   }
 
   damage(target, amount, opts) {
+    if (opts?.from) recordHit(target, amount, opts.from); // ship builder: experience
     const hook = this.onUnitHit,
       from = opts && opts.from;
     if (!hook || !from || target.dead || inJump(target) || target.invulnerable || target.limbo) return this.applyDamage(target, amount, opts);
@@ -3660,6 +3662,7 @@ export class World {
       u.health = Math.max(1, u.health);
       return;
     }
+    awardKill(u); // ship builder: experience
     this.removeUnit(u);
     if (u.mapIndex !== undefined && !u.squad) this.mapGone.add(u.mapIndex);
     this.respawnLater(u);
@@ -4026,7 +4029,7 @@ export class World {
       if ((u.shieldTick += dt) >= every && u.ionUntil > this.time) u.shieldTick -= every;
       else if (u.shieldTick >= every) {
         u.shieldTick -= every;
-        let next = Math.max(0, Math.min(u.maxShield, u.shield + u.shieldRate * base * u.mods.shieldRegen * u.shieldGenerators()));
+        let next = Math.max(0, Math.min(u.maxShield, u.shield + u.shieldRate * base * u.mods.shieldRegen * rankBonus(u) * u.shieldGenerators())); // ship builder: rank
         if (u.shieldDownTimer > 0) next = Math.min(next, (this.depletedCap ??= db.constants.num('Depleted_Shield_Regen_Cap', 0.25)));
         const gain = next - u.shield;
         if (gain > 0 && u.energy) {

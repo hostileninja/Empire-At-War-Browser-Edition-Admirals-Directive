@@ -1,3 +1,4 @@
+import { stackOf } from './unitstatus.js'; // ship builder
 import { conditionBadge } from './shipcondition.js'; // ship builder: persistent damage
 import { slotFor, activateSlot, isHero } from './abilityslots.js';
 import { db } from '../gamedata.js';
@@ -499,7 +500,7 @@ export class PlanetOverview extends NativePanel {
     const type = record && (record.carries || record.type),
       on = !!type && strategicStealth({ type }, record.owner);
     (slot.grab ||= new Pointers(slot.el)).set(slot.source ? 'POINTER_CAN_GRAB' : null);
-    conditionBadge(slot, record); // ship builder: damage color
+    conditionBadge(slot, record, record && stackOf(this.game.galaxy, record)); // ship builder: damage and rank
     if (!on) {
       if (slot.badgeEl) slot.badgeEl.hidden = true;
       return;

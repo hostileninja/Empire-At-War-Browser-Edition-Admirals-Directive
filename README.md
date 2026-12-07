@@ -13,13 +13,9 @@ permission.
 
 
 ## What this mod adds
-<img width="1280" height="733" alt="image" src="https://github.com/user-attachments/assets/b021d80b-a42f-4008-b53d-834e7115008b" />
 
 - **Ship designer:** in galactic conquest, build your own variants of ships and space stations. Swap weapons, place
   new gun mounts, change the fighter hangar, shields, armor, engines and abilities, all within a tonnage budget.
-
-  <img width="1274" height="725" alt="image" src="https://github.com/user-attachments/assets/260be334-a8d8-4b78-a85c-9e92c1056470" />
-
 - **Ship component research and refits:** unlock designer options with a research tree, and refit ships you already own.
 - **Design codes:** share a design as a single line of text.
 - **Persistent ship damage:** damaged ships stay damaged between battles until they are repaired.
@@ -33,6 +29,11 @@ permission.
 
 The ship designer works in single-player galactic conquest only, and the computer does not design ships yet. Details are in
 [the ship builder notes](docs/shipbuilder/DESIGN.md) and [the boarding notes](docs/boarding/DESIGN.md).
+
+## Screenshots
+
+<img width="1280" height="733" alt="image" src="https://github.com/user-attachments/assets/b021d80b-a42f-4008-b53d-834e7115008b" />
+<img width="1274" height="725" alt="image" src="https://github.com/user-attachments/assets/260be334-a8d8-4b78-a85c-9e92c1056470" />
 
 ## How to play it
 

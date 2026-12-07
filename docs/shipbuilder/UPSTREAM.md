@@ -23,6 +23,7 @@ node tools/test-shipdesign.mjs && node tools/test-shipdesign-battle.mjs && node 
 ```
 
 `README.md` and the description in `package.json` are the mod's own. If a merge conflicts there, keep ours.
+`.github/workflows/pages.yml` publishes the mod's site from `shipbuilder`; keep those changes too.
 
 ## Why conflicts are rare
 

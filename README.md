@@ -33,8 +33,15 @@ The ship designer works in single-player galactic conquest only, and the compute
 
 ## How to play it
 
-The mod is on the `shipbuilder` branch. [playeaw.com](https://playeaw.com) and the original's Windows app run the
-original game **without** these additions, so run this one on your own computer. You need
+**[Play the mod in your browser](https://hostileninja.github.io/Empire-At-War-Browser-Edition-Braeden-s-Mod/)** with
+Chrome, Edge, Brave or Firefox on a computer. You need your own copy of *Star Wars: Empire at War - Gold Pack*; on
+first start, point the game at your installed game folder. Internet multiplayer does not work on this site yet.
+
+[playeaw.com](https://playeaw.com) and the original's Windows app run the original game **without** these additions.
+
+### Running it on your own computer
+
+For development. You need
 [Git](https://git-scm.com), [Node.js](https://nodejs.org) and your own copy of *Star Wars: Empire at War - Gold Pack*.
 
 ```bash

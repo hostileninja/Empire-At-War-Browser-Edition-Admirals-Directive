@@ -2,7 +2,7 @@ name: Pages
 
 on:
   push:
-    branches: [main]
+    branches: [shipbuilder]
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,11 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           echo "export const BUILD = '$SHORT_SHA';" > public/js/build.js
           echo "{\"build\":\"$SHORT_SHA\"}" > public/build.json
-          sed -i "s#^export const SITE = .*#export const SITE = 'https://$(tr -d '[:space:]' < CNAME)';#" public/js/deploy.js
+          SITE_URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          sed -i "s#^export const SITE = .*#export const SITE = '$SITE_URL';#" public/js/deploy.js
+          # the mod: "View on GitHub" leads to the source of what is being served (GPL)
+          sed -i "s#href=\"https://github.com/Glenn332/Empire-At-War-Browser-Edition\"#href=\"https://github.com/${GITHUB_REPOSITORY}\"#" public/index.html
+          grep -q "github.com/${GITHUB_REPOSITORY}\"" public/index.html
           if [ -n "$LOBBY_URL" ]; then sed -i "s#^export const LOBBY = .*#export const LOBBY = '$LOBBY_URL';#" public/js/deploy.js; fi
           npx --yes esbuild@0.25.10 $(find public/js -name '*.js') --minify --format=esm --outdir=public/js --outbase=public/js --allow-overwrite --log-level=error
           npx --yes esbuild@0.25.10 public/sw.js --minify --format=iife --outfile=public/sw.js --allow-overwrite --log-level=error

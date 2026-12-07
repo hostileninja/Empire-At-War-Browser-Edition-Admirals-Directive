@@ -1,7 +1,7 @@
 {
   "name": "empire-at-war-browser-edition",
   "version": "1.0.0",
-  "description": "Braeden's Mod of Empire at War: Browser Edition - adds a ship designer, persistent ship damage, ship experience, directional shields, boarding and fleet reinforcements",
+  "description": "Admiral's Directive, a mod of Empire at War: Browser Edition - adds a ship designer, persistent ship damage, ship experience, directional shields, boarding and fleet reinforcements",
   "scripts": {
     "start": "node server.mjs",
     "vendor": "node tools/vendor.mjs",

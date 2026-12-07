@@ -1,8 +1,8 @@
-# Empire at War: Browser Edition - Braeden's Mod
+# Empire at War: Browser Edition - Admiral's Directive
 
-<img width="1730" height="909" alt="EAWModLogo" src="https://github.com/user-attachments/assets/e29e7778-ec11-4b2c-9b98-dd14cb9c8bb1" />
+<img width="1730" height="909" alt="Star Wars Empire at War: Admiral's Directive" src="docs/admirals-directive.png" />
 
-<a href="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Braeden-s-Mod/"><img src="docs/play-now.svg" alt="Play Now" height="48"></a>
+<a href="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Admirals-Directive/"><img src="docs/play-now.svg" alt="Play Now" height="48"></a>
 
 A mod of [Glenn332's Empire at War: Browser Edition](https://github.com/Glenn332/Empire-At-War-Browser-Edition),
 which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine in your browser. This version adds a
@@ -23,6 +23,8 @@ permission.
 - **Fleet rosters:** one list of everything you have in space.
 - **Fleet reinforcements:** fleets already on their way to a planet jump into the battle there, later the further out
   they were.
+- **Wrecks:** destroyed frigates and larger ships stay on the battlefield. Ships steer around them and they block
+  weapons fire. Hulks that a death animation drops out of the fight stop blocking.
 - **Directional shields:** shielded ships have separate fore, aft, port and starboard shields.
 - **Boarding actions:** board and capture enemy capital ships. First phase, for the human player only.
 - **Ship stats:** ship descriptions show hull, shields, weapons and fighters.
@@ -37,7 +39,7 @@ The ship designer works in single-player galactic conquest only, and the compute
 
 ## How to play it
 
-**[Play the mod in your browser](https://hostileninja.github.io/Empire-At-War-Browser-Edition-Braeden-s-Mod/)** with
+**[Play the mod in your browser](https://hostileninja.github.io/Empire-At-War-Browser-Edition-Admirals-Directive/)** with
 Chrome, Edge, Brave or Firefox on a computer. You need your own copy of *Star Wars: Empire at War - Gold Pack*; on
 first start, point the game at your installed game folder. Internet multiplayer does not work on this site yet.
 
@@ -49,8 +51,8 @@ For development. You need
 [Git](https://git-scm.com), [Node.js](https://nodejs.org) and your own copy of *Star Wars: Empire at War - Gold Pack*.
 
 ```bash
-git clone -b shipbuilder https://github.com/hostileninja/Empire-At-War-Browser-Edition-Braeden-s-Mod.git
-cd Empire-At-War-Browser-Edition-Braeden-s-Mod
+git clone -b shipbuilder https://github.com/hostileninja/Empire-At-War-Browser-Edition-Admirals-Directive.git
+cd Empire-At-War-Browser-Edition-Admirals-Directive
 npm install
 npm start
 ```

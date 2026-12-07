@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <script src="js/consolelog.js"></script>
     <script src="js/keycodefallback.js"></script>
-    <title>Empire at War: Browser Edition</title>
+    <title>Empire at War (Browser Edition): Braeden's Mod</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="icon" href="favicon.ico" sizes="48x48" />
     <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192" />
@@ -20,13 +20,13 @@
       content="Play Star Wars: Empire at War and Forces of Corruption in your browser: space and land skirmish, galactic conquest and online multiplayer, running on your own copy of the game. Nothing to install."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Empire at War: Browser Edition" />
-    <meta property="og:title" content="Empire at War: Browser Edition" />
+    <meta property="og:site_name" content="Empire at War (Browser Edition): Braeden's Mod" />
+    <meta property="og:title" content="Empire at War (Browser Edition): Braeden's Mod" />
     <meta
       property="og:description"
       content="Play Star Wars: Empire at War and Forces of Corruption in your browser: space and land skirmish, galactic conquest and online multiplayer, running on your own copy of the game. Nothing to install."
     />
-    <meta property="og:url" content="https://playeaw.com/" />
+    <meta property="og:url" content="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Braeden-s-Mod/" />
     <meta property="og:image" content="https://playeaw.com/icons/share.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -42,15 +42,15 @@
     <style>
       :root {
         --bg: #010307;
-        --imp: #e8333a;
+        --imp: #30d5c8;
         --bone: #e6dfcc;
         --alert: #ff9a3c;
         --bone-2: rgba(230, 223, 204, 0.66);
         --bone-3: rgba(230, 223, 204, 0.4);
         --line: rgba(230, 223, 204, 0.14);
         --line-hi: rgba(230, 223, 204, 0.3);
-        --imp-2: rgba(232, 51, 58, 0.55);
-        --imp-3: rgba(232, 51, 58, 0.11);
+        --imp-2: rgba(48, 213, 200, 0.55);
+        --imp-3: rgba(48, 213, 200, 0.12);
         --well: rgba(230, 223, 204, 0.035);
         --disp: 'Chakra Petch', 'Bahnschrift SemiCondensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
         --mono: 'IBM Plex Mono', 'Cascadia Mono', Consolas, Menlo, monospace;
@@ -97,9 +97,9 @@
         transform: translateX(-36%);
         border-radius: 50%;
         box-shadow:
-          0 0 90px rgba(98, 198, 255, 0.16),
-          0 0 18px rgba(98, 198, 255, 0.22);
-        background: radial-gradient(circle closest-side at 50% 50%, #03070c 95.5%, #0a1b2a 98.4%, #1d5379 99.5%, #7fd2ff 100%);
+          0 0 90px rgba(48, 213, 200, 0.16),
+          0 0 18px rgba(48, 213, 200, 0.22);
+        background: radial-gradient(circle closest-side at 50% 50%, #03070c 95.5%, #08221f 98.4%, #14675f 99.5%, #7ff5e8 100%);
       }
       #fleet {
         position: fixed;
@@ -1106,6 +1106,60 @@
           animation: none;
         }
       }
+
+      /* Braeden's Mod: the mod's name, and dark text where the turquoise is a background */
+      .modname {
+        grid-column: 2;
+        margin-top: 18px;
+        font: 700 clamp(26px, 4.6vw, 52px) / 1 var(--disp);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--imp);
+      }
+      ::selection,
+      .channel-options button.on,
+      a.launch,
+      a.launch:hover,
+      button:hover,
+      .os button[aria-pressed='true'] {
+        color: var(--bg);
+      }
+      /* sized so the title and the edition share one line; on a narrow screen the edition wraps under it */
+      h1 {
+        font-size: clamp(36px, 7.5vw, 88px);
+      }
+      h1 .edition {
+        display: inline-block;
+        font-size: 0.34em;
+        letter-spacing: 0.1em;
+        color: var(--bone-2);
+      }
+      .repo.discord,
+      .repo.discord:hover {
+        box-shadow:
+          0 0 0 2px #ff2a2a,
+          0 0 14px rgba(255, 42, 42, 0.75);
+      }
+      /* the mod's picture, fixed behind the page, a little to the left; its black blends away */
+      .modlogo {
+        position: fixed;
+        z-index: -1;
+        pointer-events: none;
+        top: 50%;
+        left: 18%;
+        width: auto;
+        height: 52vh;
+        aspect-ratio: 700 / 909;
+        object-fit: cover;
+        object-position: 52% 50%;
+        transform: translate(-50%, -50%);
+        mix-blend-mode: screen;
+        opacity: 0.85;
+      }
+      /* the Windows app on offer is the original's, without the mod: not shown */
+      #desktop {
+        display: none !important;
+      }
     </style>
     <script>
       addEventListener('error', e => {
@@ -1126,6 +1180,7 @@
   </head>
   <body>
     <canvas id="stars" aria-hidden="true"></canvas>
+    <img class="modlogo" src="icons/mod-logo.png" alt="" aria-hidden="true" />
     <div class="planet" aria-hidden="true"></div>
     <canvas id="fleet" aria-hidden="true"></canvas>
     <div class="scan" aria-hidden="true"></div>
@@ -1137,11 +1192,12 @@
       </div>
       <header>
         <div class="kicker">Star Wars</div>
-        <h1>Empire at War</h1>
+        <h1>Empire at War <span class="edition">(Browser Edition)</span></h1>
+        <div class="modname">Braeden's Mod</div>
         <div class="sub"><span id="subName">Forces of Corruption</span> · in the browser</div>
         <div class="credit">
-          Created by Glenn332
-          <div id="kofi"><a class="ask" href="https://ko-fi.com/Z4S429CUIG" target="_blank" rel="noopener">Support me on Ko-fi</a></div>
+          Original by Glenn332
+          <div id="kofi"><a class="ask" href="https://ko-fi.com/Z4S429CUIG" target="_blank" rel="noopener">Support Glenn332 on Ko-fi</a></div>
           <a class="repo" href="https://github.com/Glenn332/Empire-At-War-Browser-Edition" target="_blank" rel="noopener">
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path
@@ -1150,13 +1206,13 @@
             </svg>
             View on GitHub
           </a>
-          <a class="repo" href="https://discord.gg/KMv48XHfQe" target="_blank" rel="noopener">
+          <a class="repo discord" href="https://discord.gg/TrtdzKJmYc" target="_blank" rel="noopener">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"
               />
             </svg>
-            Join Discord
+            Braeden's Mod Discord
           </a>
         </div>
       </header>
@@ -2291,7 +2347,7 @@
         s.crossOrigin = 'anonymous';
         s.onload = () => {
           const w = window.kofiwidget2;
-          w.init('Support me on Ko-fi', '#000000', 'Z4S429CUIG');
+          w.init('Support Glenn332 on Ko-fi', '#000000', 'Z4S429CUIG');
           $('kofi').innerHTML = w
             .getHTML()
             .replace(/<img /g, '<img crossorigin="anonymous" ')

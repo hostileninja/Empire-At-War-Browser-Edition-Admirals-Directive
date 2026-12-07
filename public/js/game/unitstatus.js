@@ -25,7 +25,7 @@ export function unitStatus(g, record) {
     full = units.reduce((a, u) => a + typeOf(u).num('AI_Combat_Power', 0), 0);
   if (full > 0)
     lines.push(
-      `Combat strength: ${now}${now < full ? ` of ${full}` : ''}${units.length > 1 ? ` (${units.length} units together)` : ''}`
+      `Combat strength: ${now}/${full}${units.length > 1 ? ` (${units.length} units together)` : ''}`
     );
   const ranked = units.filter(u => (g.fleets || []).some(f => f.units.includes(u)) && earnsXp(u));
   if (units.length === 1 && ranked.length) lines.push(`Rank: ${rankName(record.xp)} (${progress(record.xp)})`);
@@ -45,7 +45,7 @@ export function unitStatus(g, record) {
     if (record.unitName) lines.unshift(`Name: ${record.unitName}`);
     const lost = destroyed(record);
     if (damaged.length)
-      lines.push(`Hull ${percent(conditionOf(record))}%${lost ? `, ${lost} hardpoint${lost > 1 ? 's' : ''} destroyed` : ''}`);
+      lines.push(`Damaged: hull at ${percent(conditionOf(record))}%${lost ? `, ${lost} hardpoint${lost > 1 ? 's' : ''} destroyed` : ''}`);
   } else if (damaged.length)
     lines.push(`${damaged.length} damaged, worst hull ${percent(Math.min(...damaged.map(conditionOf)))}%`);
   return lines;

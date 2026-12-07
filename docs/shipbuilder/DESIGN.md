@@ -340,3 +340,9 @@ Individual ships only. 50 XP for coming out of a battle alive, 30 per population
 for a station), shared by the damage each ship and its fighters did to it; auto-resolve gives the survival points only. Veteran at 100, Elite at 300, Legendary at 700, each rank
 +5% fire rate and shield recharge. XP stays through refits and is lost with the ship. The AI earns it too. Rank shows as
 stars on planet and reinforcement icons, and in hover text, Fleet rosters and the ship list.
+
+## Ship descriptions
+
+Space ships and stations show their numbers in place of the game's description, in both the galaxy and battle popups:
+hull, shield, weapons with counts, and fighters as launched/reserve at the player's tech level. Fighter squadrons and
+ground units keep their own text.

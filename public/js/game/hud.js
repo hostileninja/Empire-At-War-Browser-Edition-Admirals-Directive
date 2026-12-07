@@ -1,3 +1,4 @@
+import { shipStats } from './shipstats.js'; // ship builder
 import { chosenShipSlot } from './shipchoice.js'; // ship builder
 import { FAST_FORWARD } from './galacticspeed.js';
 import { db, loadFileList } from '../gamedata.js';
@@ -1399,12 +1400,14 @@ export class CommandBar {
     const craft = db.type(type.list('Squadron_Units')[0]);
     const name = (craft && db.t(craft.str('Text_ID'))) || db.t(src('Text_ID').str('Text_ID')) || type.name.replace(/_/g, ' ');
     const cls = db.t(src('Encyclopedia_Unit_Class').str('Encyclopedia_Unit_Class'));
-    const text = src('Encyclopedia_Text')
+    const stats = shipStats(type, (builder?.player ?? this.ui?.game?.human)?.techLevel); // ship builder: ships show their numbers
+    let text = src('Encyclopedia_Text')
       .list('Encyclopedia_Text')
       .map(id => db.text.get(id.toUpperCase()))
       .filter(s => s !== undefined)
       .join('\n')
       .replace(/\\n/g, '\n');
+    if (stats) text = stats.join('\n'); // ship builder
     const icons = k =>
       src(k)
         .list(k)

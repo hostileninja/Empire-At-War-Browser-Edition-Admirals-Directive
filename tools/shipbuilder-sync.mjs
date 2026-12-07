@@ -43,7 +43,7 @@ const HOOKED = [
   'public/js/game/savegame.js',
   'public/js/game/spacecampaign.js'
 ];
-const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-shipcode.mjs', 'test-shipresearch.mjs', 'test-shiproster.mjs', 'test-unitstatus.mjs', 'test-shipchoice.mjs', 'test-shipxp.mjs', 'test-shipcondition.mjs', 'test-boarding.mjs', 'test-module-graph.mjs'];
+const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-shipcode.mjs', 'test-shipresearch.mjs', 'test-shiproster.mjs', 'test-unitstatus.mjs', 'test-shipchoice.mjs', 'test-shipxp.mjs', 'test-shipstats.mjs', 'test-shipcondition.mjs', 'test-boarding.mjs', 'test-module-graph.mjs'];
 
 function writePatch() {
   const diff = git('diff', `${UPSTREAM}...HEAD`, '--', ...HOOKED);

@@ -38,6 +38,7 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shipresearch.js` | Designer research: the tree, its costs and what it gates |
 | `public/js/game/shipicons.js` | The mark on a variant's icon (hooks: one line at the end of `icons.js`) |
 | `public/js/game/unitstatus.js` | Strength and damage lines on hover (hooks: `galactic.js`, `galacticencyclopedia.js`) |
+| `public/js/game/shipstats.js` | Ship descriptions as numbers (hooks: `hud.js`, `galacticencyclopedia.js`) |
 | `public/js/game/shipxp.js` | Ship experience and rank (hooks: `sim.js`, `savegame.js`, `campaignbattle.js`, `galaxy.js`) |
 | `public/js/game/shipchoice.js` | Choosing which ship arrives (hooks: `hud.js`, `ui.js`, `commands.js`, `spacecampaignworker.js`) |
 | `public/js/game/shipnames.js` | Numbering and renaming your ships (hooks: `galactic.js`, `galaxy.js`) |

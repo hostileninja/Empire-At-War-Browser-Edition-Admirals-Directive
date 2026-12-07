@@ -27,6 +27,7 @@ export function shipLine(u) {
   return {
     name: u.unitName || label(u.type),
     strength: shipStrength(u),
+    full: u.type?.num?.('AI_Combat_Power', 0) || 0,
     rank: `${stars(u.xp)} ${rankName(u.xp)}`.trim(),
     condition: hull >= 0.999 && !lost ? 'Full' : `Hull ${Math.round(hull * 100)}%${lost ? `, ${lost} lost` : ''}`
   };
@@ -67,7 +68,7 @@ function openList(ui, type, ships, x, y, full) {
     b.setAttribute('role', 'menuitem');
     b.style.cssText =
       'display:grid;grid-template-columns:180px 110px 130px 110px;gap:8px;width:100%;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:5px 8px;cursor:pointer';
-    for (const text of [line.name, `Strength ${line.strength}`, line.condition, line.rank])
+    for (const text of [line.name, `Strength ${line.strength}/${line.full}`, line.condition, line.rank])
       b.append(Object.assign(document.createElement('span'), { textContent: text }));
     b.onpointerenter = () => (b.style.background = '#12304c');
     b.onpointerleave = () => (b.style.background = 'none');

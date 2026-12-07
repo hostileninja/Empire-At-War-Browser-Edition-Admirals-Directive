@@ -10,12 +10,12 @@ const flag = { type: isd, unitName: 'Devastator' },
   wing = [{ type: tie }, { type: tie }];
 const g = { fleets: [{ units: [flag, ...wing] }], planets: [] };
 
-assert.deepEqual(unitStatus(g, flag), ['Name: Devastator', 'Combat strength: 1000', 'Rank: Regular (0 of 100 XP)']);
+assert.deepEqual(unitStatus(g, flag), ['Name: Devastator', 'Combat strength: 1000/1000', 'Rank: Regular (0 of 100 XP)']);
 flag.cond = { hull: 0.4, hp: [1, 0] };
-assert.deepEqual(unitStatus(g, flag), ['Name: Devastator', 'Combat strength: 400 of 1000', 'Rank: Regular (0 of 100 XP)', 'Hull 40%, 1 hardpoint destroyed']);
-assert.deepEqual(unitStatus(g, wing[0]), ['Combat strength: 100 (2 units together)']);
+assert.deepEqual(unitStatus(g, flag), ['Name: Devastator', 'Combat strength: 400/1000', 'Rank: Regular (0 of 100 XP)', 'Damaged: hull at 40%, 1 hardpoint destroyed']);
+assert.deepEqual(unitStatus(g, wing[0]), ['Combat strength: 100/100 (2 units together)']);
 wing[1].cond = { hull: 0.5 };
-assert.deepEqual(unitStatus(g, wing[0]), ['Combat strength: 75 of 100 (2 units together)', '1 damaged, worst hull 50%']);
+assert.deepEqual(unitStatus(g, wing[0]), ['Combat strength: 75/100 (2 units together)', '1 damaged, worst hull 50%']);
 
 const data = new Uint8ClampedArray(52 * 52 * 4);
 paintMark(data, 52, 52, 52, [1, 2, 3]);

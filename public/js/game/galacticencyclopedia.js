@@ -1,3 +1,4 @@
+import { shipStats } from './shipstats.js'; // ship builder
 import { db } from '../gamedata.js';
 import { fontFamily } from '../fonts.js';
 import { componentFont, loadComponentFont, paintNativeText } from '../nativefont.js';
@@ -205,7 +206,9 @@ export class GalacticEncyclopedia {
     }
     items.push(this.image('e_line.tga', width / 2 - padding, 0, { end: true }));
     for (const line of status) items.push(...this.text(line, 'ENCYCLOPEDIA_TEXT', { tint: [255, 215, 56, 255] })); // ship builder
-    for (const id of [...type.list('Encyclopedia_Text'), ...type.list('Hero_Ability')]) items.push(...this.text(db.t(id)));
+    const stats = shipStats(type, this.game?.galaxy?.players.find(p => p.faction === this.game.me)?.tech); // ship builder: ships show their numbers
+    for (const line of stats || []) items.push(...this.text(line));
+    for (const id of [...(stats ? [] : type.list('Encyclopedia_Text')), ...type.list('Hero_Ability')]) items.push(...this.text(db.t(id)));
     const groups = [type.list('Encyclopedia_Good_Against'), type.list('Encyclopedia_Vulnerable_To')];
     if (groups.some(g => g.length)) {
       items.push(this.image('e_line2.tga', Math.trunc(width / 2 - padding) - padding, 0, { end: true }));

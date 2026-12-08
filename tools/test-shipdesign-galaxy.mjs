@@ -56,6 +56,23 @@ assert.ok(
   'the ISD is offered to the designer'
 );
 
+// The designer's hull gate (set by the panel) narrows the list; see test-shipdesign-hull-gate.mjs for the real rule.
+{
+  const can = new Set(availableUnits(g, kuat.index, owner, 'space'));
+  const all = sd.designableHulls(player);
+  sd.setHullGate(t => can.has(t));
+  const gated = sd.designableHulls(player);
+  const ships = list => list.filter(sd.isDesignableHull); // stations are not gated: they are only buildable at their next level
+  assert.ok(ships(gated).length && ships(gated).every(t => can.has(t)), 'gated designer ships are all buildable at an owned planet');
+  assert.ok(gated.length <= all.length, 'the gate only narrows the list');
+  sd.setHullGate(t => t !== db.type('Star_Destroyer'));
+  assert.ok(!sd.designableHulls(player).some(t => t.name === 'Star_Destroyer'), 'a hull the gate refuses is not offered');
+  sd.setHullGate(() => false);
+  assert.equal(ships(sd.designableHulls(player)).length, 0, 'with no buildable ship none is offered, so the palette has no ship weapons');
+  sd.setHullGate(null);
+  assert.equal(sd.designableHulls(player).length, all.length, 'clearing the gate restores the list');
+}
+
 const slots = sd.hullSlots(db.type('Star_Destroyer')).filter(s => !s.locked);
 const design = {
   id: 'G1',

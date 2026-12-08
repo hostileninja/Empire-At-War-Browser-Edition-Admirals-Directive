@@ -893,12 +893,22 @@ export function clearDesigns() {
 
 // Hulls a player may design on now: designable, of their faction, at or below their tech level, not locked, and
 // already researched (mods grey unresearched ships out through disabledTypes; those stay out of the list).
+// The campaign's own build rules, set by the designer panel while it is open: a function that says whether the player's
+// faction could ever build a hull. Affiliation alone is not enough: a mod (Thrawn's Revenge) lists a hull under several
+// factions but ties it to shipyards only some of them can build, so without this the designer offered hulls a faction
+// can never build (the Empire of the Hand's Imperial I Star Destroyer). Unset (tests) it checks nothing more.
+let hullGate = null;
+export const setHullGate = fn => {
+  hullGate = typeof fn === 'function' ? fn : null;
+};
+
 export function designableHulls(player) {
   const has = (list, t) => (list || []).some(n => up(n) === up(t.name));
   return [...db.types.values()].filter(
     t =>
       isDesignable(t) &&
       t.list('Affiliation').some(a => up(a) === up(player.faction)) &&
+      (!hullGate || !isDesignableHull(t) || hullGate(t)) &&
       t.num('Tech_Level', 0) <= (player.tech ?? 99) &&
       !has(player.lockedTypes, t) &&
       !has(player.disabledTypes, t) &&

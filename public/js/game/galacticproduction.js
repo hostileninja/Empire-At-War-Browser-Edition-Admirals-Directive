@@ -209,6 +209,20 @@ function hasStructures(p, owner, type) {
   const own = structures(p, owner).map(u => upperName(u.type));
   return groups.every(group => group.some(n => !db.type(n) || own.includes(n)));
 }
+// Whether a faction could ever build a type, whatever it has built so far: every group of required shipyard structures
+// names at least one the faction may own. A mod lists a hull under several factions (`Affiliation`) but ties it to
+// shipyards that only some of them can build (Thrawn's Revenge: the Empire of the Hand's Imperial I Star Destroyer
+// wants Empire, Pentastar, Zsinj... yards and none of its own). Like hasStructures, a name the data does not define
+// counts as met, and so does a structure that names no faction.
+export function buildableByFaction(type, owner) {
+  const o = String(owner).toUpperCase();
+  return structureRequirements(type).every(group =>
+    group.some(n => {
+      const s = db.type(n);
+      return !s || !s.list('Affiliation').length || s.list('Affiliation').some(a => String(a).toUpperCase() === o);
+    })
+  );
+}
 function hasOrbiting(g, p, owner, type) {
   const needed = requirements(type, 'Required_Orbiting_Units');
   if (!needed.length) return true;

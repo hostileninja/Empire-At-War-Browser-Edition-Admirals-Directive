@@ -10,7 +10,7 @@ import * as sd from './shipdesign.js';
 import * as sr from './shipresearch.js';
 import { encodeDesign, decodeDesign, codeBlock } from './shipcode.js';
 import { refitCandidates, queueRefit, REFIT_LABOR_SHARE } from './shiprefit.js';
-import { payAsYouGo } from './galacticproduction.js';
+import { payAsYouGo, buildableByFaction } from './galacticproduction.js';
 import { fleetRoster } from './shiproster.js';
 import { numberShips, renameShip, isShip, MAX_NAME } from './shipnames.js';
 import { rankName, stars, progress, earnsXp, RANK_BONUS, SURVIVE_XP } from './shipxp.js';
@@ -150,6 +150,7 @@ export class ShipBuilderPanel {
     this.open = true;
     pauseGalactic(this.game, true);
     this.build();
+    sd.setHullGate(t => buildableByFaction(t, this.player.faction)); // no hull the faction's shipyards can never build
     const hulls = sd.designableHulls(this.player);
     this.hulls = hulls;
     this.renderLeft();
@@ -160,6 +161,7 @@ export class ShipBuilderPanel {
   close() {
     if (!this.open) return;
     this.open = false;
+    sd.setHullGate(null);
     cancelAnimationFrame(this.raf);
     this.ro?.disconnect();
     removeEventListener('keydown', this.onKey, true);

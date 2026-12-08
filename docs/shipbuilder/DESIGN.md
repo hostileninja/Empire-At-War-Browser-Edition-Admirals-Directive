@@ -125,6 +125,25 @@ freed like before. A true "plated over" look would need new art (the models have
 - Tested: Mon Calamari + placed bay + Y-Wings launches in battle and stops when the bay dies. The ISD without a hangar
   is cheaper and fits two more batteries.
 
+### Only hulls the faction could ever build
+
+`Affiliation` is not enough. Thrawn's Revenge shares many Imperial hulls between factions through `Affiliation`, and
+that is fine (any of their shipyards builds a Victory I). But some hulls list a faction while requiring shipyards
+(`Required_Special_Structures`) that none of that faction can own: the Empire of the Hand's Imperial I Star Destroyer,
+Victory I, Venator and Strike Cruiser (7 hulls); Pentastar's Munificent (needs the Corporate Sector's ship market);
+Hutt Cartels' Namana Cruiser and Keldabe. The designer used to offer them.
+
+`buildableByFaction(type, faction)` in `galacticproduction.js` says whether every group of required structures names
+one the faction may own (a name the data does not define, or a structure that names no faction, counts as met, like
+the build list). The panel gives it to `setHullGate` when it opens, and `designableHulls` applies it to ships. The weapon
+palette, abilities and design codes all read `designableHulls`, so they follow. It needs no game state: it does not
+hide hulls for lack of a shipyard level or planet the player has not got yet, only hulls the faction can never build.
+Stations are not gated. In the base game it removes nothing. Tested in `tools/test-shipdesign-hull-gate.mjs` (set
+`SWR_TEST_MOD` to the Thrawn's Revenge folder for the mod check).
+
+Not covered: `Required_Planets` (18 TR hulls per faction name planet types) and shipyard level. A hull that needs a
+planet type the faction never holds is still offered.
+
 ### Only researched hulls
 
 The designer lists a hull only if the player could build it now: not locked, initially-locked ones unlocked, and **not

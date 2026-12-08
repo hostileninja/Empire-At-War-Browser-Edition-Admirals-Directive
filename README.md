@@ -16,16 +16,15 @@ permission.
 
 - **Ship designer:** in galactic conquest, build your own variants of ships and space stations. Swap weapons, place
   new gun mounts, change the fighter hangar, shields, armor, engines and abilities, all within a tonnage budget.
-- **Ship component research and refits:** unlock designer options with a research tree, and refit ships you already own.
-- **Design codes:** share a design as a single line of text.
-- **Persistent ship damage:** damaged ships stay damaged between battles until they are repaired.
-- **Named ships with experience:** ships earn ranks, and you choose which one arrives as reinforcement.
-- **Fleet rosters:** one list of everything you have in space.
-- **Fleet reinforcements:** fleets already on their way to a planet jump into the battle there, later the further out
+- **Directional shields:** shielded ships have separate fore, aft, port and starboard shields.
+- **GC delayed reinforcements:** fleets already on their way to a planet jump into the battle there, later the further out
   they were.
+- **Persistent ship damage:** damaged ships stay damaged between battles until they are repaired over time above a friendly planet.
+- **Ship component research and refits:** unlock designer options with a research tree, and refit ships you already own.
+- **Named ships with experience:** ships earn ranks, and you choose which one arrives as reinforcement.
+- **Fleet rosters:** one list of everything you have in space. **Can rename any ship at will**.
 - **Wrecks:** destroyed frigates and larger ships stay on the battlefield. Ships steer around them and they block
   weapons fire. Hulks that a death animation drops out of the fight stop blocking.
-- **Directional shields:** shielded ships have separate fore, aft, port and starboard shields.
 - **Boarding actions:** board and capture enemy capital ships. First phase, for the human player only.
 - **Ship stats:** ship descriptions show hull, shields, weapons and fighters.
 

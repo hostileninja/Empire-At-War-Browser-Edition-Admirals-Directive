@@ -22,10 +22,11 @@ index fca682f..2c42f2c 100644
    return cats.some(c => tc.has(c));
  }
 diff --git a/public/js/game/campaignbattle.js b/public/js/game/campaignbattle.js
-index 4bad12e..cfd7fda 100644
+index 4bad12e..10df58f 100644
 --- a/public/js/game/campaignbattle.js
 +++ b/public/js/game/campaignbattle.js
-@@ -1,3 +1,7 @@
+@@ -1,3 +1,8 @@
++import { deployed } from './shipdeploy.js'; // ship builder: a side's own starting layout
 +import { placeInbound, inboundResult } from './inbound.js'; // fleet reinforcements
 +import { capturedShips } from './boarding.js'; // boarding actions
 +import { applyCondition, battleConditions, battleExperience } from './shipcondition.js'; // ship builder: persistent damage
@@ -33,7 +34,19 @@ index 4bad12e..cfd7fda 100644
  import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
  
  import { db } from '../gamedata.js';
-@@ -539,7 +543,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -528,8 +533,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+     const companies = [],
+       spawned = [];
+     const placed = field.filter(r => !aboard.includes(r));
+-    for (const { u, x, y } of arrange(placed, at, facing)) {
+-      const e = w.spawn(u.type, p, x, y, facing);
++    for (const { u, x, y, heading } of deployed(arrange(placed, at, facing), s.deploy, at, facing, s === cb.attacker ? defend : entry)) {
++      // ship builder: the player's own layout (`s.deploy`) sets a ship's place and heading
++      const e = w.spawn(u.type, p, x, y, heading ?? facing);
+       if (!e) {
+         book.absent.push(u.gid);
+         continue;
+@@ -539,7 +545,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        if (u.companyType) companies.push([u.companyType, e]);
        if (hyper && !w.tacticalSuperweapons?.record(e)) w.startHyperspace(e);
        book.entity.set(u.gid, e);
@@ -43,7 +56,7 @@ index 4bad12e..cfd7fda 100644
      }
      const flagship = lead ? pickFlagship(spawned) : null;
      if (flagship && (aboard.length || companies.some(([c]) => c.list('Company_Units').some(n => flagshipRider(db.type(n))))))
-@@ -608,6 +614,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -608,6 +616,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        const at = t === teams[d.team] ? defend : entry;
        t.spawnPoints.push({ x: at.x, y: at.y, heading: Number.isFinite(at.heading) ? at.heading : Math.atan2(-at.y, -at.x) });
      }
@@ -51,7 +64,7 @@ index 4bad12e..cfd7fda 100644
    w.recountPop();
    return book;
  }
-@@ -696,6 +703,10 @@ export function battleResult(w, book, cb, winnerTeam) {
+@@ -696,6 +705,10 @@ export function battleResult(w, book, cb, winnerTeam) {
      stationFought: cb.defender.station || null,
      orbitalFought: [...(book.orbital || new Map()).keys()],
      winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
@@ -111,10 +124,11 @@ index c5a7b49..c510d32 100644
      }
      case 'special': {
 diff --git a/public/js/game/galactic.js b/public/js/game/galactic.js
-index 8898205..f3f8b8f 100644
+index 8898205..bfdac61 100644
 --- a/public/js/game/galactic.js
 +++ b/public/js/game/galactic.js
-@@ -1,3 +1,10 @@
+@@ -1,3 +1,11 @@
++import { offerDeployment } from './shipdeploypanel.js'; // ship builder: the defender places the fleet
 +import { inboundField, landArrived } from './inbound.js'; // fleet reinforcements
 +import { numberShips } from './shipnames.js'; // ship builder
 +import { unitStatus } from './unitstatus.js'; // ship builder hover details
@@ -125,7 +139,7 @@ index 8898205..f3f8b8f 100644
  import { expansion } from '../edition.js';
  import { topUpGalacticCredits, battlePopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
  import { refreshModEffects } from '../d3d9/material.js';
-@@ -492,6 +499,7 @@ export class GalacticGame {
+@@ -492,6 +500,7 @@ export class GalacticGame {
        document.body.classList.add('original-hud');
        await prepareComponentFonts(hud.comps, Math.round(uiTextHeight() * textPixelRatio()));
        this.ui = new GalacticBar(this, hud);
@@ -133,7 +147,7 @@ index 8898205..f3f8b8f 100644
        this.scriptUI = new ScriptUI(this, hud);
        // an open battle prompt is not saved as a dead shell: the battle is asked again after the load
        g.scriptUISnapshot = () => this.scriptUI.snapshot().map(s => (PENDING_SHELLS.includes(s.name) ? { ...s, visible: false } : s));
-@@ -2357,7 +2365,8 @@ export class GalacticGame {
+@@ -2357,7 +2366,8 @@ export class GalacticGame {
        shown = view?.slot.record;
      if (shown && !view.slot.el.hidden && this.overview && !this.overview.root.hidden) {
        const type = shown.carries || shown.type;
@@ -143,7 +157,7 @@ index 8898205..f3f8b8f 100644
        return;
      }
      const idle = this.mouse.in !== false && !this.dragFleet && this.dragGround === undefined,
-@@ -3336,6 +3345,7 @@ export class GalacticGame {
+@@ -3336,6 +3346,7 @@ export class GalacticGame {
                return {
                  gid: fi + ':' + ui,
                  type: type.name,
@@ -151,7 +165,7 @@ index 8898205..f3f8b8f 100644
                  ...unitNameField(u),
                  ...(company && (companySpaceForm(company) === type || ridesFlagship(company)) ? { company: company.name } : {}),
                  pathfinder: !!u.pathfinder || u === lead
-@@ -3380,6 +3390,7 @@ export class GalacticGame {
+@@ -3380,6 +3391,7 @@ export class GalacticGame {
          planetWeapons: (pl.groundStructures || [])
            .filter(u => !u.dead && u.type.bool('Is_Special_Weapon_In_Space') && u.type.num('Special_Weapon_Index', -1) >= 0)
            .map(u => u.type.name),
@@ -159,7 +173,7 @@ index 8898205..f3f8b8f 100644
          attacker: { team: 0, units: units(b.attacker) },
          defender: {
            team: 1,
-@@ -3405,6 +3416,7 @@ export class GalacticGame {
+@@ -3405,6 +3417,7 @@ export class GalacticGame {
      if (r.credits) this.applyTacticalCredits(r);
      if (r.mode !== 'land') this.victory.superweaponBattle(r);
      this.victory.tacticalDeaths(r);
@@ -167,7 +181,7 @@ index 8898205..f3f8b8f 100644
      const story = this.story,
        context = story && this.galaxy.planets[r.planet] ? story.battleContext(this.galaxy.planets[r.planet], r.sides) : null,
        tally = this.battleTally(r);
-@@ -3466,10 +3478,12 @@ export class GalacticGame {
+@@ -3466,10 +3479,12 @@ export class GalacticGame {
              if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
            });
        });
@@ -180,7 +194,7 @@ index 8898205..f3f8b8f 100644
      if ((r.victoryType === 11 || r.victoryType === 12) && r.sides)
        this.battles.retreat(r.planet, r.winner === 'attacker' ? r.sides[1] : r.sides[0]);
      const stationOwner = pl.stationOwner || pl.owner,
-@@ -3505,6 +3519,7 @@ export class GalacticGame {
+@@ -3505,6 +3520,7 @@ export class GalacticGame {
      if (r.planetDestroyed) destroyPlanet(this, pl, false);
      told(pl, lost, r.winner === 'attacker' ? 0 : 1, true);
      for (const u of wrecked) u.dead = true;
@@ -188,7 +202,17 @@ index 8898205..f3f8b8f 100644
      this.logBattle(r, tally);
      this.lastResult = r;
    }
-@@ -4380,6 +4395,9 @@ export class GalacticGame {
+@@ -4305,7 +4321,8 @@ export class GalacticGame {
+       }
+       this.galaxy.storyLuaReady = b.storySave;
+       try {
+-        stageStart(this.battleSetup());
++        const setup = this.battleSetup();
++        if (!offerDeployment(this, b, setup, stageStart)) stageStart(setup); // ship builder: a defender may place the fleet first
+       } finally {
+         this.galaxy.storyLuaReady = null;
+         b.storySave = null;
+@@ -4380,6 +4397,9 @@ export class GalacticGame {
      {
        {
          const payments = stepIncome(this.galaxy, dt);
@@ -198,7 +222,7 @@ index 8898205..f3f8b8f 100644
          if (this.galaxy.cheatFlags) topUpGalacticCredits(this.galaxy);
          this.ai?.income(payments);
          stepCorruption(this);
-@@ -4397,6 +4415,16 @@ export class GalacticGame {
+@@ -4397,6 +4417,16 @@ export class GalacticGame {
            this.ai?.productionHooks,
            i => this.battle?.p === i || this.pendingBattle?.request?.p === i
          );
@@ -215,7 +239,7 @@ index 8898205..f3f8b8f 100644
          for (const x of completed.interrupted || [])
            if (x.owner === this.me)
              this.galacticLog?.message(
-@@ -4435,7 +4463,8 @@ export class GalacticGame {
+@@ -4435,7 +4465,8 @@ export class GalacticGame {
            this.story?.fleetEntered?.({ ...f, raid: raid ? p : undefined }, this.galaxy.planets[p]);
            delete f.raid;
            if (raid) for (const u of raid) u.raiding = true;

@@ -22,11 +22,11 @@ index fca682f..2c42f2c 100644
    return cats.some(c => tc.has(c));
  }
 diff --git a/public/js/game/campaignbattle.js b/public/js/game/campaignbattle.js
-index 4bad12e..10df58f 100644
+index 4bad12e..3ab8035 100644
 --- a/public/js/game/campaignbattle.js
 +++ b/public/js/game/campaignbattle.js
 @@ -1,3 +1,8 @@
-+import { deployed } from './shipdeploy.js'; // ship builder: a side's own starting layout
++import { deployed, chosenField } from './shipdeploy.js'; // ship builder: a side's own starting layout and choice of who fights
 +import { placeInbound, inboundResult } from './inbound.js'; // fleet reinforcements
 +import { capturedShips } from './boarding.js'; // boarding actions
 +import { applyCondition, battleConditions, battleExperience } from './shipcondition.js'; // ship builder: persistent damage
@@ -34,7 +34,25 @@ index 4bad12e..10df58f 100644
  import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
  
  import { db } from '../gamedata.js';
-@@ -528,8 +533,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -518,18 +523,23 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+       const type = tacticalTransportType(u);
+       return type === u.type ? u : { ...u, type, companyType: u.type };
+     });
+-    const { field, waiting } = splitForCap(
+-      roster,
+-      p.faction ? p.faction.num('Space_Tactical_Unit_Cap', 0) : 0,
+-      s === cb.attacker ? cb.linked : null
++    const cap = p.faction ? p.faction.num('Space_Tactical_Unit_Cap', 0) : 0;
++    // ship builder: the player's choice of who starts in the fight (s.deploy.fight), within the cap
++    const { field, waiting } = chosenField(
++      splitForCap(roster, cap, s === cb.attacker ? cb.linked : null),
++      cap,
++      s === cb.attacker && cb.linked ? null : s.deploy,
++      t => spacePop(t),
++      u => !!u.companyType && ridesFlagship(u.companyType)
+     );
+     const lead = flagshipRecord(field),
+       aboard = lead ? field.filter(u => u.companyType && ridesFlagship(u.companyType)) : [];
      const companies = [],
        spawned = [];
      const placed = field.filter(r => !aboard.includes(r));
@@ -46,7 +64,7 @@ index 4bad12e..10df58f 100644
        if (!e) {
          book.absent.push(u.gid);
          continue;
-@@ -539,7 +545,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -539,7 +549,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        if (u.companyType) companies.push([u.companyType, e]);
        if (hyper && !w.tacticalSuperweapons?.record(e)) w.startHyperspace(e);
        book.entity.set(u.gid, e);
@@ -56,7 +74,7 @@ index 4bad12e..10df58f 100644
      }
      const flagship = lead ? pickFlagship(spawned) : null;
      if (flagship && (aboard.length || companies.some(([c]) => c.list('Company_Units').some(n => flagshipRider(db.type(n))))))
-@@ -608,6 +616,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -608,6 +620,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        const at = t === teams[d.team] ? defend : entry;
        t.spawnPoints.push({ x: at.x, y: at.y, heading: Number.isFinite(at.heading) ? at.heading : Math.atan2(-at.y, -at.x) });
      }
@@ -64,7 +82,7 @@ index 4bad12e..10df58f 100644
    w.recountPop();
    return book;
  }
-@@ -696,6 +705,10 @@ export function battleResult(w, book, cb, winnerTeam) {
+@@ -696,6 +709,10 @@ export function battleResult(w, book, cb, winnerTeam) {
      stationFought: cb.defender.station || null,
      orbitalFought: [...(book.orbital || new Map()).keys()],
      winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',

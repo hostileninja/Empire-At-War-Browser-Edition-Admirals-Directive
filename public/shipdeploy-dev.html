@@ -2,6 +2,7 @@
 <!-- Deployment screen dev page: opens the defender's deployment screen on its own, without starting a campaign.
      npm start, then http://localhost:8377/shipdeploy-dev.html
      ?faction=Rebel   ?map=_SPACE_PLANET_RATTATAK_01.TED   ?ships=Star_Destroyer,Star_Destroyer,Tartan_Patrol_Cruiser
+     ?pathfinder   (the first ship is the marked pathfinder: it starts alone, so nothing can be chosen)
      The chosen layout is printed on the page instead of starting a battle. -->
 <html lang="en">
   <head>
@@ -36,8 +37,9 @@
         status = document.getElementById('status');
       const faction = q.get('faction') || 'Empire';
       const fleets = {
-        Empire: ['Star_Destroyer', 'Star_Destroyer', 'Victory_Destroyer', 'Victory_Destroyer', 'Tartan_Patrol_Cruiser', 'Tartan_Patrol_Cruiser', 'Corellian_Corvette', 'Corellian_Corvette', 'TIE_Fighter_Squadron', 'TIE_Fighter_Squadron'],
-        Rebel: ['Calamari_Cruiser', 'Calamari_Cruiser', 'Nebulon_B_Frigate', 'Nebulon_B_Frigate', 'Corellian_Corvette', 'Corellian_Corvette', 'X-Wing_Squadron', 'X-Wing_Squadron', 'Y-Wing_Squadron']
+        // more than the unit cap holds (20 population for the Empire in the base game), so there is something to choose
+        Empire: [...Array(5).fill('Star_Destroyer'), 'Victory_Destroyer', 'Victory_Destroyer', 'Victory_Destroyer', 'Tartan_Patrol_Cruiser', 'Tartan_Patrol_Cruiser', 'Corellian_Corvette', 'Corellian_Corvette', 'TIE_Fighter_Squadron', 'TIE_Fighter_Squadron'],
+        Rebel: [...Array(4).fill('Calamari_Cruiser'), 'Nebulon_B_Frigate', 'Nebulon_B_Frigate', 'Nebulon_B_Frigate', 'Corellian_Corvette', 'Corellian_Corvette', 'X-Wing_Squadron', 'X-Wing_Squadron', 'Y-Wing_Squadron']
       };
       try {
         await loadGameData(t => (status.textContent = t));
@@ -45,7 +47,7 @@
         const setup = {
           mapFile: q.get('map') || '_SPACE_PLANET_RATTATAK_01.TED',
           campaign: {
-            defender: { team: 1, units: names.map((type, i) => ({ gid: '1:' + i, type })), station: null },
+            defender: { team: 1, units: names.map((type, i) => ({ gid: '1:' + i, type, ...(q.has('pathfinder') && i === 0 ? { pathfinder: true } : {}) })), station: null },
             attacker: { team: 0, units: [] }
           }
         };

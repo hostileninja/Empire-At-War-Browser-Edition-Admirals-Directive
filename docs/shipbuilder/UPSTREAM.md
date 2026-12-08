@@ -49,6 +49,7 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shipcode.js` | Design codes |
 | `public/js/game/shipdeploy.js` | Deployment layouts: presets, the check, `deployed` (no imports: the battle thread loads it) |
 | `public/js/game/shipdeployunits.js` | Which defending ships are placed, their sizes, the standard arrangement as spots |
+| `public/js/game/shipdeploysilhouette.js` | Each ship's top-down silhouette for the deployment plan (uses `shieldhud.js`'s `silhouetteTriangles`) |
 | `public/js/game/shipdeploypanel.js` | The deployment screen (hooks: `campaignbattle.js`, `galactic.js`) |
 | `public/shipdeploy-dev.html` | Deployment screen dev page |
 | `public/shipbuilder-dev.html` | Dev page |
@@ -131,7 +132,7 @@ New files: `shipdeploy.js` (it must have no imports: the battle thread loads it)
 
 | File | Hook |
 | --- | --- |
-| `campaignbattle.js` | `import { deployed } from ./shipdeploy.js` (top); in `placeCampaignBattle`'s `side()`, the loop over `arrange(placed, at, facing)` becomes `for (const { u, x, y, heading } of deployed(arrange(placed, at, facing), s.deploy, at, facing, s === cb.attacker ? defend : entry))` and `w.spawn(u.type, p, x, y, heading ?? facing)` |
+| `campaignbattle.js` | `import { deployed, chosenField } from ./shipdeploy.js` (top); in `placeCampaignBattle`'s `side()`, `const { field, waiting } = splitForCap(roster, cap, linked)` becomes `const cap = …; const { field, waiting } = chosenField(splitForCap(roster, cap, s === cb.attacker ? cb.linked : null), cap, s === cb.attacker && cb.linked ? null : s.deploy, t => spacePop(t), u => !!u.companyType && ridesFlagship(u.companyType))`; and the loop over `arrange(placed, at, facing)` becomes `for (const { u, x, y, heading } of deployed(arrange(placed, at, facing), s.deploy, at, facing, s === cb.attacker ? defend : entry))` and `w.spawn(u.type, p, x, y, heading ?? facing)` |
 | `galactic.js` | `import { offerDeployment } from ./shipdeploypanel.js` (top); in `advanceBattle`, `stageStart(this.battleSetup())` becomes `const setup = this.battleSetup(); if (!offerDeployment(this, b, setup, stageStart)) stageStart(setup);` |
 
 ## Resolving a conflict

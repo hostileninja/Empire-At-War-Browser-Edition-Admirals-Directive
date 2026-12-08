@@ -388,17 +388,28 @@ is plain data so a network game can send it later.
 
 **The screen** (`shipdeploypanel.js`). In single-player galactic conquest, when you defend a planet and fight the battle
 (not auto-resolve), the galaxy pauses just before the battle starts and a top-down plan opens: the enemy arrives from the
-top, a dashed ring is the zone you may use, and each ship is a box at its real size, bow marked. Formation buttons:
+top, a dashed ring is the zone you may use, and each ship is drawn as its own top-down silhouette at its real size (the
+same flattening of the model as the shield display; a squadron shows its fighters in their formation, drawn at least
+11 px each so a flight stays readable; a ship whose model cannot be read is a box), with a mark ahead of the bow. Formation buttons:
 **Standard** (what the battle always did), **Battle line**, **Wedge**, **Forward screen**, **All-round** (ringed, facing
 outward) and **Hold back**. Or place by hand: drag a ship, drag empty space to select several (shift-click adds), **Q** and
 **E** turn 15°, arrow keys nudge, the wheel zooms, and *Face the enemy* / *Face outward* set headings. A ship dropped or
 turned onto a neighbour pushes it aside (exact box overlap, headings included). **Deploy and fight** starts the battle;
 **Skip** or **Esc** starts it with the standard arrangement; a stalled load (20 s) or any error does the same. `?nodeploy`
-in the page address turns the screen off. Ships over the faction's unit cap are not listed (they come as reinforcements,
-and the footer says how many); ships carried aboard the flagship are not either, exactly as `side()` works them out.
+in the page address turns the screen off.
+
+**Who fights.** The right-hand column lists the whole fleet in two groups, *In the fight* and *In reserve*, each ship with
+a **−** (hold it back) or **+** (send it in), its population cost, and its hull % if damaged. A meter shows population used
+against the faction's cap (`Space_Tactical_Unit_Cap`: 20 for the Empire and 25 for the Rebels in the base game, 300 in
+Thrawn's Revenge); **+** is disabled for a ship that would not fit, and the last ship cannot be held back. **Auto** goes back
+to who the battle would send on its own. Ships that cost no population always fight, and a company carried aboard the
+flagship is not part of the choice, and neither is anything when a pathfinder is set (the game then starts that ship alone,
+so the screen does not open). Choosing a different fleet re-lays a named formation for the ships now in the fight; a
+hand-made layout keeps its ships where they are and puts a joining ship at its standard place, pushing the others aside.
+Reserve ships come as reinforcements, as they do for ships over the cap.
 
 **The data** (`shipdeploy.js`, no game or page imports, so the battle thread loads it). A layout is
-`{ v: 1, preset, spots: { [gid]: { f, l, h } } }` in the fleet's own frame: `f` units ahead of the defending marker toward
+`{ v: 1, preset, spots: { [gid]: { f, l, h } }, fight?: [gid, …] }` in the fleet's own frame: `f` units ahead of the defending marker toward
 where the enemy arrives, `l` to its left, `h` degrees of heading off facing the enemy (+ turns to port). It is saved as
 `defender.deploy` in the battle setup (`setup.campaign`), so it goes through the page change like the rest of the setup.
 `cleanDeploy` is the check anything must pass before use: known ships only, finite places, inside the zone, headings
@@ -406,27 +417,35 @@ wrapped. The zone is 42% of the distance from the defending marker to the neares
 standard arrangement needs it, never past 60%), so it cannot reach the attacker. On the base game maps that distance runs
 from 2,645 to 8,401 units; ships are 40 to 550 across.
 
-**In the battle.** `placeCampaignBattle`'s `side()` runs `deployed(arrange(...), s.deploy, ...)`: a ship with a place in the
-layout stands there with its chosen heading, every other ship keeps its standard place, and with no layout the list comes
-back unchanged. Both sides honour `deploy`; the screen offers it to the defender only.
+**In the battle.** `placeCampaignBattle`'s `side()` does two things with `s.deploy`. First `chosenField(splitForCap(...), cap, s.deploy, …)`
+decides who starts: with `deploy.fight` the field is those ships, as many as the cap holds, in the battle's own order, and
+the rest wait as reinforcements (free ships and flagship riders stay where the battle put them; a set pathfinder, an empty
+or unknown choice all give the battle's own split back). Then `deployed(arrange(...), s.deploy, ...)`: a ship with a place
+in the layout stands there with its chosen heading, every other ship keeps its standard place, and with no layout the list
+comes back unchanged. Both sides honour `deploy`; the screen offers it to the defender only. The screen asks the same
+`chosenField` (through `startingFleet`) what the battle will do, so what it shows is what the battle does.
 
 **Files.** `shipdeploy.js` (presets, `cleanDeploy`, `deployed`, `separate`, `zoneLimit`), `shipdeployunits.js` (which ships
-are placed and their sizes, the standard arrangement as spots), `shipdeploypanel.js` (the screen and `offerDeployment`),
+are placed and their sizes, the standard arrangement as spots), `shipdeploysilhouette.js` (each ship's silhouette, built once
+per model around the model's real pivot), `shipdeploypanel.js` (the screen and `offerDeployment`),
 `public/shipdeploy-dev.html` (the screen on its own: `npm start`, then `/shipdeploy-dev.html?faction=Rebel&map=…`).
 
-**Hooks in upstream files:** `campaignbattle.js` (import, and the loop in `side()`), `galactic.js` (import, and
+**Hooks in upstream files:** `campaignbattle.js` (import, `chosenField` around `splitForCap`, and the loop in `side()`), `galactic.js` (import, and
 `advanceBattle`: `offerDeployment` before `stageStart`).
 
 **Tests.** `tools/test-shipdeploy.mjs`: the presets (every ship placed, inside the zone, no overlaps), the layout check
 (unknown ships, non-finite numbers, huge numbers, `__proto__`), `separate` (including a ship turned into a neighbour),
-`deployed`, and a real `placeCampaignBattle` on a campaign map: chosen ships land where the layout says with the chosen
-heading, the others do not move, bad layouts never give a bad position, and each preset lands where the screen showed it.
+`deployed`, `chosenField` (the cap, free ships, riders, a pathfinder, bad input), and a real `placeCampaignBattle` on a
+campaign map: chosen ships land where the layout says with the chosen heading, the others do not move, bad layouts never
+give a bad position, each preset lands where the screen showed it, and with more ships than the cap the chosen ones start,
+the rest wait, the cap holds, and the screen's starting fleet is the battle's.
 
 **Multiplayer, later.** The layout is already data: the defending player would send it to the host as a lockstep command
 before the battle, the host runs `cleanDeploy` on it, and every peer places ships from the same checked layout. Both
 players deploying at once needs a time limit on the screen so one cannot stall the other.
 
-**Not done yet.** The computer defender always uses the standard arrangement (it could pick a preset by fleet makeup).
+**Not done yet.** The computer defender always uses the standard arrangement and the battle's own split (it could pick a preset
+and a fleet by makeup).
 No attacker approach formation. Station and orbital structures are not placed by the player. The plan does not show the
 station, asteroid fields or other obstacles, so a ship may be put inside one (the map's own marker for the defenders is
 clear of them; ships placed away from it may not be).

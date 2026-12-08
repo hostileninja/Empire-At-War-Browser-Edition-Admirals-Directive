@@ -1,4 +1,4 @@
-import { deployed } from './shipdeploy.js'; // ship builder: a side's own starting layout
+import { deployed, chosenField } from './shipdeploy.js'; // ship builder: a side's own starting layout and choice of who fights
 import { placeInbound, inboundResult } from './inbound.js'; // fleet reinforcements
 import { capturedShips } from './boarding.js'; // boarding actions
 import { applyCondition, battleConditions, battleExperience } from './shipcondition.js'; // ship builder: persistent damage
@@ -523,10 +523,14 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
       const type = tacticalTransportType(u);
       return type === u.type ? u : { ...u, type, companyType: u.type };
     });
-    const { field, waiting } = splitForCap(
-      roster,
-      p.faction ? p.faction.num('Space_Tactical_Unit_Cap', 0) : 0,
-      s === cb.attacker ? cb.linked : null
+    const cap = p.faction ? p.faction.num('Space_Tactical_Unit_Cap', 0) : 0;
+    // ship builder: the player's choice of who starts in the fight (s.deploy.fight), within the cap
+    const { field, waiting } = chosenField(
+      splitForCap(roster, cap, s === cb.attacker ? cb.linked : null),
+      cap,
+      s === cb.attacker && cb.linked ? null : s.deploy,
+      t => spacePop(t),
+      u => !!u.companyType && ridesFlagship(u.companyType)
     );
     const lead = flagshipRecord(field),
       aboard = lead ? field.filter(u => u.companyType && ridesFlagship(u.companyType)) : [];

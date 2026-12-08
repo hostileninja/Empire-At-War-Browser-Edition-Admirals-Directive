@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { openGame } from './megfs.mjs';
-import { PRESETS, layoutFor, cleanDeploy, deployed, separate, boxesOverlap, zoneLimit, nominalSize } from '../public/js/game/shipdeploy.js';
+import { PRESETS, layoutFor, cleanDeploy, chosenField, deployed, separate, boxesOverlap, zoneLimit, nominalSize } from '../public/js/game/shipdeploy.js';
 
 // ---------- the pure part: needs no game data ----------
 const mix = [
@@ -121,6 +121,41 @@ assert.deepEqual(layoutFor('line', [], zone), null);
   assert.equal(out[1].heading, undefined, 'and its facing');
   const far = deployed(list, { spots: { '1:0': { f: 1e6, l: 0, h: 0 } } }, at, facing, other)[0];
   assert.ok(Math.hypot(far.x - at.x, far.y - at.y) <= 0.6 * 5000 + 1, 'a layout cannot put a ship near the attacker');
+}
+
+// who starts in the fight: the player's choice, never over the population cap
+{
+  const U = (gid, pop, extra = {}) => ({ gid, type: { pop }, ...extra }),
+    pop = t => t.pop,
+    A = U('A', 4),
+    B = U('B', 4),
+    C = U('C', 4),
+    D = U('D', 0), // costs nothing: always fights
+    E = U('E', 3);
+  const auto = { field: [D, A, B], waiting: [C, E] }; // a cap of 10 holds A and B (8), E (3) would make 11
+  const names = r => ({ field: r.field.map(u => u.gid), waiting: r.waiting.map(u => u.gid) });
+  assert.equal(chosenField(auto, 10, null, pop), auto, 'no choice: the battle’s own split, as it is');
+  assert.equal(chosenField(auto, 10, { spots: {} }, pop), auto, 'a layout with no choice does not change who fights');
+  assert.deepEqual(names(chosenField(auto, 10, { fight: ['C', 'E', 'A'] }, pop)), { field: ['D', 'A', 'C'], waiting: ['B', 'E'] }, 'the chosen ships fight, up to the cap: A and C fill 8, E would make 11');
+  assert.deepEqual(names(chosenField(auto, 10, { fight: ['A', 'B', 'C', 'E'] }, pop)), { field: ['D', 'A', 'B'], waiting: ['C', 'E'] }, 'a choice over the cap is cut at the cap, never past it');
+  assert.deepEqual(names(chosenField(auto, 10, { fight: ['E'] }, pop)), { field: ['D', 'E'], waiting: ['A', 'B', 'C'] }, 'a small choice leaves room: ships can be held back under the cap');
+  assert.deepEqual(names(chosenField(auto, 0, { fight: ['A', 'B', 'C', 'E'] }, pop)), { field: ['D', 'A', 'B', 'C', 'E'], waiting: [] }, 'cap 0 is no cap');
+  assert.equal(chosenField(auto, 10, { fight: ['nope', 7, null] }, pop), auto, 'a choice naming no real ship changes nothing');
+  assert.equal(chosenField(auto, 10, { fight: [] }, pop), auto, 'an empty choice would leave nobody to fight: the battle’s own split');
+  assert.equal(chosenField(auto, 10, { fight: 'A' }, pop), auto, 'not a list: ignored');
+  assert.equal(chosenField({ field: [D, A], waiting: [B, U('P', 4, { pathfinder: true })] }, 10, { fight: ['B'] }, pop).field.length, 2, 'a pathfinder is set: the game’s own rule stands');
+  const rider = U('R', 2); // a company aboard the flagship
+  const withRider = chosenField({ field: [rider, A, B], waiting: [C] }, 10, { fight: ['C', 'A'] }, pop, u => u === rider);
+  assert.deepEqual(names(withRider), { field: ['R', 'A', 'C'], waiting: ['B'] }, 'a ship aboard the flagship stays and counts against the cap: R 2 + A 4 + C 4');
+  const aboardWaiting = chosenField({ field: [A], waiting: [rider, C] }, 10, { fight: ['C'] }, pop, u => u === rider);
+  assert.deepEqual(names(aboardWaiting), { field: ['C'], waiting: ['A', 'R'] }, 'a company that was waiting is not made to fight by a choice');
+  // the layout check carries the choice
+  const clean = cleanDeploy({ fight: ['a', 'zzz', 'a', 5], spots: { b: { f: 1, l: 2, h: 0 } } }, new Set(['a', 'b']), 500);
+  assert.deepEqual(clean.fight, ['a'], 'the choice keeps only known ships, once each');
+  assert.deepEqual(Object.keys(clean.spots), ['b']);
+  assert.ok(cleanDeploy({ fight: ['a'] }, new Set(['a']), 500), 'a choice with no places is a layout');
+  assert.equal(cleanDeploy({ fight: ['zzz'] }, new Set(['a']), 500), null, 'a choice of nobody known is nothing');
+  assert.equal(cleanDeploy({ fight: 'a', spots: {} }, new Set(['a']), 500), null, 'not a list: nothing');
 }
 
 // ---------- in a real battle: needs the game data ----------
@@ -243,4 +278,61 @@ for (const p of PRESETS.filter(p => p.id !== 'default')) {
     assert.ok(Math.hypot(got.f - s.f, got.l - s.l) < 2, `${p.id}: ${gid} lands where the screen showed it`);
   }
 }
-console.log('ship deployment ok:', PRESETS.length - 1, 'presets, the layout check, and a battle placing', Object.keys(layout.spots).length, 'ships by layout');
+// choosing who starts in the fight, in a battle with more ships than the cap holds
+{
+  const { fleetChoice, startingFleet } = await import('../public/js/game/shipdeployunits.js');
+  const { spacePop } = await import('../public/js/game/campaignbattle.js');
+  const kinds2 = [...Array(9).fill('Star_Destroyer'), 'Victory_Destroyer', 'Victory_Destroyer'],
+    list = kinds2.map((n, i) => ({ gid: `1:${i}`, type: db.type(n) }));
+  // team 1 is the defender, and its human player is the second one added below: the Rebel player, so its faction's cap
+  const defending = 'Rebel',
+    cap = db.faction(defending).num('Space_Tactical_Unit_Cap', 0);
+  const run = deploy => {
+    S.resetEntityIds();
+    seedSim(5);
+    const w = new S.World({ scene: new THREE.Scene(), fx: nothing, audio: nothing, map });
+    w.modelOpts = { headless: true };
+    w.artReady = () => true;
+    w.onEvent = () => {};
+    w.fog = false;
+    ['Empire', 'Rebel'].forEach((f, i) => w.addPlayer(new S.Player(i, w.addTeam(new S.Team(i, f)), { credits: 1e6, human: i === 1 })));
+    const cb = {
+      planet: 0,
+      attacker: { team: 0, units: [{ gid: '90:0', type: db.type('Calamari_Cruiser') }] },
+      defender: { team: 1, units: list, ...(deploy ? { deploy } : {}) }
+    };
+    const book = placeCampaignBattle(w, map, w.teams, cb);
+    return { fielded: list.filter(u => book.entity.has(u.gid)).map(u => u.gid), waiting: book.waiting.map(u => u.gid) };
+  };
+  const popOf = gids => gids.reduce((n, g) => n + spacePop(list.find(u => u.gid === g).type), 0);
+  assert.ok(cap > 0 && popOf(list.map(u => u.gid)) > cap, `the fleet is over the cap (${popOf(list.map(u => u.gid))} of ${cap})`);
+
+  const own = run(null);
+  assert.ok(own.waiting.length > 0 && popOf(own.fielded) <= cap, 'on its own the battle fields what the cap holds and keeps the rest back');
+  assert.deepEqual([...own.fielded, ...own.waiting].sort(), list.map(u => u.gid).sort(), 'every ship is on one list or the other');
+
+  const pick = ['1:6', '1:7', '1:8', '1:9', '1:10'], // three Star Destroyers and both Victories: 12 + 6 = 18
+    chosen = run({ v: 1, preset: 'default', spots: {}, fight: pick });
+  assert.deepEqual(chosen.fielded.sort(), pick.slice().sort(), 'the ships chosen to fight are the ones that start');
+  assert.deepEqual(chosen.waiting.sort(), list.map(u => u.gid).filter(g => !pick.includes(g)).sort(), 'and every other ship waits');
+  assert.ok(popOf(chosen.fielded) <= cap, 'within the cap');
+
+  const greedy = run({ v: 1, preset: 'default', spots: {}, fight: list.map(u => u.gid) });
+  assert.ok(popOf(greedy.fielded) <= cap && greedy.fielded.length > 0, 'asking for every ship still stops at the cap');
+  const few = run({ v: 1, preset: 'default', spots: {}, fight: ['1:3'] });
+  assert.deepEqual(few.fielded, ['1:3'], 'one ship can start alone, the rest held back under the cap');
+  assert.deepEqual(run({ v: 1, preset: 'default', spots: {}, fight: ['9:9'] }), own, 'a choice naming no real ship is the battle’s own split');
+
+  // the screen shows what the battle will do: same function, same answer
+  const choice = fleetChoice(list.map(u => ({ gid: u.gid, type: u.type.name })), defending);
+  assert.equal(choice.cap, cap);
+  for (const fight of [null, new Set(pick), new Set(['1:3']), new Set(list.map(u => u.gid))]) {
+    const shown = startingFleet(choice, fight).placed.map(u => u.gid).sort(),
+      real = run(fight ? { v: 1, spots: {}, fight: [...fight] } : null).fielded.sort();
+    assert.deepEqual(shown, real, `the screen's starting fleet is the battle's (${fight ? [...fight].length + ' chosen' : 'its own'})`);
+  }
+  // with places too: the chosen ships stand where the layout says, in the same battle
+  const both = run({ v: 1, preset: 'custom', fight: pick, spots: { '1:6': { f: 250, l: 0, h: 0 } } });
+  assert.deepEqual(both.fielded.sort(), pick.slice().sort(), 'a layout and a choice work together');
+}
+console.log('ship deployment ok:', PRESETS.length - 1, 'presets, the layout check, the choice of who fights, and a battle placing', Object.keys(layout.spots).length, 'ships by layout');

@@ -40,14 +40,15 @@ const MASK = 96; // mask image size in pixels (drawn smaller on screen)
 const HIDE = /SHIELD|BLAST|DECAL|COLL|GIRDER|ENGINE|_ALT|LOD|SHADOW|PROXY/i; // meshes the game shows only at times
 
 // The model's visible triangles flattened onto the plane: pairs of (forward, left) per vertex, three per triangle.
-// Model space has the bow at -Y and port at +X (as fire bones and hardpoints use it).
-export function silhouetteTriangles(data) {
+// Model space has the bow at -Y and port at +X (as fire bones and hardpoints use it). `hide` names the meshes to skip
+// (the shield display's own list by default; the deployment plan retries without LOD for models that have only one).
+export function silhouetteTriangles(data, hide = HIDE) {
   const inst = buildModel(data, { headless: true });
   inst.root.updateMatrixWorld(true);
   const out = [];
   inst.root.traverseVisible(o => {
     if (!o.isMesh) return;
-    for (let p = o; p && p !== inst.root; p = p.parent) if (HIDE.test(p.name || '')) return;
+    for (let p = o; p && p !== inst.root; p = p.parent) if (hide.test(p.name || '')) return;
     const pos = o.geometry?.attributes?.position,
       idx = o.geometry?.index;
     if (!pos) return;

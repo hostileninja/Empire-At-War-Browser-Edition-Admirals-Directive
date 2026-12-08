@@ -3,9 +3,11 @@
 // A layout is plain data in the fleet's own frame, so it does not depend on the map: `f` is how far ahead of the
 // defending marker (toward where the enemy arrives), `l` how far to its left, `h` the ship's heading in degrees away
 // from facing the enemy (counter-clockwise, so + turns it to port).
-//   { v: 1, preset: 'wedge', spots: { [gid]: { f, l, h } } }
+//   { v: 1, preset: 'wedge', spots: { [gid]: { f, l, h } }, fight?: [gid, …] }
+// `fight`, when present, is the ships the player chose to start the battle with; the rest wait as reinforcements.
 // It rides in the battle setup as `defender.deploy`, which is what makes it safe to send to another player later:
-// `cleanDeploy` drops anything that is not a known unit with a finite place, and keeps every ship in the zone.
+// `cleanDeploy` drops anything that is not a known unit with a finite place, and keeps every ship in the zone, and
+// `chosenField` never lets the choice go over the population cap.
 // Nothing here touches the game or the page, so the battle thread can load it.
 
 export const DEPLOY_VERSION = 1;
@@ -168,12 +170,14 @@ export function layoutFor(id, items, zone) {
 }
 
 // ---------- checking and applying ----------
-// What a layout may say, once checked: known units only, finite places, inside the zone, headings in -180..180.
+// What a layout may say, once checked: known units only, finite places, inside the zone, headings in -180..180, and
+// `fight` (the ships chosen to start in the battle) a list of known units.
 export function cleanDeploy(deploy, gids, zone) {
-  if (!deploy || typeof deploy !== 'object' || !deploy.spots || typeof deploy.spots !== 'object') return null;
+  if (!deploy || typeof deploy !== 'object') return null;
   const known = gids instanceof Set ? gids : new Set(gids),
-    spots = {};
-  for (const [gid, s] of Object.entries(deploy.spots)) {
+    spots = {},
+    fight = Array.isArray(deploy.fight) ? [...new Set(deploy.fight.filter(g => typeof g === 'string' && known.has(g)))] : null;
+  for (const [gid, s] of Object.entries(deploy.spots && typeof deploy.spots === 'object' ? deploy.spots : {})) {
     if (!known.has(gid) || !s || typeof s !== 'object') continue;
     let f = Number(s.f),
       l = Number(s.l);
@@ -186,9 +190,40 @@ export function cleanDeploy(deploy, gids, zone) {
     const h = Number.isFinite(Number(s.h)) ? Number(s.h) : 0;
     spots[gid] = { f: round(f), l: round(l), h: round((((h + 180) % 360) + 360) % 360) - 180 };
   }
-  return Object.keys(spots).length
-    ? { v: DEPLOY_VERSION, preset: typeof deploy.preset === 'string' ? deploy.preset.slice(0, 16) : 'custom', spots }
+  return Object.keys(spots).length || fight?.length
+    ? { v: DEPLOY_VERSION, preset: typeof deploy.preset === 'string' ? deploy.preset.slice(0, 16) : 'custom', spots, ...(fight ? { fight } : {}) }
     : null;
+}
+
+// placeCampaignBattle's other hook: which ships start in the fight. `auto` is what the battle would do on its own
+// ({ field, waiting } from splitForCap). With `deploy.fight` (the ships the player chose to start), the field is those,
+// as many as the population cap `cap` holds, in the battle's own order; the rest wait as reinforcements. A ship that
+// costs no population, and a company carried aboard the flagship (`fixed(u)`), stay where the battle put them: they are
+// not part of the choice. `pop(type)` is a unit type's population. Nothing is changed (auto comes back as it is) when
+// there is no choice, when a pathfinder is set (the game's own rule: it starts alone), or when the choice leaves no ship.
+export function chosenField(auto, cap, deploy, pop, fixed = () => false) {
+  if (!deploy || !Array.isArray(deploy.fight)) return auto;
+  const all = [...auto.field, ...auto.waiting];
+  if (all.some(u => u.pathfinder)) return auto;
+  const want = new Set(deploy.fight.filter(g => typeof g === 'string')),
+    onField = new Set(auto.field),
+    limit = cap > 0 ? cap : Infinity,
+    keep = new Set();
+  let used = 0,
+    picked = 0;
+  for (const u of all)
+    if (onField.has(u) && (pop(u.type) < 1 || fixed(u))) {
+      keep.add(u);
+      if (pop(u.type) >= 1) used += pop(u.type);
+    }
+  for (const u of all) {
+    if (keep.has(u) || pop(u.type) < 1 || fixed(u) || !want.has(u.gid) || used + pop(u.type) > limit) continue;
+    keep.add(u);
+    used += pop(u.type);
+    picked++;
+  }
+  if (!picked) return auto;
+  return { field: all.filter(u => keep.has(u)), waiting: all.filter(u => !keep.has(u)) };
 }
 
 // placeCampaignBattle's hook. `list` is what arrange() returned ([{ u, x, y }] in the world); a ship with a place in

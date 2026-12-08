@@ -6,9 +6,10 @@
 import { db } from '../gamedata.js';
 import { loadMap } from '../ted.js';
 import { pauseGalactic } from './galacticpause.js';
-import { markers } from './campaignbattle.js';
+import { markers, spacePop } from './campaignbattle.js';
 import { PRESETS, cleanDeploy, layoutFor, separate, zoneLimit } from './shipdeploy.js';
-import { deployItems, placedUnits, standardSpots } from './shipdeployunits.js';
+import { deployItems, fleetChoice, standardSpots, startingFleet } from './shipdeployunits.js';
+import { drawSprite, spriteFor } from './shipdeploysilhouette.js';
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const D = Math.PI / 180;
@@ -54,6 +55,15 @@ function addStyles() {
 .sd-list li:hover{border-color:var(--line,#2b4a66)}.sd-list li.on{border-color:var(--gold,#ffd76a);background:#1a2418}
 .sd-list i{flex:none;width:9px;height:9px;border-radius:2px}
 .sd-list b{font-weight:400;overflow:hidden;text-overflow:ellipsis}.sd-list small{color:#6f879b;margin-left:auto;padding-left:6px}
+.sd-list h4{margin:10px 0 4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#6f879b;font-weight:600}
+.sd-list li.off{opacity:.55}.sd-list li.off b{font-style:italic}
+.sd-pm{flex:none;width:22px;height:22px;padding:0!important;line-height:1;text-align:center;font-size:15px}
+.sd-pm.plus{border-color:#3d6a45!important;color:#8fe39b}.sd-pm.minus{border-color:#7a4a45!important;color:#ff9b91}
+.sd-pm:disabled{opacity:.3!important}
+.sd-meter{margin:2px 0 6px}.sd-meter .bar{height:6px;background:#13202c;border:1px solid var(--line,#2b4a66);margin-top:4px}
+.sd-meter .bar i{display:block;height:100%;background:#4fb3ff}.sd-meter.full .bar i{background:#ffd76a}
+.sd-meter .row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sd-list small.hurt{color:#ff9b91}
 .sd-foot{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line,#2b4a66)}
 .sd-foot .sd-msg{flex:1;color:#8fa8bd}
 `;
@@ -79,8 +89,11 @@ export class DeployScreen {
     this.sel = new Set();
     this.zoom = 1;
     this.preset = 'default';
-    this.dirty = false;
+    this.dirty = false; // the layout was changed
     this.done = false;
+    this.items = []; // the ships that start in the fight, drawn on the plan
+    this.fight = new Set(); // the ships chosen to start in the fight (those that cost population)
+    this.autoFight = new Set(); // what the battle would do on its own
   }
 
   async start() {
@@ -102,22 +115,29 @@ export class DeployScreen {
   // ---------- data ----------
   async load() {
     const cb = this.setup.campaign;
-    const { placed: units, waiting } = placedUnits(cb.defender.units, this.battle.defender);
-    this.waiting = waiting;
+    this.choice = fleetChoice(cb.defender.units, this.battle.defender);
+    // ships carried aboard the flagship are not part of the choice; every other ship is listed, fighting or not
+    const listed = this.choice.roster.filter(u => !this.choice.rider(u));
     // the ships' models give their size; without them a ship is sized by class
     try {
       const [{ preloadModels }, S] = await Promise.all([import('../model.js'), import('./sim.js')]),
         names = new Set(),
         seen = new Set();
-      for (const u of units) S.modelsForType(u.type, null, names, seen);
+      for (const u of this.choice.roster) S.modelsForType(u.type, null, names, seen);
       await preloadModels([...names].filter(Boolean));
     } catch (error) {
       console.warn('deployment: ship models not loaded, sizes are approximate', error);
     }
-    this.items = deployItems(units);
-    this.byGid = new Map(this.items.map(i => [i.gid, i]));
-    this.standard = standardSpots(this.items);
-    this.spots = structuredClone(this.standard);
+    this.all = deployItems(listed);
+    this.byGid = new Map(this.all.map(i => [i.gid, i]));
+    this.locked = this.choice.pathfinder; // a set pathfinder starts alone, by the game's own rule: nothing to choose
+    this.autoFight = new Set(
+      startingFleet(this.choice)
+        .placed.filter(u => spacePop(u.type) >= 1)
+        .map(u => u.gid)
+    );
+    this.fight = new Set(this.autoFight);
+    this.refit();
     let away = NaN;
     try {
       const map = await loadMap(String(this.setup.mapFile).trim());
@@ -129,6 +149,64 @@ export class DeployScreen {
     }
     this.away = away;
     this.zone = zoneLimit(away, Math.max(0, ...Object.values(this.standard).map(s => Math.hypot(s.f, s.l))));
+  }
+
+  // ---------- who fights ----------
+  cost(it) {
+    return spacePop(it.type);
+  }
+  // Population in use by the fleet that starts (ships carried aboard the flagship count, as in the battle).
+  population() {
+    const { reserve } = startingFleet(this.choice, this.fight),
+      out = new Set(reserve);
+    return { used: this.choice.roster.reduce((n, u) => n + (out.has(u) || spacePop(u.type) < 1 ? 0 : spacePop(u.type)), 0), cap: this.choice.cap };
+  }
+  fightChanged() {
+    return this.fight.size !== this.autoFight.size || [...this.fight].some(g => !this.autoFight.has(g));
+  }
+  // The ships on the plan follow the choice: recompute them, the standard arrangement, and the places. A named formation
+  // is laid out again for the ships now in the fight; a hand-made layout keeps its ships where they stand and puts a
+  // ship that joined at its standard place, pushing the others aside.
+  refit() {
+    const fielded = new Set(startingFleet(this.choice, this.fight).placed.map(u => u.gid));
+    this.items = this.all.filter(i => fielded.has(i.gid));
+    this.standard = standardSpots(this.items);
+    this.sprites = new Map(this.items.map(i => [i.gid, spriteFor(i.type)]));
+    this.sel = new Set([...this.sel].filter(g => fielded.has(g)));
+    if (this.preset === 'default' || !this.spots) this.spots = structuredClone(this.standard);
+    else if (this.preset !== 'custom') this.spots = layoutFor(this.preset, this.items, this.zone) || structuredClone(this.standard);
+    else {
+      const kept = {},
+        fresh = new Set();
+      for (const i of this.items) {
+        if (this.spots[i.gid]) kept[i.gid] = this.spots[i.gid];
+        else (kept[i.gid] = { ...this.standard[i.gid] }), fresh.add(i.gid);
+      }
+      this.spots = fresh.size ? separate(kept, this.items, fresh, this.zone) : kept;
+    }
+  }
+  toggle(gid) {
+    const it = this.byGid.get(gid);
+    if (!it || this.locked || this.cost(it) < 1) return;
+    if (this.fight.has(gid)) {
+      if (this.fight.size <= 1) return this.say('At least one ship has to fight.');
+      this.fight.delete(gid);
+    } else {
+      const { used, cap } = this.population();
+      if (cap > 0 && used + this.cost(it) > cap) return this.say(`No room: ${used} of ${cap} population is in use and this ship needs ${this.cost(it)}. Hold another back first.`);
+      this.fight.add(gid);
+    }
+    this.refit();
+    this.sync();
+  }
+  say(text) {
+    this.message = text;
+    clearTimeout(this.messageTimer);
+    this.messageTimer = setTimeout(() => {
+      this.message = '';
+      if (!this.done) this.refreshButtons();
+    }, 4500);
+    this.refreshButtons();
   }
 
   // ---------- layout ----------
@@ -154,7 +232,7 @@ export class DeployScreen {
         <main class="sd-main"><canvas tabindex="0" aria-label="Fleet plan: drag ships to place them"></canvas>
           <div class="sd-loading" data-loading>Preparing the fleet…</div>
           <div class="sd-help">Drag a ship to move it, drag empty space to select several, shift-click to add · Q and E turn · arrow keys nudge · wheel zooms</div></main>
-        <aside class="sd-right"><h3>Ships</h3><ul class="sd-list" data-list></ul></aside>
+        <aside class="sd-right"><h3>Fleet</h3><div class="sd-meter" data-meter></div><ul class="sd-list" data-list></ul></aside>
       </div>
       <div class="sd-foot"><button data-act="reset">Reset</button><span class="sd-msg" data-msg></span>
         <button data-act="skip" title="Start the battle with the usual arrangement">Skip</button><button class="go" data-act="go" disabled>Deploy and fight</button></div>`;
@@ -208,29 +286,72 @@ export class DeployScreen {
     for (const a of ['turn-l', 'turn-r', 'face-in', 'face-out']) this.$(`[data-act="${a}"]`).disabled = !this.sel.size;
     this.$('[data-act="none"]').disabled = !this.sel.size;
     this.refreshHint();
-    const n = this.items.length;
+    const n = this.items.length,
+      held = this.all.length - n,
+      { used, cap } = this.population();
     this.$('[data-msg]').textContent =
-      `${n} ship${n === 1 ? '' : 's'}` +
-      (this.waiting ? ` (${this.waiting} more come as reinforcements: over the unit cap)` : '') +
-      (this.dirty ? ' · layout changed' : ' · standard arrangement');
+      this.message ||
+      `${n} ship${n === 1 ? '' : 's'} in the fight` +
+        (held ? ` · ${held} in reserve` : '') +
+        (this.dirty ? ' · layout changed' : this.fightChanged() ? ' · fleet changed' : ' · standard arrangement');
+    const meter = this.$('[data-meter]');
+    meter.className = 'sd-meter' + (cap > 0 && used >= cap ? ' full' : '');
+    meter.innerHTML =
+      `<div class="row"><span>Population <b>${used}${cap > 0 ? ' / ' + cap : ''}</b></span><button data-act="auto" ${this.locked || !this.fightChanged() ? 'disabled' : ''} title="Back to who the battle would send on its own">Auto</button></div>` +
+      (cap > 0 ? `<div class="bar"><i style="width:${Math.min(100, (used / cap) * 100)}%"></i></div>` : '') +
+      (this.locked ? '<p class="sd-hint">A pathfinder is set, so only that ship starts the fight.</p>' : '');
   }
   renderList() {
     const ul = this.$('[data-list]');
     ul.innerHTML = '';
-    for (const it of this.items) {
-      const li = document.createElement('li');
-      li.dataset.gid = it.gid;
-      li.className = this.sel.has(it.gid) ? 'on' : '';
-      li.innerHTML = `<i style="background:${CLASS_COLOR[it.cls] || '#ccc'}"></i><b>${esc(it.name || it.label)}</b><small>${esc(it.name ? it.label : CLASS_NAME[it.cls] || '')}</small>`;
-      li.addEventListener('click', e => this.pick(it.gid, e.shiftKey || e.ctrlKey || e.metaKey));
-      ul.appendChild(li);
+    const fielded = new Set(this.items.map(i => i.gid)),
+      { used, cap } = this.population();
+    const section = (title, rows, fighting) => {
+      if (!rows.length) return;
+      const head = document.createElement('h4');
+      head.textContent = `${title} (${rows.length})`;
+      ul.appendChild(head);
+      for (const it of rows) ul.appendChild(this.row(it, fighting, used, cap));
+    };
+    section('In the fight', this.all.filter(i => fielded.has(i.gid)), true);
+    section('In reserve', this.all.filter(i => !fielded.has(i.gid)), false);
+  }
+  row(it, fighting, used, cap) {
+    const li = document.createElement('li'),
+      cost = this.cost(it),
+      hull = it.unit.cond?.hull,
+      name = it.name || it.label;
+    li.dataset.gid = it.gid;
+    li.className = (this.sel.has(it.gid) && fighting ? 'on ' : '') + (fighting ? '' : 'off');
+    let button;
+    if (cost < 1) button = '<button class="sd-pm" disabled title="Costs no population: always in the fight">·</button>';
+    else if (fighting)
+      button = `<button class="sd-pm minus" data-act="toggle" data-gid="${esc(it.gid)}" title="Hold back in reserve" ${this.locked || this.fight.size <= 1 ? 'disabled' : ''}>−</button>`;
+    else {
+      const room = !(cap > 0 && used + cost > cap);
+      button = `<button class="sd-pm plus" data-act="toggle" data-gid="${esc(it.gid)}" title="${room ? 'Send into the fight' : 'No room under the population cap'}" ${this.locked || !room ? 'disabled' : ''}>+</button>`;
     }
+    const hurt = Number.isFinite(hull) && hull < 0.999;
+    li.innerHTML =
+      button +
+      `<i style="background:${CLASS_COLOR[it.cls] || '#ccc'}"></i><b title="${esc(name)}">${esc(name)}</b>` +
+      `<small${hurt && hull < 0.75 ? ' class="hurt"' : ''}>${cost >= 1 ? 'pop ' + cost : ''}${hurt ? (cost >= 1 ? ' · ' : '') + Math.round(hull * 100) + '%' : ''}</small>`;
+    li.addEventListener('click', e => {
+      if (!e.target.closest('button') && fighting) this.pick(it.gid, e.shiftKey || e.ctrlKey || e.metaKey);
+    });
+    return li;
   }
 
   // ---------- actions ----------
   act(name, button) {
     if (name === 'preset') return this.preset_(button.dataset.id);
-    if (name === 'reset') return this.preset_('default');
+    if (name === 'reset') return this.reset();
+    if (name === 'toggle') return this.toggle(button.dataset.gid);
+    if (name === 'auto') {
+      this.fight = new Set(this.autoFight);
+      this.refit();
+      return this.sync();
+    }
     if (name === 'skip') return this.finish(null);
     if (name === 'go') return this.finish(this.result());
     if (name === 'turn-l') return this.turn(TURN);
@@ -259,6 +380,15 @@ export class DeployScreen {
     this.sel.clear();
     this.sync();
   }
+  // Everything back to what the battle does on its own: its own fleet and its own arrangement.
+  reset() {
+    this.fight = new Set(this.autoFight);
+    this.preset = 'default';
+    this.dirty = false;
+    this.sel.clear();
+    this.refit();
+    this.sync();
+  }
   turn(by) {
     for (const g of this.sel) this.spots[g].h = wrap(this.spots[g].h + by);
     this.drop(); // a turned ship may swing into its neighbours
@@ -283,8 +413,13 @@ export class DeployScreen {
     this.sync();
   }
   result() {
-    if (!this.dirty) return null;
-    return cleanDeploy({ preset: this.preset, spots: this.spots }, new Set(this.items.map(i => i.gid)), this.zone);
+    const chose = this.fightChanged();
+    if (!this.dirty && !chose) return null;
+    return cleanDeploy(
+      { preset: this.preset, spots: this.dirty ? this.spots : {}, ...(chose ? { fight: [...this.fight] } : {}) },
+      new Set(this.all.map(i => i.gid)),
+      this.zone
+    );
   }
   finish(deploy) {
     if (this.done) return;
@@ -466,20 +601,34 @@ export class DeployScreen {
       g.save();
       g.translate(cx - s.l * k, cy - s.f * k);
       g.rotate(-s.h * D);
-      g.fillStyle = CLASS_COLOR[it.cls] || '#ccc';
-      g.globalAlpha = 0.82;
-      g.fillRect(-w / 2, -h / 2, w, h);
-      g.globalAlpha = 1;
-      g.fillStyle = '#0a1219'; // the bow
-      g.beginPath();
-      g.moveTo(0, -h / 2 - 1);
-      g.lineTo(-w * 0.28, -h / 2 + Math.min(h * 0.28, 12));
-      g.lineTo(w * 0.28, -h / 2 + Math.min(h * 0.28, 12));
-      g.closePath();
-      g.fill();
-      g.lineWidth = on ? 2 : 1;
-      g.strokeStyle = on ? '#ffd76a' : '#0a1219';
-      g.strokeRect(-w / 2, -h / 2, w, h);
+      const sprite = this.sprites?.get(it.gid),
+        color = CLASS_COLOR[it.cls] || '#ccc';
+      if (sprite && it.length * k >= 6) {
+        // the ship's own silhouette, outlined (gold when selected), with a mark just ahead of the bow
+        drawSprite(g, sprite, k, color, on ? '#ffd76a' : '#0a1219', on ? 2 : 1.2, 11);
+        g.fillStyle = on ? '#ffd76a' : '#e8f1fb';
+        g.beginPath();
+        g.moveTo(0, -h / 2 - 7);
+        g.lineTo(-3.5, -h / 2 - 1);
+        g.lineTo(3.5, -h / 2 - 1);
+        g.closePath();
+        g.fill();
+      } else {
+        g.fillStyle = color;
+        g.globalAlpha = 0.82;
+        g.fillRect(-w / 2, -h / 2, w, h);
+        g.globalAlpha = 1;
+        g.fillStyle = '#0a1219'; // the bow
+        g.beginPath();
+        g.moveTo(0, -h / 2 - 1);
+        g.lineTo(-w * 0.28, -h / 2 + Math.min(h * 0.28, 12));
+        g.lineTo(w * 0.28, -h / 2 + Math.min(h * 0.28, 12));
+        g.closePath();
+        g.fill();
+        g.lineWidth = on ? 2 : 1;
+        g.strokeStyle = on ? '#ffd76a' : '#0a1219';
+        g.strokeRect(-w / 2, -h / 2, w, h);
+      }
       g.restore();
       if (on) {
         g.fillStyle = '#ffd76a';

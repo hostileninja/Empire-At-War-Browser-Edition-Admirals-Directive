@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Deployment screen dev page: opens the defender's deployment screen on its own, without starting a campaign.
+     npm start, then http://localhost:8377/shipdeploy-dev.html
+     ?faction=Rebel   ?map=_SPACE_PLANET_RATTATAK_01.TED   ?ships=Star_Destroyer,Star_Destroyer,Tartan_Patrol_Cruiser
+     The chosen layout is printed on the page instead of starting a battle. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Deployment screen (dev)</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      body {
+        background: #05080c;
+        margin: 0;
+      }
+      #status {
+        color: #9ab;
+        font: 13px sans-serif;
+        padding: 8px;
+      }
+      pre {
+        color: #9c9;
+        margin: 8px;
+        max-width: 90vw;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status">Loading game data…</div>
+    <pre id="out"></pre>
+    <script type="module">
+      import { loadGameData, db } from './js/gamedata.js';
+      import { DeployScreen } from './js/game/shipdeploypanel.js';
+      const q = new URLSearchParams(location.search),
+        status = document.getElementById('status');
+      const faction = q.get('faction') || 'Empire';
+      const fleets = {
+        Empire: ['Star_Destroyer', 'Star_Destroyer', 'Victory_Destroyer', 'Victory_Destroyer', 'Tartan_Patrol_Cruiser', 'Tartan_Patrol_Cruiser', 'Corellian_Corvette', 'Corellian_Corvette', 'TIE_Fighter_Squadron', 'TIE_Fighter_Squadron'],
+        Rebel: ['Calamari_Cruiser', 'Calamari_Cruiser', 'Nebulon_B_Frigate', 'Nebulon_B_Frigate', 'Corellian_Corvette', 'Corellian_Corvette', 'X-Wing_Squadron', 'X-Wing_Squadron', 'Y-Wing_Squadron']
+      };
+      try {
+        await loadGameData(t => (status.textContent = t));
+        const names = (q.get('ships') ? q.get('ships').split(',') : fleets[faction] || fleets.Empire).filter(n => db.type(n));
+        const setup = {
+          mapFile: q.get('map') || '_SPACE_PLANET_RATTATAK_01.TED',
+          campaign: {
+            defender: { team: 1, units: names.map((type, i) => ({ gid: '1:' + i, type })), station: null },
+            attacker: { team: 0, units: [] }
+          }
+        };
+        const game = { me: faction, net: null, mpBattles: null, galaxy: { planets: [] } };
+        const battle = { p: 0, attacker: 'Rebel', defender: faction, mode: 'space' };
+        const show = s => {
+          document.getElementById('out').textContent = 'Battle would start with: ' + JSON.stringify(s.campaign.defender.deploy || null, null, 1);
+          status.innerHTML = `Deployment dev page (${faction}, ${names.length} ships). <button id="again">Open again</button>`;
+          document.getElementById('again').onclick = () => open();
+        };
+        const open = () => {
+          delete setup.campaign.defender.deploy;
+          const screen = new DeployScreen(game, battle, setup, show);
+          globalThis.deployScreen = screen;
+          screen.start();
+        };
+        open();
+      } catch (e) {
+        status.textContent = 'Failed: ' + (e.stack || e);
+        throw e;
+      }
+    </script>
+  </body>
+</html>

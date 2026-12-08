@@ -1,3 +1,4 @@
+import { offerDeployment } from './shipdeploypanel.js'; // ship builder: the defender places the fleet
 import { inboundField, landArrived } from './inbound.js'; // fleet reinforcements
 import { numberShips } from './shipnames.js'; // ship builder
 import { unitStatus } from './unitstatus.js'; // ship builder hover details
@@ -4320,7 +4321,8 @@ export class GalacticGame {
       }
       this.galaxy.storyLuaReady = b.storySave;
       try {
-        stageStart(this.battleSetup());
+        const setup = this.battleSetup();
+        if (!offerDeployment(this, b, setup, stageStart)) stageStart(setup); // ship builder: a defender may place the fleet first
       } finally {
         this.galaxy.storyLuaReady = null;
         b.storySave = null;

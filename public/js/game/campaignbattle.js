@@ -1,3 +1,4 @@
+import { deployed } from './shipdeploy.js'; // ship builder: a side's own starting layout
 import { placeInbound, inboundResult } from './inbound.js'; // fleet reinforcements
 import { capturedShips } from './boarding.js'; // boarding actions
 import { applyCondition, battleConditions, battleExperience } from './shipcondition.js'; // ship builder: persistent damage
@@ -532,8 +533,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
     const companies = [],
       spawned = [];
     const placed = field.filter(r => !aboard.includes(r));
-    for (const { u, x, y } of arrange(placed, at, facing)) {
-      const e = w.spawn(u.type, p, x, y, facing);
+    for (const { u, x, y, heading } of deployed(arrange(placed, at, facing), s.deploy, at, facing, s === cb.attacker ? defend : entry)) {
+      // ship builder: the player's own layout (`s.deploy`) sets a ship's place and heading
+      const e = w.spawn(u.type, p, x, y, heading ?? facing);
       if (!e) {
         book.absent.push(u.gid);
         continue;

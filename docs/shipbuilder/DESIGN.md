@@ -380,3 +380,53 @@ the last jump in 5 minutes after the start. The three numbers are at the top of 
 - The original rule (the first fleet to arrive pulls every other one in at once) is now kept only in network games.
 - Not covered: land battles, story-linked missions, superweapons.
 - Tested headless in `tools/test-inbound.mjs`.
+
+## Deployment (defensive space battles)
+
+Instead of one heap at the defending marker, the human defender places the fleet. Single player only for now; the layout
+is plain data so a network game can send it later.
+
+**The screen** (`shipdeploypanel.js`). In single-player galactic conquest, when you defend a planet and fight the battle
+(not auto-resolve), the galaxy pauses just before the battle starts and a top-down plan opens: the enemy arrives from the
+top, a dashed ring is the zone you may use, and each ship is a box at its real size, bow marked. Formation buttons:
+**Standard** (what the battle always did), **Battle line**, **Wedge**, **Forward screen**, **All-round** (ringed, facing
+outward) and **Hold back**. Or place by hand: drag a ship, drag empty space to select several (shift-click adds), **Q** and
+**E** turn 15°, arrow keys nudge, the wheel zooms, and *Face the enemy* / *Face outward* set headings. A ship dropped or
+turned onto a neighbour pushes it aside (exact box overlap, headings included). **Deploy and fight** starts the battle;
+**Skip** or **Esc** starts it with the standard arrangement; a stalled load (20 s) or any error does the same. `?nodeploy`
+in the page address turns the screen off. Ships over the faction's unit cap are not listed (they come as reinforcements,
+and the footer says how many); ships carried aboard the flagship are not either, exactly as `side()` works them out.
+
+**The data** (`shipdeploy.js`, no game or page imports, so the battle thread loads it). A layout is
+`{ v: 1, preset, spots: { [gid]: { f, l, h } } }` in the fleet's own frame: `f` units ahead of the defending marker toward
+where the enemy arrives, `l` to its left, `h` degrees of heading off facing the enemy (+ turns to port). It is saved as
+`defender.deploy` in the battle setup (`setup.campaign`), so it goes through the page change like the rest of the setup.
+`cleanDeploy` is the check anything must pass before use: known ships only, finite places, inside the zone, headings
+wrapped. The zone is 42% of the distance from the defending marker to the nearest attacker entry (more if this fleet's
+standard arrangement needs it, never past 60%), so it cannot reach the attacker. On the base game maps that distance runs
+from 2,645 to 8,401 units; ships are 40 to 550 across.
+
+**In the battle.** `placeCampaignBattle`'s `side()` runs `deployed(arrange(...), s.deploy, ...)`: a ship with a place in the
+layout stands there with its chosen heading, every other ship keeps its standard place, and with no layout the list comes
+back unchanged. Both sides honour `deploy`; the screen offers it to the defender only.
+
+**Files.** `shipdeploy.js` (presets, `cleanDeploy`, `deployed`, `separate`, `zoneLimit`), `shipdeployunits.js` (which ships
+are placed and their sizes, the standard arrangement as spots), `shipdeploypanel.js` (the screen and `offerDeployment`),
+`public/shipdeploy-dev.html` (the screen on its own: `npm start`, then `/shipdeploy-dev.html?faction=Rebel&map=…`).
+
+**Hooks in upstream files:** `campaignbattle.js` (import, and the loop in `side()`), `galactic.js` (import, and
+`advanceBattle`: `offerDeployment` before `stageStart`).
+
+**Tests.** `tools/test-shipdeploy.mjs`: the presets (every ship placed, inside the zone, no overlaps), the layout check
+(unknown ships, non-finite numbers, huge numbers, `__proto__`), `separate` (including a ship turned into a neighbour),
+`deployed`, and a real `placeCampaignBattle` on a campaign map: chosen ships land where the layout says with the chosen
+heading, the others do not move, bad layouts never give a bad position, and each preset lands where the screen showed it.
+
+**Multiplayer, later.** The layout is already data: the defending player would send it to the host as a lockstep command
+before the battle, the host runs `cleanDeploy` on it, and every peer places ships from the same checked layout. Both
+players deploying at once needs a time limit on the screen so one cannot stall the other.
+
+**Not done yet.** The computer defender always uses the standard arrangement (it could pick a preset by fleet makeup).
+No attacker approach formation. Station and orbital structures are not placed by the player. The plan does not show the
+station, asteroid fields or other obstacles, so a ship may be put inside one (the map's own marker for the defenders is
+clear of them; ships placed away from it may not be).

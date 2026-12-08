@@ -47,6 +47,10 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shipnames.js` | Numbering and renaming your ships (hooks: `galactic.js`, `galaxy.js`) |
 | `public/js/game/shiproster.js` | Fleet rosters: the list of a player's units in space |
 | `public/js/game/shipcode.js` | Design codes |
+| `public/js/game/shipdeploy.js` | Deployment layouts: presets, the check, `deployed` (no imports: the battle thread loads it) |
+| `public/js/game/shipdeployunits.js` | Which defending ships are placed, their sizes, the standard arrangement as spots |
+| `public/js/game/shipdeploypanel.js` | The deployment screen (hooks: `campaignbattle.js`, `galactic.js`) |
+| `public/shipdeploy-dev.html` | Deployment screen dev page |
 | `public/shipbuilder-dev.html` | Dev page |
 | `tools/test-shipdesign*.mjs`, `tools/shipbuilder-slots.mjs`, `tools/shipbuilder-sync.mjs` | Tests and tools |
 | `docs/shipbuilder/` | Docs |
@@ -119,6 +123,16 @@ imports, or the route threads fail to start). Test: `tools/test-wrecks.mjs`.
 | `pathfind.js`, `pathworker.js` | `wreckCircles` sent to the route threads |
 | `render.js` | `addWreck`/`removeWreck`; hulks do not count towards the death clone limit |
 | `savegame.js` | wrecks saved, and restored after the battle clock |
+
+## Deployment hooks
+
+New files: `shipdeploy.js` (it must have no imports: the battle thread loads it), `shipdeployunits.js`,
+`shipdeploypanel.js`. Test: `tools/test-shipdeploy.mjs`. Design: `docs/shipbuilder/DESIGN.md`, "Deployment".
+
+| File | Hook |
+| --- | --- |
+| `campaignbattle.js` | `import { deployed } from ./shipdeploy.js` (top); in `placeCampaignBattle`'s `side()`, the loop over `arrange(placed, at, facing)` becomes `for (const { u, x, y, heading } of deployed(arrange(placed, at, facing), s.deploy, at, facing, s === cb.attacker ? defend : entry))` and `w.spawn(u.type, p, x, y, heading ?? facing)` |
+| `galactic.js` | `import { offerDeployment } from ./shipdeploypanel.js` (top); in `advanceBattle`, `stageStart(this.battleSetup())` becomes `const setup = this.battleSetup(); if (!offerDeployment(this, b, setup, stageStart)) stageStart(setup);` |
 
 ## Resolving a conflict
 

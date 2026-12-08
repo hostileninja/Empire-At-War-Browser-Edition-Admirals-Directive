@@ -22,7 +22,7 @@ index fca682f..2c42f2c 100644
    return cats.some(c => tc.has(c));
  }
 diff --git a/public/js/game/campaignbattle.js b/public/js/game/campaignbattle.js
-index bf1832a..1fa0cd9 100644
+index 4bad12e..cfd7fda 100644
 --- a/public/js/game/campaignbattle.js
 +++ b/public/js/game/campaignbattle.js
 @@ -1,3 +1,7 @@
@@ -33,7 +33,7 @@ index bf1832a..1fa0cd9 100644
  import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
  
  import { db } from '../gamedata.js';
-@@ -517,7 +521,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -539,7 +543,9 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        if (u.companyType) companies.push([u.companyType, e]);
        if (hyper && !w.tacticalSuperweapons?.record(e)) w.startHyperspace(e);
        book.entity.set(u.gid, e);
@@ -43,7 +43,7 @@ index bf1832a..1fa0cd9 100644
      }
      const flagship = lead ? pickFlagship(spawned) : null;
      if (flagship && (aboard.length || companies.some(([c]) => c.list('Company_Units').some(n => flagshipRider(db.type(n))))))
-@@ -586,6 +592,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
+@@ -608,6 +614,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
        const at = t === teams[d.team] ? defend : entry;
        t.spawnPoints.push({ x: at.x, y: at.y, heading: Number.isFinite(at.heading) ? at.heading : Math.atan2(-at.y, -at.x) });
      }
@@ -51,7 +51,7 @@ index bf1832a..1fa0cd9 100644
    w.recountPop();
    return book;
  }
-@@ -674,6 +681,10 @@ export function battleResult(w, book, cb, winnerTeam) {
+@@ -696,6 +703,10 @@ export function battleResult(w, book, cb, winnerTeam) {
      stationFought: cb.defender.station || null,
      orbitalFought: [...(book.orbital || new Map()).keys()],
      winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
@@ -111,7 +111,7 @@ index c5a7b49..c510d32 100644
      }
      case 'special': {
 diff --git a/public/js/game/galactic.js b/public/js/game/galactic.js
-index 7ba9640..dbf849b 100644
+index 8898205..f3f8b8f 100644
 --- a/public/js/game/galactic.js
 +++ b/public/js/game/galactic.js
 @@ -1,3 +1,10 @@
@@ -125,7 +125,7 @@ index 7ba9640..dbf849b 100644
  import { expansion } from '../edition.js';
  import { topUpGalacticCredits, battlePopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
  import { refreshModEffects } from '../d3d9/material.js';
-@@ -490,6 +497,7 @@ export class GalacticGame {
+@@ -492,6 +499,7 @@ export class GalacticGame {
        document.body.classList.add('original-hud');
        await prepareComponentFonts(hud.comps, Math.round(uiTextHeight() * textPixelRatio()));
        this.ui = new GalacticBar(this, hud);
@@ -133,7 +133,7 @@ index 7ba9640..dbf849b 100644
        this.scriptUI = new ScriptUI(this, hud);
        // an open battle prompt is not saved as a dead shell: the battle is asked again after the load
        g.scriptUISnapshot = () => this.scriptUI.snapshot().map(s => (PENDING_SHELLS.includes(s.name) ? { ...s, visible: false } : s));
-@@ -2345,7 +2353,8 @@ export class GalacticGame {
+@@ -2357,7 +2365,8 @@ export class GalacticGame {
        shown = view?.slot.record;
      if (shown && !view.slot.el.hidden && this.overview && !this.overview.root.hidden) {
        const type = shown.carries || shown.type;
@@ -143,7 +143,7 @@ index 7ba9640..dbf849b 100644
        return;
      }
      const idle = this.mouse.in !== false && !this.dragFleet && this.dragGround === undefined,
-@@ -3281,6 +3290,7 @@ export class GalacticGame {
+@@ -3336,6 +3345,7 @@ export class GalacticGame {
                return {
                  gid: fi + ':' + ui,
                  type: type.name,
@@ -151,7 +151,7 @@ index 7ba9640..dbf849b 100644
                  ...unitNameField(u),
                  ...(company && (companySpaceForm(company) === type || ridesFlagship(company)) ? { company: company.name } : {}),
                  pathfinder: !!u.pathfinder || u === lead
-@@ -3325,6 +3335,7 @@ export class GalacticGame {
+@@ -3380,6 +3390,7 @@ export class GalacticGame {
          planetWeapons: (pl.groundStructures || [])
            .filter(u => !u.dead && u.type.bool('Is_Special_Weapon_In_Space') && u.type.num('Special_Weapon_Index', -1) >= 0)
            .map(u => u.type.name),
@@ -159,7 +159,7 @@ index 7ba9640..dbf849b 100644
          attacker: { team: 0, units: units(b.attacker) },
          defender: {
            team: 1,
-@@ -3350,6 +3361,7 @@ export class GalacticGame {
+@@ -3405,6 +3416,7 @@ export class GalacticGame {
      if (r.credits) this.applyTacticalCredits(r);
      if (r.mode !== 'land') this.victory.superweaponBattle(r);
      this.victory.tacticalDeaths(r);
@@ -167,7 +167,7 @@ index 7ba9640..dbf849b 100644
      const story = this.story,
        context = story && this.galaxy.planets[r.planet] ? story.battleContext(this.galaxy.planets[r.planet], r.sides) : null,
        tally = this.battleTally(r);
-@@ -3411,10 +3423,12 @@ export class GalacticGame {
+@@ -3466,10 +3478,12 @@ export class GalacticGame {
              if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
            });
        });
@@ -180,7 +180,7 @@ index 7ba9640..dbf849b 100644
      if ((r.victoryType === 11 || r.victoryType === 12) && r.sides)
        this.battles.retreat(r.planet, r.winner === 'attacker' ? r.sides[1] : r.sides[0]);
      const stationOwner = pl.stationOwner || pl.owner,
-@@ -3450,6 +3464,7 @@ export class GalacticGame {
+@@ -3505,6 +3519,7 @@ export class GalacticGame {
      if (r.planetDestroyed) destroyPlanet(this, pl, false);
      told(pl, lost, r.winner === 'attacker' ? 0 : 1, true);
      for (const u of wrecked) u.dead = true;
@@ -188,7 +188,7 @@ index 7ba9640..dbf849b 100644
      this.logBattle(r, tally);
      this.lastResult = r;
    }
-@@ -4329,6 +4344,9 @@ export class GalacticGame {
+@@ -4380,6 +4395,9 @@ export class GalacticGame {
      {
        {
          const payments = stepIncome(this.galaxy, dt);
@@ -198,7 +198,7 @@ index 7ba9640..dbf849b 100644
          if (this.galaxy.cheatFlags) topUpGalacticCredits(this.galaxy);
          this.ai?.income(payments);
          stepCorruption(this);
-@@ -4346,6 +4364,16 @@ export class GalacticGame {
+@@ -4397,6 +4415,16 @@ export class GalacticGame {
            this.ai?.productionHooks,
            i => this.battle?.p === i || this.pendingBattle?.request?.p === i
          );
@@ -215,7 +215,7 @@ index 7ba9640..dbf849b 100644
          for (const x of completed.interrupted || [])
            if (x.owner === this.me)
              this.galacticLog?.message(
-@@ -4384,7 +4412,8 @@ export class GalacticGame {
+@@ -4435,7 +4463,8 @@ export class GalacticGame {
            this.story?.fleetEntered?.({ ...f, raid: raid ? p : undefined }, this.galaxy.planets[p]);
            delete f.raid;
            if (raid) for (const u of raid) u.raiding = true;
@@ -274,7 +274,7 @@ index 17e521b..abd33cb 100644
      deaths(() => {
        for (const i of [1, 0])
 diff --git a/public/js/game/galacticencyclopedia.js b/public/js/game/galacticencyclopedia.js
-index e1a22ef..2a35aba 100644
+index 5b26e58..fec37cd 100644
 --- a/public/js/game/galacticencyclopedia.js
 +++ b/public/js/game/galacticencyclopedia.js
 @@ -1,3 +1,4 @@
@@ -304,7 +304,7 @@ index e1a22ef..2a35aba 100644
      if (groups.some(g => g.length)) {
        items.push(this.image('e_line2.tga', Math.trunc(width / 2 - padding) - padding, 0, { end: true }));
 diff --git a/public/js/game/galactichud.js b/public/js/game/galactichud.js
-index 7f9813d..c12c8d5 100644
+index bd94a07..0ae039d 100644
 --- a/public/js/game/galactichud.js
 +++ b/public/js/game/galactichud.js
 @@ -1,3 +1,4 @@
@@ -312,7 +312,7 @@ index 7f9813d..c12c8d5 100644
  import { groupedCredits, setComponentText } from './componenttext.js';
  import { db } from '../gamedata.js';
  import { iconUrl, iconCanvasRect } from '../icons.js';
-@@ -589,7 +590,8 @@ export class GalacticBar extends CommandBar {
+@@ -606,7 +607,8 @@ export class GalacticBar extends CommandBar {
      const queueRoom = (p?.production?.[this.tab]?.length || 0) < db.constants.num('Max_Build_Queue', 5);
      this.optionCount = options.length;
      const layout = this.layoutSlots(options),
@@ -322,7 +322,7 @@ index 7f9813d..c12c8d5 100644
      const pad = this.tab === 'space' ? 1 : 0;
      this.slots.forEach((b, i) => {
        const t = (b._type = layout[i]);
-@@ -613,7 +615,7 @@ export class GalacticBar extends CommandBar {
+@@ -630,7 +632,7 @@ export class GalacticBar extends CommandBar {
          'icon',
          t.str('Icon_Name') || db.type(t.list('Company_Units')[0] || t.list('Squadron_Units')[0])?.str('Icon_Name')
        );
@@ -351,7 +351,7 @@ index fc94ceb..3603b5c 100644
    if (Number.isInteger(r.victoryType)) out.victoryType = r.victoryType;
    const pl = galaxy.planets[b.p];
 diff --git a/public/js/game/galacticproduction.js b/public/js/game/galacticproduction.js
-index 9e68099..a82d418 100644
+index 1892a20..2c0da96 100644
 --- a/public/js/game/galacticproduction.js
 +++ b/public/js/game/galacticproduction.js
 @@ -1,3 +1,4 @@
@@ -359,7 +359,28 @@ index 9e68099..a82d418 100644
  import { db } from '../gamedata.js';
  import { galacticPopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
  import { techFactor } from './planetabilities.js';
-@@ -294,14 +295,16 @@ export function productionContext(g, p, owner) {
+@@ -216,6 +217,20 @@ function hasStructures(g, p, owner, type, viewer) {
+   const own = viewedStructureNames(g, p, owner, viewer);
+   return groups.every(group => group.some(n => !db.type(n) || own.includes(n)));
+ }
++// Whether a faction could ever build a type, whatever it has built so far: every group of required shipyard structures
++// names at least one the faction may own. A mod lists a hull under several factions (`Affiliation`) but ties it to
++// shipyards that only some of them can build (Thrawn's Revenge: the Empire of the Hand's Imperial I Star Destroyer
++// wants Empire, Pentastar, Zsinj... yards and none of its own). Like hasStructures, a name the data does not define
++// counts as met, and so does a structure that names no faction.
++export function buildableByFaction(type, owner) {
++  const o = String(owner).toUpperCase();
++  return structureRequirements(type).every(group =>
++    group.some(n => {
++      const s = db.type(n);
++      return !s || !s.list('Affiliation').length || s.list('Affiliation').some(a => String(a).toUpperCase() === o);
++    })
++  );
++}
+ function hasOrbiting(g, p, owner, type) {
+   const needed = requirements(type, 'Required_Orbiting_Units');
+   if (!needed.length) return true;
+@@ -302,14 +317,16 @@ export function productionContext(g, p, owner) {
  function discount(type, context, price) {
    if (!context.length) return 1;
    const categories = type.categories(),
@@ -379,7 +400,7 @@ index 9e68099..a82d418 100644
        !a.excludedCategories.some(c => c === 'ALL' || categories.has(c));
      if (!explicit && !category) continue;
      if (a.wide) cap = Math.min(cap, 0.99);
-@@ -381,8 +384,10 @@ function prerequisite(g, p, owner, type, strategic = false, snap = null) {
+@@ -389,8 +406,10 @@ function prerequisite(g, p, owner, type, strategic = false, snap = null, viewer
    if (type.num('Tech_Level', 0) > player.tech) return 'Requires a higher tech level';
    if (techAdvance(type) > 0 && !(player.tech === type.num('Tech_Level', 0) && player.maxTech >= techAdvance(type)))
      return 'Cannot be produced';
@@ -392,7 +413,7 @@ index 9e68099..a82d418 100644
      return 'Requires an unlock';
    if (groundLevel(p, owner) < type.num('Required_Ground_Base_Level', 0)) return 'Requires a ground base';
    const stationLevel = p.station && (p.stationOwner || p.owner) === owner ? p.spaceLevel : 0;
-@@ -454,8 +459,9 @@ export function aiTypeBlocked(g, owner, type, room = null, snap = null) {
+@@ -462,8 +481,9 @@ export function aiTypeBlocked(g, owner, type, room = null, snap = null) {
    if (type.num('Build_Cost_Credits', 0) <= 0 || type.num('Build_Time_Seconds', -1) < 0) return true;
    if (type.num('Tech_Level', 0) > player.tech) return true;
    if (techAdvance(type) > 0 && !(player.tech === type.num('Tech_Level', 0) && player.maxTech >= techAdvance(type))) return true;
@@ -404,7 +425,7 @@ index 9e68099..a82d418 100644
    const current = type.num('Build_Limit_Current_Per_Player', -1),
      lifetime = type.num('Build_Limit_Lifetime_Per_Player', -1);
    if (current >= 0 && limitCount(g, owner, type, snap) >= current) return true;
-@@ -504,6 +510,8 @@ export function onProductionEvent(fn) {
+@@ -512,6 +532,8 @@ export function onProductionEvent(fn) {
  const tell = (...args) => listener?.(...args);
  
  const candidates = new Map();
@@ -413,9 +434,9 @@ index 9e68099..a82d418 100644
  const BUILD_TABS = [
    'Build_Tab_Land_Units',
    'Build_Tab_Space_Units',
-@@ -520,6 +528,10 @@ const spaceProduced = t =>
+@@ -528,6 +550,10 @@ const spaceProduced = t =>
    (t.num('Required_Star_Base_Level', 0) !== 0 || (hasBehavior(t, 'DUMMY_STAR_BASE') && t.num('Base_Level', 0) === 1));
- export function availableUnits(g, planet, owner, kind) {
+ export function availableUnits(g, planet, owner, kind, viewer = undefined) {
    const key = owner + ':' + kind;
 +  if (candidatesVersion !== (db.typesVersion || 0)) {
 +    candidates.clear();
@@ -424,7 +445,7 @@ index 9e68099..a82d418 100644
    if (!candidates.has(key))
      candidates.set(
        key,
-@@ -579,6 +591,11 @@ export function cancelProduction(g, planet, owner, item) {
+@@ -595,6 +621,11 @@ export function cancelProduction(g, planet, owner, item) {
    return false;
  }
  
@@ -436,7 +457,7 @@ index 9e68099..a82d418 100644
  const PLACED_ELSEWHERE = ['DUMMY_STAR_BASE', 'DUMMY_GROUND_BASE', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_GROUND_STRUCTURE'];
  const ORBITAL_PRODUCT = ['FLEET', 'DUMMY_SPACE_FIGHTER_SQUADRON', 'DUMMY_ORBITAL_STRUCTURE', 'DUMMY_STARSHIP'];
  const baseLevels = new WeakMap();
-@@ -648,6 +665,25 @@ enemyInOrbit(g, p, q.owner)
+@@ -664,6 +695,25 @@ enemyInOrbit(g, p, q.owner)
        q.left = next;
        if (q.left > 1e-7) continue;
        list.shift();
@@ -463,7 +484,7 @@ index 9e68099..a82d418 100644
        if (forceKind(q.type) === 'station' && q.type.num('Base_Level', 0) < 2) {
          for (const u of p.orbitalStructures) u.dead = true;
 diff --git a/public/js/game/galaxy.js b/public/js/game/galaxy.js
-index 76eff39..ceffe3a 100644
+index 8df39d5..e1d17d8 100644
 --- a/public/js/game/galaxy.js
 +++ b/public/js/game/galaxy.js
 @@ -1,3 +1,4 @@
@@ -479,7 +500,7 @@ index 76eff39..ceffe3a 100644
    const c = campaign;
    const planets = [],
      byName = new Map();
-@@ -427,7 +429,10 @@ export function snapshotGalaxy(g) {
+@@ -434,7 +436,10 @@ export function snapshotGalaxy(g) {
        ...(p.abilityOverrides ? { abilityOverrides: { ...p.abilityOverrides } } : {}),
        ...(p.blackMarketTutorial ? { blackMarketTutorial: true } : {}),
        ...(p.sabotageTutorial ? { sabotageTutorial: true } : {}),
@@ -491,7 +512,7 @@ index 76eff39..ceffe3a 100644
      })),
      planets: g.planets.map(p => ({
        owner: p.owner,
-@@ -513,9 +518,11 @@ export function snapshotGalaxy(g) {
+@@ -520,9 +525,11 @@ export function snapshotGalaxy(g) {
            checkContestedSpace: u.checkContestedSpace,
            ...(u.nid ? { nid: u.nid } : {}),
            ...(u.unitName ? { unitName: u.unitName } : {}),
@@ -503,7 +524,7 @@ index 76eff39..ceffe3a 100644
            ...(Number.isInteger(u.guiIndex) ? { guiIndex: u.guiIndex } : {}),
            ...(u.speedScale ? { speedScale: u.speedScale } : {}),
            ...(u.group !== undefined ? { group: u.group } : {}),
-@@ -567,9 +574,15 @@ export function applyGalaxy(g, s) {
+@@ -577,9 +584,15 @@ export function applyGalaxy(g, s) {
    g.visibilityByFaction = s.visibility?.byFaction
      ? Object.fromEntries(Object.entries(s.visibility.byFaction).map(([k, v]) => [k, visibilityState(v)]))
      : undefined;
@@ -520,7 +541,7 @@ index 76eff39..ceffe3a 100644
        player.lastSpaceDefense = saved.lastSpaceDefense ?? undefined;
        player.lastGroundDefense = saved.lastGroundDefense ?? undefined;
 diff --git a/public/js/game/hud.js b/public/js/game/hud.js
-index 19e504d..aaabb06 100644
+index 7f730b6..1457791 100644
 --- a/public/js/game/hud.js
 +++ b/public/js/game/hud.js
 @@ -1,3 +1,5 @@
@@ -529,7 +550,7 @@ index 19e504d..aaabb06 100644
  import { FAST_FORWARD } from './galacticspeed.js';
  import { db, loadFileList } from '../gamedata.js';
  import { fetchText, fetchBinary } from '../vfs.js';
-@@ -1398,12 +1400,14 @@ export class CommandBar {
+@@ -1663,12 +1665,14 @@ export class CommandBar {
      const craft = db.type(type.list('Squadron_Units')[0]);
      const name = (craft && db.t(craft.str('Text_ID'))) || db.t(src('Text_ID').str('Text_ID')) || type.name.replace(/_/g, ' ');
      const cls = db.t(src('Encyclopedia_Unit_Class').str('Encyclopedia_Unit_Class'));
@@ -545,7 +566,7 @@ index 19e504d..aaabb06 100644
      const icons = k =>
        src(k)
          .list(k)
-@@ -2259,6 +2263,7 @@ export class CommandBar {
+@@ -2656,6 +2660,7 @@ export class CommandBar {
        s.style.setProperty('--over', css(iconAdditiveUrl('i_button_unit_frame_select.tga')));
        s.innerHTML = `<span>${n > 1 ? n : ''}</span>`;
        s.onmouseenter = () => this.tipOn('rein' + i, t);
@@ -606,7 +627,7 @@ index 5630b52..ff8cd72 100644
    for (const l of core.cells.values()) l.length = 0;
    for (const e of m.still) {
 diff --git a/public/js/game/planetoverview.js b/public/js/game/planetoverview.js
-index 81a339f..0013cb6 100644
+index a7369c9..8430cb2 100644
 --- a/public/js/game/planetoverview.js
 +++ b/public/js/game/planetoverview.js
 @@ -1,3 +1,5 @@
@@ -615,7 +636,7 @@ index 81a339f..0013cb6 100644
  import { slotFor, activateSlot, isHero } from './abilityslots.js';
  import { db } from '../gamedata.js';
  import { iconCanvasRect, iconUrl } from '../icons.js';
-@@ -498,6 +500,7 @@ export class PlanetOverview extends NativePanel {
+@@ -505,6 +507,7 @@ export class PlanetOverview extends NativePanel {
      const type = record && (record.carries || record.type),
        on = !!type && strategicStealth({ type }, record.owner);
      (slot.grab ||= new Pointers(slot.el)).set(slot.source ? 'POINTER_CAN_GRAB' : null);
@@ -624,7 +645,7 @@ index 81a339f..0013cb6 100644
        if (slot.badgeEl) slot.badgeEl.hidden = true;
        return;
 diff --git a/public/js/game/render.js b/public/js/game/render.js
-index 7b6c843..8a0968d 100644
+index 7106563..b89564c 100644
 --- a/public/js/game/render.js
 +++ b/public/js/game/render.js
 @@ -1,3 +1,4 @@
@@ -632,7 +653,7 @@ index 7b6c843..8a0968d 100644
  import * as THREE from 'three';
  import { setPlanetEnvironment, lighting, getModelData, buildModel, updateBillboards, planetClock, programSources } from '../model.js';
  import { refreshModEffects } from '../d3d9/material.js';
-@@ -1390,7 +1391,7 @@ export class Renderer {
+@@ -1384,7 +1385,7 @@ export class Renderer {
      const per = type.num('Death_Persistence_Duration', 0),
        limit = spin ? T : per < 0 ? Infinity : (anim ? anim.duration : 0) + per + (end ? 0 : type.num('Death_Fade_Time', 0));
      const kept = spin || ((!!anim || !type.bool('Remove_Upon_Death')) && limit > 0);
@@ -641,7 +662,7 @@ index 7b6c843..8a0968d 100644
        if (rolled) this.explosion(u.x, u.y, u.z, size, false, boom);
        if (end && u.obj.visible) this.explosion(u.x, u.y, u.z, size, false, this.particleOf(end));
        return;
-@@ -1456,6 +1457,14 @@ export class Renderer {
+@@ -1450,6 +1451,14 @@ export class Renderer {
      this.clones.push({ holder, inst, state, proxies, age: 0, limit, path, wreck: u.wreck || null, end: end ? this.particleOf(end) : '', size: size || 40 });
    }
  
@@ -716,7 +737,7 @@ index 884f2f2..3e70b16 100644
    w.updateVisibility();
    return { refs, missing: [...new Set(missing)] };
 diff --git a/public/js/game/sim.js b/public/js/game/sim.js
-index 3039095..6646869 100644
+index 9614d9f..f4b10d7 100644
 --- a/public/js/game/sim.js
 +++ b/public/js/game/sim.js
 @@ -1,3 +1,8 @@
@@ -728,7 +749,7 @@ index 3039095..6646869 100644
  import { ScanAhead } from './scanjobs.js';
  import { topUpSpaceCredits, battlePopulationLifted, liftSpacePopulationCaps } from './cheats.js';
  import { TacticalMarker } from './tacticalobjects.js';
-@@ -1197,6 +1202,8 @@ export class Unit {
+@@ -1201,6 +1206,8 @@ export class Unit {
        ...w.modelOpts
      });
      this.obj.add(this.model.root);
@@ -737,7 +758,7 @@ index 3039095..6646869 100644
      const r = this.model.radius * this.scale;
      this.fxReach = Math.max(this.fxReach, this.model.drawRadius * this.scale);
      this.revealSize = r;
-@@ -1758,7 +1765,7 @@ export class Unit {
+@@ -1762,7 +1769,7 @@ export class Unit {
        energy: f(MOD.ENERGY),
        range: f(MOD.RANGE),
        hm: 1,
@@ -746,7 +767,7 @@ index 3039095..6646869 100644
        sight: f(MOD.SIGHT)
      };
      const adj = p && p.adjust,
-@@ -1777,7 +1784,8 @@ export class Unit {
+@@ -1781,7 +1788,8 @@ export class Unit {
      if (b.health !== (old.health ?? 1)) this.rescaleHealth(b.health / (old.health ?? 1));
      const oldMax = this.maxShield;
      this.maxShield = this.type.num('Shield_Points', 0) * b.shield * (adj ? adj.shield : 1);
@@ -756,7 +777,7 @@ index 3039095..6646869 100644
      else if (this.shield > this.maxShield) this.shield = this.maxShield;
      if (this.energy && b.energy !== (old.energy ?? 1)) {
        const e = this.energy,
-@@ -3279,6 +3287,7 @@ export class World {
+@@ -3283,6 +3291,7 @@ export class World {
    }
  
    damage(target, amount, opts) {
@@ -764,7 +785,7 @@ index 3039095..6646869 100644
      const hook = this.onUnitHit,
        from = opts && opts.from;
      if (!hook || !from || target.dead || inJump(target) || target.invulnerable || target.limbo) return this.applyDamage(target, amount, opts);
-@@ -3367,8 +3376,8 @@ export class World {
+@@ -3371,8 +3380,8 @@ export class World {
      } else if (shields && target.shield > 0 && target.maxShield > 0) {
        const k = db.damageMod(damageType, target.shieldArmor),
          d = amount * k,
@@ -775,7 +796,7 @@ index 3039095..6646869 100644
        if (target.shield <= 0) {
          target.shield = 0;
          target.shieldDownTimer = db.constants.num('Depleted_Shield_Disable_Time', 5);
-@@ -3654,6 +3663,7 @@ export class World {
+@@ -3662,6 +3671,7 @@ export class World {
        u.health = Math.max(1, u.health);
        return;
      }
@@ -783,7 +804,7 @@ index 3039095..6646869 100644
      this.removeUnit(u);
      if (u.mapIndex !== undefined && !u.squad) this.mapGone.add(u.mapIndex);
      this.respawnLater(u);
-@@ -3688,7 +3698,7 @@ export class World {
+@@ -3696,7 +3706,7 @@ export class World {
      }
      const seen = u.l1x !== undefined;
      // A wreck tumbling away in the fog stays hidden like the ship it was.
@@ -792,7 +813,7 @@ index 3039095..6646869 100644
        this.fx.deathClone(
        u,
        ct.name,
-@@ -3893,6 +3903,8 @@ export class World {
+@@ -3901,6 +3911,8 @@ export class World {
        this.bonusTimer += 0.5;
        this.losingTeamBonus(0.5);
      }
@@ -801,7 +822,7 @@ index 3039095..6646869 100644
      this.updateProjectiles(dt);
      times.shots += performance.now() - at;
      at = performance.now();
-@@ -4019,7 +4031,7 @@ export class World {
+@@ -4027,7 +4039,7 @@ export class World {
        if ((u.shieldTick += dt) >= every && u.ionUntil > this.time) u.shieldTick -= every;
        else if (u.shieldTick >= every) {
          u.shieldTick -= every;
@@ -810,7 +831,7 @@ index 3039095..6646869 100644
          if (u.shieldDownTimer > 0) next = Math.min(next, (this.depletedCap ??= db.constants.num('Depleted_Shield_Regen_Cap', 0.25)));
          const gain = next - u.shield;
          if (gain > 0 && u.energy) {
-@@ -4027,7 +4039,7 @@ export class World {
+@@ -4035,7 +4047,7 @@ export class World {
            if (cost > u.energy.value) next = u.shield;
            else u.energy.value -= cost;
          }
@@ -819,7 +840,7 @@ index 3039095..6646869 100644
        }
      }
      if (u.hpDriven) this.pullPools(u);
-@@ -5925,13 +5937,15 @@ export class World {
+@@ -5960,13 +5972,15 @@ export class World {
        return null;
      const set = setOf(u),
        rank = o => (set ? priorityOf(set, o.type) : 1);
@@ -837,7 +858,7 @@ index 3039095..6646869 100644
      hp.worldPos(_p);
      const px = _p.x,
        py = _p.y,
-@@ -5949,11 +5963,15 @@ export class World {
+@@ -5984,11 +5998,15 @@ export class World {
        // The held target stays unless something ranks above it; among fresh picks the nearest of the best rank wins.
        if (r < 0 || (best && (r > br || (r === br && (best === had || d >= bd))))) continue;
        if (!this.bearsFrom(hp, o, px, py, arc)) continue;
@@ -854,7 +875,7 @@ index 3039095..6646869 100644
    }
  
    // Where a hardpoint's shot starts: its fire bones where the drawn model holds them (turret turned, hull banked).
-@@ -6446,14 +6464,17 @@ export class World {
+@@ -6483,14 +6501,17 @@ export class World {
            flown = (store.flown[row] += step),
            reach = store.reach[row],
            struck = this.shotStrike(store.team[row], x0, y0, z0, x1, y1, z1, step);
@@ -875,7 +896,7 @@ index 3039095..6646869 100644
            this.shotRows[n] = row;
            ps[n++] = p;
          } else {
-@@ -6580,7 +6601,11 @@ export class World {
+@@ -6617,7 +6638,11 @@ export class World {
        }
        if (keep) {
          const struck = this.shotStrike(p.team, x0, y0, z0, p.x, p.y, p.z, step);
@@ -926,7 +947,7 @@ index b649a5e..f60a9ed 100644
    const map = m.map
      ? { ...m.map, objects: m.map.objects.map(o => ({ ...o, type: db.type(o.type) })).filter(o => o.type) }
 diff --git a/public/js/game/spacecampaign.js b/public/js/game/spacecampaign.js
-index 396b78c..3ac62cb 100644
+index 2529b36..9be6c8e 100644
 --- a/public/js/game/spacecampaign.js
 +++ b/public/js/game/spacecampaign.js
 @@ -1,3 +1,4 @@
@@ -942,7 +963,7 @@ index 396b78c..3ac62cb 100644
          // a squadron's own type usually has no Hyperspace tag, its fighters do: it leaves with them
          (e.type?.bool('Hyperspace') ||
            !!e.squad?.type?.bool('Hyperspace') ||
-@@ -116,6 +118,10 @@ export function spaceRetreat(game, cb) {
+@@ -115,6 +117,10 @@ export function spaceRetreat(game, cb) {
        w.retreatState = null;
      },
      remove: (e, lost) => {
@@ -1009,7 +1030,7 @@ index 77cdda8..2d0e9f7 100644
        const e = this.byW.get(U[o]);
        if (!e) continue;
 diff --git a/public/js/game/ui.js b/public/js/game/ui.js
-index d70386d..2578d45 100644
+index f45ae82..a2b4832 100644
 --- a/public/js/game/ui.js
 +++ b/public/js/game/ui.js
 @@ -1,3 +1,7 @@
@@ -1020,7 +1041,7 @@ index d70386d..2578d45 100644
  import { FAST_FORWARD } from './galacticspeed.js';
  import * as THREE from 'three';
  import { db, selectionBoxColors } from '../gamedata.js';
-@@ -1129,7 +1133,7 @@ export class UI {
+@@ -1130,7 +1134,7 @@ export class UI {
      let r = null;
      for (let i = 0; i < pl.list.length; i++) {
        const p = pl.at[i];
@@ -1029,7 +1050,7 @@ index d70386d..2578d45 100644
        if (r && r.why) return;
      }
      const one = pl.list.length === 1 && pl.list[0],
-@@ -1958,6 +1962,8 @@ export class UI {
+@@ -1961,6 +1965,8 @@ export class UI {
  
    drawOverlay(g) {
      if (this.game.endScreen) return;
@@ -1038,7 +1059,7 @@ index d70386d..2578d45 100644
      this.layoutDogfights();
      const p = {},
        me = this.player;
-@@ -2044,6 +2050,7 @@ export class UI {
+@@ -2047,6 +2053,7 @@ export class UI {
            g.fillStyle = '#4fb3ff';
            g.fillRect(x, y - 5, Math.round(w * (s.shieldBarDown ? 0 : Math.max(0, s.shield / s.maxShield))), 2);
          }
@@ -1047,10 +1068,10 @@ index d70386d..2578d45 100644
            g.fillStyle = 'rgba(0,0,0,0.6)';
            g.fillRect(x - 1, y + 5, w + 2, 4);
 diff --git a/public/js/gamedata.js b/public/js/gamedata.js
-index a1b602b..73704a6 100644
+index df34c11..f090882 100644
 --- a/public/js/gamedata.js
 +++ b/public/js/gamedata.js
-@@ -464,3 +464,26 @@ export async function loadGameData(onProgress = () => {}, { language } = {}) {
+@@ -468,3 +468,26 @@ export async function loadGameData(onProgress = () => {}, { language } = {}) {
    sealed = true;
    return db;
  }
@@ -1078,19 +1099,19 @@ index a1b602b..73704a6 100644
 +  db.typesVersion = (db.typesVersion || 0) + 1; // ship builder: caches of type lists rebuild
 +}
 diff --git a/public/js/icons.js b/public/js/icons.js
-index f067a5f..12c0d73 100644
+index fb1f4c3..2788926 100644
 --- a/public/js/icons.js
 +++ b/public/js/icons.js
-@@ -271,3 +271,4 @@ export function warmIcons(names) {
+@@ -325,3 +325,4 @@ export function warmIcons(names) {
      step();
    });
  }
 +export const editAtlas = edit => (([atlas, pixels] = edit(rects, atlas, pixels)), urls.clear()); // ship builder: marked variant icons
 diff --git a/public/js/main.js b/public/js/main.js
-index 168d395..fbc8e23 100644
+index 14633ee..97a8297 100644
 --- a/public/js/main.js
 +++ b/public/js/main.js
-@@ -337,7 +337,8 @@ class Game {
+@@ -339,7 +339,8 @@ class Game {
          ...(cb.defender.orbital || []).map(o => o.type ?? o),
          ...(cb.planetWeapons || []),
          ...cb.attacker.units.map(u => u.type),

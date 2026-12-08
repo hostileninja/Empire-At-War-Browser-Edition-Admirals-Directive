@@ -14,7 +14,7 @@ import { ProjectileMods } from './projectilemods.js';
 import { survivorPicks } from './survivors.js';
 import { unitTeamColor } from './teamcolor.js';
 import * as THREE from '../../vendor/three/build/three.module.js';
-import { db, spawnList, SPAWN_TIERS, particleFile } from '../gamedata.js';
+import { ARMOR_REDUCED_HIT, db, spawnList, SPAWN_TIERS, particleFile } from '../gamedata.js';
 import { Pathfinder, layerMask, ASTEROID_LAYERS } from './pathfind.js';
 import { prioritySet, priorityOf, setOf } from './priorities.js';
 import { BountyBook, bountyValue } from './bounty.js';
@@ -36,7 +36,7 @@ import {
 } from './abilities.js';
 import { simRandom } from './simrandom.js';
 import { diminishedHit, normalDamage } from './diminishing.js';
-import { tacticalCost, padCost, buildListTag } from './tacticalrules.js';
+import { tacticalCost, padCost, buildListTag, runsAutomatically, HEAL_DEFAULT_STYLE } from './tacticalrules.js';
 import { collisionOf, extentBoxOf, meshHit } from './collmesh.js';
 import {
   CAT,
@@ -111,6 +111,7 @@ const DOG_CELL = 400,
   PAIR_CONE = Math.PI / 2,
   RUN_CONE = Math.PI / 4,
   IDLE_NEAR = 90,
+  IDLE_SLOT_REACHED = 20,
   IDLE_CELL = 120;
 const DEG = Math.PI / 180;
 const FACE_SLACK = 10 * DEG;
@@ -435,6 +436,8 @@ const ambientDelay = type => {
     hi = Math.max(0, type.num('SFXEvent_Ambient_Moving_Max_Delay_Seconds', 0));
   return hi > lo ? rand(lo, hi) : lo;
 };
+// A fighter-flown unit with no minimum speed (Min_Speed 0) can stand still; real fighters always keep flying.
+const stopsWhenIdle = fighter => !(fighter.minSpeed > 0);
 const flownThrough = u => (u.isField ??= isFieldType(u.type) || (u.isStructure && !u.type.behaviors().has('SPACE_OBSTACLE')));
 
 const shadowModels = new WeakMap();
@@ -1153,6 +1156,7 @@ export class Unit {
           .filter(Boolean)
           .map(c => c.toUpperCase());
       (this.heals ||= []).push({
+        style: heal.val('Activation_Style'),
         range: heal.num('Heal_Range', 0),
         percent: heal.num('Heal_Percent', 0),
         amount: heal.num('Heal_Amount', 0),
@@ -3420,8 +3424,12 @@ export class World {
         this.audio.playFor(target.player, alarm, target);
       }
     }
-    let d = amount * db.damageMod(damageType, target.armor);
-    if (this.viewerSees(target)) this.fx.hit(x, y, z, Math.min(40, 6 + d * 0.5), fx && fx.hit);
+    const armorMod = db.damageMod(damageType, target.armor);
+    let d = amount * armorMod;
+    // a hit the armour takes most of (three quarters of the damage or less gets through) shows the projectile's
+    // armour-reduced detonation instead, when it has one, as in the original game
+    const hitFx = fx && (armorMod <= ARMOR_REDUCED_HIT && fx.armored ? fx.armored : fx.hit);
+    if (this.viewerSees(target)) this.fx.hit(x, y, z, Math.min(40, 6 + d * 0.5), hitFx);
     const part = hp && hp.unit === target ? hp.route : null;
     if (part && part.destroyable) {
       if (!part.alive) return;
@@ -5543,6 +5551,7 @@ export class World {
   }
 
   updateHeal(u, dt, h = u.heal) {
+    if (!runsAutomatically(h.style, 'space', HEAL_DEFAULT_STYLE)) return;
     if ((h.timer -= dt) > 0) return;
     h.timer = h.interval;
     const mend = t => {
@@ -5635,8 +5644,10 @@ export class World {
       let fired =
         !!hp.target && !hp.target.dead && (!hp.target.free || !!u.direct || !!hp.gunner) && this.canBear(u, hp, hp.target) && this.fireHardpoint(u, hp, true);
       if (!fired) {
+        // Aim again when the target changed, or when the shot had no chosen hardpoint: the one the player ordered
+        // may have come into reach since the last aim.
         const o = this.hardpointTarget(u, hp);
-        if (o && o !== hp.target) {
+        if (o && (o !== hp.target || !hp.targetHp)) {
           this.aimHardpoint(u, hp, o);
           fired = this.fireHardpoint(u, hp, true);
         }
@@ -5676,9 +5687,12 @@ export class World {
     const ord = u.order.kind === 'attack' && t.hpDriven && this.resolveTarget(u.order.target) === t;
     hp.targetHp = u.targetHp && u.targetHp.unit === t && u.targetHp.alive ? u.targetHp : ord ? this.orderHp(u, t) : null;
     if (hp.targetHp) {
+      // A chosen hardpoint is in reach while it lies within the weapon's range plus the target ship's radius, as in
+      // the original game, so a weapon that reaches the hull also reaches a hardpoint deep inside it.
       hp.worldPos(_p);
       hp.targetHp.worldPos(_p2);
-      if ((_p2.x - _p.x) ** 2 + (_p2.y - _p.y) ** 2 > (hp.range + 40) ** 2) hp.targetHp = null;
+      const reach = hp.range + (t.hitRadius || 0);
+      if ((_p2.x - _p.x) ** 2 + (_p2.y - _p.y) ** 2 > reach * reach) hp.targetHp = null;
     }
   }
 
@@ -5893,6 +5907,27 @@ export class World {
     return best;
   }
 
+  // The hardpoint a weapon fires at when none was chosen: the target's nearest one, or else the nearest one inside
+  // the weapon's firing arc, so a weapon that cannot bear on the nearest still finds something to hit.
+  hardpointInArc(target, unit, weapon) {
+    const nearest = this.nearestHp(target, unit);
+    if (!nearest) return null;
+    nearest.worldPos(_ph);
+    if (this.hpInCone(unit, weapon, _ph.x, _ph.y, _ph.z)) return nearest;
+    let best = null,
+      bestDistance = Infinity;
+    for (const hardpoint of target.hardpoints) {
+      if (!hardpoint.alive || !hardpoint.targetable || hardpoint === nearest) continue;
+      hardpoint.worldPos(_ph);
+      const distance = (_ph.x - unit.x) ** 2 + (_ph.y - unit.y) ** 2 + (_ph.z - (unit.z || 0)) ** 2;
+      if (distance < bestDistance && this.hpInCone(unit, weapon, _ph.x, _ph.y, _ph.z)) {
+        bestDistance = distance;
+        best = hardpoint;
+      }
+    }
+    return best || nearest;
+  }
+
   orderHp(u, t) {
     const h = u.orderHp;
     if (h && h.alive && h.unit === t) return h;
@@ -5996,7 +6031,7 @@ export class World {
   fireHardpoint(u, hp, cone = false) {
     const { x, y, z } = this.firePoint(u, hp, _firePoint);
     const T = hp.target,
-      th = hp.targetHp || (cone && T.hpDriven ? this.nearestHp(T, u) : null);
+      th = hp.targetHp || (cone && T.hpDriven ? this.hardpointInArc(T, u, hp) : null);
     const ok = this.launch(
       hp.proj,
       u,
@@ -6133,6 +6168,7 @@ export class World {
       length: proj.num('Projectile_Length', 10),
       fx: (proj._fx ||= {
         hit: particleFile(proj.str('Projectile_Object_Detonation_Particle')),
+        armored: particleFile(proj.str('Projectile_Object_Armor_Reduced_Detonation_Particle')),
         shield: particleFile(proj.str('Projectile_Absorbed_By_Shields_Particle'))
       }),
       r: col[0] / 255,
@@ -6217,6 +6253,7 @@ export class World {
       ion: 0,
       fx: (proj._fx ||= {
         hit: particleFile(proj.str('Projectile_Object_Detonation_Particle')),
+        armored: particleFile(proj.str('Projectile_Object_Armor_Reduced_Detonation_Particle')),
         shield: particleFile(proj.str('Projectile_Absorbed_By_Shields_Particle'))
       }),
       r: col[0] / 255,
@@ -7528,7 +7565,7 @@ export class World {
             s.goal = p;
           } else about = p;
         }
-      } else if (ord.kind === 'idle' && s.home) {
+      } else if (ord.kind === 'idle' && s.home && !stopsWhenIdle(lead)) {
         if (dist2(lead, s.home) > IDLE_NEAR * IDLE_NEAR * 4) {
           mode = 'move';
           s.goal = s.home;
@@ -7953,7 +7990,25 @@ export class World {
       }
       want = top;
     }
-    if (mode === 'idle' && s && !tgt) {
+    if (mode === 'idle' && s && !tgt && stopsWhenIdle(u)) {
+      // A ship that flies like a fighter but has no minimum speed (Min_Speed 0, as some mods give corvettes and
+      // carriers) brakes and holds where it is when idle, as in the original game, instead of circling a spot.
+      form = false;
+      const ahead = Math.max(50, u.speed / Math.max(0.1, u.turnRate));
+      gx = u.x + Math.cos(u.heading) * ahead;
+      gy = u.y + Math.sin(u.heading) * ahead;
+      want = 0;
+      if (lead !== u) {
+        const slotX = lead.x + Math.cos(lead.heading) * (u.slot.x - lead.slot.x) - Math.sin(lead.heading) * (u.slot.y - lead.slot.y),
+          slotY = lead.y + Math.sin(lead.heading) * (u.slot.x - lead.slot.x) + Math.cos(lead.heading) * (u.slot.y - lead.slot.y),
+          distance = Math.hypot(slotX - u.x, slotY - u.y);
+        if (distance > IDLE_SLOT_REACHED) {
+          gx = slotX;
+          gy = slotY;
+          want = Math.min(top, Math.sqrt(2 * (F.thrust || u.accel) * distance));
+        }
+      }
+    } else if (mode === 'idle' && s && !tgt) {
       const c = s.about || lead,
         m = Math.max(1, Math.hypot(lead.x - c.x, lead.y - c.y));
       if (lead !== u) {

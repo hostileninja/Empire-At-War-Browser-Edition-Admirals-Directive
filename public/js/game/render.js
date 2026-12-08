@@ -1201,6 +1201,10 @@ export class Renderer {
         const v = c.str(k).split(',').map(parseFloat);
         return v.length >= 3 && v.every(Number.isFinite) ? new THREE.Color(v[0] / 255, v[1] / 255, v[2] / 255) : new THREE.Color(...d);
       };
+      const alpha = (k, d) => {
+        const v = c.str(k).split(',').map(parseFloat);
+        return v.length >= 4 && Number.isFinite(v[3]) ? v[3] / 255 : d;
+      };
       const material = new THREE.ShaderMaterial({
         transparent: false,
         depthWrite: false,
@@ -1216,14 +1220,14 @@ export class Renderer {
           cells: { value: new THREE.Vector2(nx, ny) },
           tint: { value: rgb('SpaceFOWColor', [1, 1, 1]) },
           tintRed: { value: rgb('SpaceReinforceFOWColor', [1, 0, 0]) },
+          tintRedAlpha: { value: alpha('SpaceReinforceFOWColor', 254 / 255) },
           haveGrid: { value: 0 },
-          placing: { value: 0 },
-          redLit: { value: 1 }
+          placing: { value: 0 }
         },
         vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `
           uniform sampler2D state, grid, gridRed;
-          uniform vec2 cells; uniform vec3 tint, tintRed; uniform float haveGrid, placing, redLit;
+          uniform vec2 cells; uniform vec3 tint, tintRed; uniform float tintRedAlpha, haveGrid, placing;
           varying vec2 vUv;
           void main() {
             vec2 m = vUv * 3.0 - 1.0;
@@ -1234,11 +1238,10 @@ export class Renderer {
             float cellMask = smoothstep(0.1, 0.34, max(g.r, max(g.g, g.b)));
             vec3 blue = mix(vec3(0.0), vec3(0.78, 0.8, 0.84) * tint, cellMask);
             float blueA = mix(0.32, 0.09, cellMask);
-            float redMask = smoothstep(0.2, 0.6, r.r);
-            vec3 red = r.rgb * tintRed;
-            float redA = mix(0.05, 0.42, redMask);
-            red = mix(mix(blue * 0.35, red, cellMask), red, redLit);
-            redA = mix(blueA, redA, redLit);
+            // Placing reinforcements: as in the original game a cell takes SpaceReinforceFOWColor and only the grid
+            // texture's alpha shapes it (its colour is not used), so the lines stay clear between tinted triangles.
+            vec3 red = tintRed;
+            float redA = tintRedAlpha * r.a;
             vec3 col = mix(blue, red, placing);
             float a = mix(blueA, redA, placing);
             col = mix(vec3(0.008, 0.02, 0.04), col, haveGrid);
@@ -1273,15 +1276,6 @@ export class Renderer {
         material.uniforms.grid.value = loadTexture('W_SPACE_FOW_GRID.DDS');
         material.uniforms.gridRed.value = loadTexture('W_SPACE_REINFORCE_FOW_GRID.DDS');
         material.uniforms.haveGrid.value = 1;
-        loadTextureCanvas('W_SPACE_REINFORCE_FOW_GRID.DDS')
-          .then(cv => {
-            if (!cv) return;
-            const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
-            let top = 0;
-            for (let i = 0; i < d.length; i += 4) top = Math.max(top, d[i], d[i + 1], d[i + 2]);
-            material.uniforms.redLit.value = top >= 100 ? 1 : 0;
-          })
-          .catch(() => {});
       });
     }
     // The grid is a HUD visual: cinematic camera and H (hide HUD) hide it while fog keeps updating.
@@ -2124,7 +2118,7 @@ export class Renderer {
         const look = this.shotModels.lookOf(p.def);
         if (p.fxs === null) p.fxs = look && look.proxies.length ? this.startShotFx(p, look) : NO_FX;
         if (look) {
-          if (look.parts.length) this.shotModels.add(look.parts, p.def._shotModel.scale, p.x, p.y, p.z, p.vx * inv, p.vy * inv, p.vz * inv);
+          if (look.parts.length) this.shotModels.add(this.shotModels.partsAt(look, p.age || 0), p.def._shotModel.scale, p.x, p.y, p.z, p.vx * inv, p.vy * inv, p.vz * inv);
         } else if (p.missile && p.def.num('Projectile_Custom_Render', 0) > 0) {
           laser(p, inv);
         } else if (p.missile) {

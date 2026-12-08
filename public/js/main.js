@@ -32,7 +32,7 @@ import { benchFleet } from './game/benchfleet.js';
 import { seedSim, simSeed } from './game/simrandom.js';
 import { startUnitNames } from './game/unitnames.js';
 import { Lockstep, TURN, CHAT_MAX, chatText } from './game/netgame.js';
-import { ticker, NetSession } from './net.js';
+import { ticker, NetSession, cleanSetupNames } from './net.js';
 import { execute } from './game/commands.js';
 import { SkirmishAI } from './game/ai.js';
 import { loadSpaceBrain } from './game/spacebrain.js';
@@ -104,6 +104,7 @@ import { superweaponShot } from './game/tacticalsuperweaponcamera.js';
 import { TacticalStoryHost } from './game/tacticalstory.js';
 import { installCampaignStoryView, addStoryGoal, mergeStoryGoals } from './game/spacecampaignview.js';
 import { stepTacticalSpeech, releaseTacticalSpeech } from './game/tacticalspeech.js';
+import { disposeObjectivePanel } from './game/objectivepanel.js';
 import { isSuperweaponTarget, isTacticalSuperweapon, superweaponClipNames } from './game/tacticalsuperweapon.js';
 import { TacticalSuperweaponHUD } from './game/tacticalsuperweaponhud.js';
 import { TacticalPauseShell } from './game/pauseshell.js';
@@ -213,6 +214,7 @@ function endGame(next) {
         dlg?.close?.();
       } catch {}
     }
+    disposeObjectivePanel(g);
     forgetParts(g);
   }
   window.game = null;
@@ -1098,25 +1100,34 @@ class Game {
     if (st === 'here') return null;
     if (st && st !== 'later') return st;
     if (st === undefined) {
-      const names = modelsForType(type, this.artFactions, new Set(), new Set());
-      if ([...names].every(n => !n || this.artNames.has(n))) {
+      const names = modelsForType(type, this.artFactions, new Set(), new Set()),
+        ownModel = type.str('Space_Model_Name');
+      // a name another type's load has claimed may still be on its way: the type's own model has to be here
+      if ([...names].every(n => !n || this.artNames.has(n)) && (!ownModel || getModelData(ownModel))) {
         this.artState.set(type, 'here');
         return null;
       }
       this.artState.set(type, 'later');
     }
     this.bring(type, true);
-    if (this.lock) (this.artHolds ||= new Set()).add(type);
+    if (this.stepsLockstep()) (this.artHolds ||= new Set()).add(type);
     return this.artState.get(type);
+  }
+
+  // The page steps the battle itself in lockstep. A multiplayer battle on the battle thread has a lock too, but the
+  // page only draws it: the thread holds its own steps while it loads art.
+  stepsLockstep() {
+    return !!this.lock && !this.mirror;
   }
 
   // A unit made before its art was loaded (a spawn from a script callback that cannot wait) takes its models once they
   // are in. In lockstep that happens at the start of the next step: the battle does not step while the art loads.
+  // A page that only draws the battle gives them as soon as they are in.
   lateArt(unit) {
     const pending = this.artFor(unit.type);
     if (!pending) return;
     (this.lateUnits ||= new Set()).add(unit);
-    if (!this.lock) pending.then(() => this.giveLateModels());
+    if (!this.stepsLockstep()) pending.then(() => this.giveLateModels());
   }
 
   giveLateModels() {
@@ -2380,9 +2391,11 @@ class Game {
 
   frame(now) {
     if (this.modeSuspended) return;
-    requestAnimationFrame(this.frame);
     // a battle draws at most the frame cap (the menu backdrop at most MENU_FPS); the benchmark measures uncapped
-    if ((this.frameGate ||= new FrameGate(this.setup.benchmark ? 0 : this.setup.attract ? menuFrameCap : frameCap)).skip(now)) return;
+    const gate = (this.frameGate ||= new FrameGate(this.setup.benchmark ? 0 : this.setup.attract ? menuFrameCap : frameCap));
+    gate.cancel();
+    if (gate.skip(now)) return gate.later(this.frame, now);
+    requestAnimationFrame(this.frame);
     diag.begin(now);
     const real = Math.max(0, Math.min(0.1, (now - this.last) / 1000));
     if (this.bench) this.bench.tick(now - this.last, now);
@@ -2523,6 +2536,8 @@ async function boot() {
   setTimeout(warmDynamicMaps, 4000);
   const anyMap = m => isDynamic(m) || [maps, landMaps, customMaps.space, customMaps.land].some(l => l.includes(m));
   const launch = setup => {
+    // a networked game's names came from other players' pages
+    if (setup.net || setup.shooterNet) cleanSetupNames(setup);
     if (setup.mode === 'galactic' && setup.net && !galaxyFrameSetup()) {
       startGalaxyFrame(setup);
       return Promise.resolve();
@@ -3514,15 +3529,25 @@ async function boot() {
       showMessage('Could not join: ' + e.message);
       return;
     }
+    const { dataFingerprint } = await import('./game/multiplayer.js');
     const setup = await new Promise(res => {
+      // asked again until the host has let this page in
+      const ask = () => {
+        S.send(0, { k: 'hello', name: params.get('name') || 'Player', data: dataFingerprint() });
+        S.send(0, { k: 'sh-hello' });
+      };
+      const again = setInterval(ask, 1000);
       const off = S.on('message', (from, m) => {
-        if (m && m.k === 'sh-setup') {
+        if (m && (m.k === 'sh-setup' || m.k === 'refuse')) {
           off();
-          res(m.setup);
+          clearInterval(again);
+          res(m.k === 'sh-setup' ? m.setup : null);
+          if (m.k === 'refuse') showMessage('Could not join: ' + String(m.why || 'refused'));
         }
       });
-      S.send(0, { k: 'sh-hello' });
+      ask();
     });
+    if (!setup) return;
     audio.unlock?.();
     launch({ ...setup, direct: true, shooterNet: { role: 'client', session: S, room, me: S.id } });
     return;

@@ -15,7 +15,7 @@ import { surfaceAt, surfaceStatus, surfaceLight, surfaceEffect, NO_SURFACE, SURF
 import { CombatMods, MOD, combatBonus, LAND, bonusSourceDefs, bonusTypeFits, bonusOwnerFits } from './combatmods.js';
 import { powerOn } from './battlepowers.js';
 import { animKinds } from './animkinds.js';
-import { tacticalCost, padCost, tacticalRules } from './tacticalrules.js';
+import { tacticalCost, padCost, tacticalRules, runsAutomatically, HEAL_DEFAULT_STYLE } from './tacticalrules.js';
 import { LandPaths } from './landpath.js';
 import { POSE_MARGIN } from './landinstances.js';
 import { cachedPose, settlePose } from './posecache.js';
@@ -75,6 +75,19 @@ const _q = new THREE.Quaternion(),
   _Z = new THREE.Vector3(0, 0, 1);
 
 export const inCategory = (t, cat) => t.categories().has(cat);
+
+// A small walker that paths like infantry but is a crewed vehicle: a GroundVehicle with a vehicle collision class
+// and a turret (AotR's AT-PT and AT-MP, LR-57s, TR's AT-RT). Foot droids, droidekas and dark troopers have no turret
+// or collide as infantry, so they stay soldiers. Only Battlefront uses this; RTS pathing still follows MovementClass.
+export const turretWalker = t =>
+  !!t &&
+  /^groundvehicle$/i.test(t.tag || '') &&
+  !inCategory(t, 'INFANTRY') &&
+  !inCategory(t, 'HERO') &&
+  !inCategory(t, 'LANDHERO') &&
+  !t.bool('Is_Named_Hero') &&
+  !!t.str('Turret_Bone_Name').trim() &&
+  !/^infantry$/i.test(t.str('UnitCollisionClass').trim());
 
 export const animOverride = type => {
   const v = type.raw('Land_Model_Anim_Override_Name');
@@ -402,6 +415,46 @@ function hardpointFacing(inst, h, mobile = false, infantry = false) {
     if (Math.abs(e[12]) + Math.abs(e[13]) > 0.5) return Math.atan2(e[12], -e[13]);
   }
   return 0;
+}
+
+// The turning head a type names with Turret_Bone_Name, for vehicles and structures alike.
+function typeTurret(type, inst) {
+  const bone = inst.bone(type.str('Turret_Bone_Name'));
+  if (!bone) return null;
+  return {
+    bone,
+    yaw: 0,
+    extent: (type.num('Turret_Rotate_Extent_Degrees', 360) * DEG) / 2,
+    speed: type.num('Turret_Rotate_Speed', 3),
+    axis: type.num('Apply_Z_Turret_Rotate_To_Axis', 2),
+    barrel: inst.bone(type.str('Barrel_Bone_Name')),
+    pitch: 0,
+    wantPitch: 0,
+    lift: type.num('Turret_Elevate_Extent_Degrees', 30) * DEG,
+    pitchAxis: type.num('Apply_Y_Turret_Rotate_To_Axis', 1),
+    pitchSign: 1,
+    selfPitch: false,
+    target: null
+  };
+}
+
+// Hardpoint guns whose muzzles hang under the unit's turret bone ride that turret: their fire cone turns with it,
+// so the head swings to the target before they fire.
+function seatGunsOnTurret(unit, holder) {
+  const turret = unit.turret,
+    underTurret = bone => {
+      for (let node = bone; node; node = node.parent) if (node === turret.bone) return true;
+      return false;
+    };
+  for (const gun of unit.guns) gun.onHead = !gun.turret && gun.muzzles.some(muzzle => underTurret(muzzle.bone));
+  const headGun = unit.guns.find(gun => gun.onHead),
+    best =
+      headGun && !turret.barrel && turret.lift > 0 ? liftOf(holder, turret.bone, headGun.muzzles[0].bone, turret.pitchAxis) : null;
+  if (best && Math.abs(best.dz) > 0.05) {
+    turret.selfPitch = true;
+    turret.pitchAxis = best.i;
+    turret.pitchSign = Math.sign(best.dz);
+  }
 }
 
 function lobOf(w) {
@@ -3016,6 +3069,7 @@ export class LandWorld {
         : null,
       isBase: /COMMAND.?CENTER|PALACE/i.test(type.name),
       heals: (type.sub ? type.sub('Abilities').flatMap(a => a.all('Force_Healing_Ability')) : []).map(a => ({
+        style: a.val('Activation_Style'),
         range: a.num('Heal_Range', 0),
         amount: a.num('Heal_Amount', 0),
         percent: a.num('Heal_Percent', 0),
@@ -3043,6 +3097,14 @@ export class LandWorld {
     this.arm(u, type, side, () => 1);
     if (!u.weapon) this.armHardPoints(u, type, inst);
     this.attachHardpointModels(u, type, inst, side);
+    // A turret armed through hardpoints (no Projectile_Types of its own) still turns its head to the target.
+    if (!u.weapon && u.guns) {
+      u.turret = typeTurret(type, inst);
+      if (u.turret) {
+        seatGunsOnTurret(u, holder);
+        u.fixedHeading = true;
+      }
+    }
     if (site.pad || site.mdu) {
       const from = uc !== type ? uc : site.mdu?.type || site.pad;
       u.noGarrison = site.spawnsGarrison ? false : !(from && isSpawner(from)) || !!site.mdu?.noGarrison;
@@ -3919,6 +3981,7 @@ export class LandWorld {
         }
       }
       for (const h of u.heals || []) {
+        if (!runsAutomatically(h.style, 'land', HEAL_DEFAULT_STYLE)) continue;
         if ((h.timer += dt) < h.every) continue;
         if (u.noForce > this.time) {
           h.timer = h.every;
@@ -4392,23 +4455,8 @@ export class LandWorld {
           minRange: t.num('Targeting_Min_Attack_Distance', 0),
           inaccuracy: t.tuples('Targeting_Fire_Inaccuracy').map(([c, v]) => [c.toUpperCase(), parseFloat(v)])
         });
-        const tb = inst.bone(t.str('Turret_Bone_Name'));
-        if (tb)
-          u.turret = {
-            bone: tb,
-            yaw: 0,
-            extent: (t.num('Turret_Rotate_Extent_Degrees', 360) * DEG) / 2,
-            speed: t.num('Turret_Rotate_Speed', 3),
-            axis: t.num('Apply_Z_Turret_Rotate_To_Axis', 2),
-            barrel: inst.bone(t.str('Barrel_Bone_Name')),
-            pitch: 0,
-            wantPitch: 0,
-            lift: t.num('Turret_Elevate_Extent_Degrees', 30) * DEG,
-            pitchAxis: t.num('Apply_Y_Turret_Rotate_To_Axis', 1),
-            pitchSign: 1,
-            selfPitch: false,
-            target: null
-          };
+        const turret = typeTurret(t, inst);
+        if (turret) u.turret = turret;
         this.arm(u, t, u.side, () => simRandom() * 1.2);
         if (u.crusher) {
           const cm = inst.meshByName.get('CRUSHER');
@@ -4482,21 +4530,7 @@ export class LandWorld {
           u.weapon = u.guns.splice(lone, 1)[0];
           if (!u.guns.length) u.guns = null;
         }
-        if (u.turret && !u.weapon && u.guns) {
-          const T = u.turret,
-            under = b => {
-              for (let o = b; o; o = o.parent) if (o === T.bone) return true;
-              return false;
-            };
-          for (const g of u.guns) g.onHead = !g.turret && g.muzzles.some(m => under(m.bone));
-          const g = u.guns.find(g => g.onHead),
-            best = g && !T.barrel && T.lift > 0 ? liftOf(holder, T.bone, g.muzzles[0].bone, T.pitchAxis) : null;
-          if (best && Math.abs(best.dz) > 0.05) {
-            T.selfPitch = true;
-            T.pitchAxis = best.i;
-            T.pitchSign = Math.sign(best.dz);
-          }
-        }
+        if (u.turret && !u.weapon && u.guns) seatGunsOnTurret(u, holder);
         this.attachHardpointModels(u, t, inst, side);
         if (t.sub) {
           const ab = t.sub('Abilities').flatMap(a => a.all('Absorb_Blaster_Ability'))[0];
@@ -4579,12 +4613,15 @@ export class LandWorld {
         u.mod = { speed: 1, taken: 1, delay: 1, dealt: 1, energy: 1, energyInterval: 1, noDiminish: false };
         u.ghost = inst.meshByName.get('STEALTH') || null;
         if (u.ghost) u.ghost.visible = false;
-        u.foot = /infantry/i.test(t.str('MovementClass')) || inCategory(t, 'INFANTRY');
+        const walksAsFoot = /infantry/i.test(t.str('MovementClass')) || inCategory(t, 'INFANTRY');
+        u.foot = walksAsFoot;
+        // In the shooter a turret walker that only paths like infantry is driven and crewed as a vehicle with its own guns.
+        if (this.shooter && u.foot && turretWalker(t)) u.foot = false;
         // In the shooter every soldier on foot takes posts, also a foot class the data files as a vehicle.
         if (this.shooter && u.foot && !u.flies) u.captures = true;
         u.body = u.foot ? 5.5 : Math.min(30, Math.max(12, u.hitRadius * 0.9));
         const span = inst.box ? Math.max(inst.box.max.x - inst.box.min.x, inst.box.max.y - inst.box.min.y) * holder.scale.x : Infinity;
-        u.need = this.needOf(t.str('MovementClass'), u.foot || span <= CELL ? 1 : 2);
+        u.need = this.needOf(t.str('MovementClass'), walksAsFoot || span <= CELL ? 1 : 2);
         u.abilityKinds = new Set();
         u.needsDeploy = landAbilities(t).some(d => d.kind === 'DEPLOY');
         u.stopTurn = t.num('Stopped_Rate_Of_Turn', 0) > 0 ? t.num('Stopped_Rate_Of_Turn', 0) * LOGIC_FPS * DEG : u.turn;
@@ -5461,7 +5498,7 @@ export class LandWorld {
         e.dead ||
         e === u ||
         e.cloaked ||
-        e.retreating ||
+        e.retreatFlight ||
         e.inside ||
         (auto && e.noOpportunity) ||
         e.side < 0 ||
@@ -6580,6 +6617,8 @@ export class LandWorld {
 
   shotEnds(s, hit) {
     s.struck = hit || null;
+    // share of the damage the target's armour lets through; the impact effects pick the armour-reduced detonation from it
+    s.armorShare = hit && hit.armor !== undefined ? db.damageMod(s.w.damageType, hit.armor) : 1;
     if (this.onStrike) this.onStrike(s, hit);
     const blocked = !!hit && !!this.shooter && !this.shotMeets(hit, s);
     if (hit && !blocked) {
@@ -9371,7 +9410,8 @@ export class LandWorld {
       const t = s.target;
       if (!t.dead && !t.spot) t.lastDamage = s.w.damageType;
       const lands = !s.ground && !s.expired && !t.dead && Math.hypot(t.x - s.ax, t.y - s.ay) <= t.hitRadius && !this.deflects(t, s);
-      if (lands) this.hurt(t, this.shotDamage(s) * db.damageMod(s.w.damageType, t.armor) * this.absorbs(t, s), s.from, '', s.w.proj);
+      s.armorShare = lands ? db.damageMod(s.w.damageType, t.armor) : 1;
+      if (lands) this.hurt(t, this.shotDamage(s) * s.armorShare * this.absorbs(t, s), s.from, '', s.w.proj);
       else this.misses = (this.misses || 0) + 1;
       this.shotBlast(s, s.ax, s.ay, lands ? t : null);
       if (s.onLand) s.onLand(s);
@@ -9459,7 +9499,10 @@ export class LandWorld {
       if (u.structure) {
         if ((u.weapon || u.guns) && u.side >= 0 && !u.unpowered && !(u.stunUntil > this.time)) {
           if (u.weapon) this.fight(u, dt);
-          else this.fireGuns(u, dt);
+          else {
+            this.fireGuns(u, dt);
+            if (u.turret) this.aimHead(u, dt);
+          }
           if (!u.fixedHeading) u.holder.rotation.z = u.heading + Math.PI / 2;
           if (u.turret || u.guns) this.show(u, dt);
         } else if (u.anim) this.show(u, dt);

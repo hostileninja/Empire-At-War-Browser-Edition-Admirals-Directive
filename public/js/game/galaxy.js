@@ -238,15 +238,20 @@ export function startingGalaxy(data, campaign) {
     if (p && type?.bool('Build_Requires_Initial_Placement')) (p.specialProduction ||= []).push(type.name.toUpperCase());
   }
   const fleets = [];
-  const startingForces = c.tuples('Starting_Forces').map(([f, pl, typeName]) => ({ f, at: at(pl), typeName }));
-  for (const [f, pl, typeName] of planets.flatMap((_, i) => startingForces.filter(e => e.at === i).map(e => [e.f, i, e.typeName]))) {
+  const startingForces = c.tuples('Starting_Forces').map(([f, pl, typeName], order) => ({ f, at: at(pl), typeName, order }));
+  // Forces are placed planet by planet, but a script listing them (Find_All_Objects_Of_Type) sees them in the order
+  // the campaign file gives them; `born` keeps that order.
+  for (const [f, pl, typeName, order] of planets.flatMap((_, i) =>
+    startingForces.filter(e => e.at === i).map(e => [e.f, i, e.typeName, e.order])
+  )) {
     const p = planets[pl],
       type = db.type(typeName),
       fac = db.faction(f);
     if (!p || !type || !fac) continue;
     p.forces.push({ faction: fac.name, type });
     p.owner = fac.name;
-    placeStartingForce(p, fac.name, type, fleets, 0);
+    const record = placeStartingForce(p, fac.name, type, fleets, 0);
+    if (record) record.born = order;
   }
   const factions = new Set([...credits.keys(), ...ai.keys(), ...home.keys()]);
   const players = [...factions]
@@ -358,12 +363,14 @@ export function snapshotGalaxy(g) {
           ...(x.detectNext ? { detectNext: { ...x.detectNext } } : {}),
           ...(Number.isInteger(x.guiIndex) ? { guiIndex: x.guiIndex } : {}),
           ...(x.speedScale ? { speedScale: x.speedScale } : {}),
-          ...(x.noAI ? { noAI: true } : {})
+          ...(x.noAI ? { noAI: true } : {}),
+          ...(Number.isInteger(x.viewer) ? { viewer: x.viewer } : {})
         }
       ]);
   return {
     campaign: g.campaign.name,
     ...(g.humans ? { humans: g.humans.slice() } : {}),
+    ...(g.interfaceViews ? { interfaceViews: structuredClone(g.interfaceViews) } : {}),
     time: g.time || 0,
     ...(g.nextId ? { nextId: g.nextId } : {}),
     unitNames: unitNamesState(),
@@ -527,6 +534,7 @@ export function snapshotGalaxy(g) {
           ...(u.speedScale ? { speedScale: u.speedScale } : {}),
           ...(u.group !== undefined ? { group: u.group } : {}),
           ...(u.pendingAbility !== undefined ? { pendingAbility: u.pendingAbility } : {}),
+          ...(u.pendingAbilityBy !== undefined ? { pendingAbilityBy: u.pendingAbilityBy } : {}),
           ...(u.noAI ? { noAI: true } : {}),
           ...(u.detectNext ? { detectNext: { ...u.detectNext } } : {})
         }
@@ -571,6 +579,8 @@ export function applyGalaxy(g, s) {
   g.spacePopCap = s.spacePopCap | 0;
   if (Object.hasOwn(s, 'aiPathfinders')) g.aiPathfinders = !!s.aiPathfinders;
   g.visibility = s.visibility ? visibilityState(s.visibility) : null;
+  if (s.interfaceViews) g.interfaceViews = structuredClone(s.interfaceViews);
+  else delete g.interfaceViews;
   g.visibilityByFaction = s.visibility?.byFaction
     ? Object.fromEntries(Object.entries(s.visibility.byFaction).map(([k, v]) => [k, visibilityState(v)]))
     : undefined;

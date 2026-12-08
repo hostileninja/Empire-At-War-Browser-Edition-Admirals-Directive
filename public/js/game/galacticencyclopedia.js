@@ -748,22 +748,41 @@ export class GalacticEncyclopedia {
         src = canvas.toDataURL();
       }
     }
-    src = this.screenSrc(name, tint, w, h) || src;
+    let box = [x - w / 2, -y - h / 2, w, h];
+    const screen = this.screenSrc(name, tint, ...box);
+    if (screen) [src, box] = [screen.url, screen.box];
     if (!src) return;
     const el = document.createElement('img');
     el.src = src;
     el.alt = '';
-    el.style.cssText = `position:absolute;left:${x - w / 2}px;top:${-y - h / 2}px;width:${w}px;height:${h}px;opacity:${(tint[3] ?? 255) / 255};mix-blend-mode:${additive ? 'plus-lighter' : 'normal'}`;
+    el.style.cssText = `position:absolute;left:${box[0]}px;top:${box[1]}px;width:${box[2]}px;height:${box[3]}px;opacity:${(tint[3] ?? 255) / 255};mix-blend-mode:${additive ? 'plus-lighter' : 'normal'}`;
     this.root.appendChild(el);
   }
   // The panel is scaled with CSS, which stretched its pictures from their art size with the browser's soft filter.
-  // A picture shown at the art's own proportions is drawn instead at the size it covers on screen with drawIcon.
-  screenSrc(name, tint, w, h) {
-    const k = this.game.overlayScale() * Math.min(devicePixelRatio || 1, 2);
+  // The engine draws each picture once, as a quad at its exact (fractional) place on screen, filtered bilinearly from
+  // the texture. A picture shown at the art's own proportions is drawn that way here: into a canvas covering the whole
+  // device pixels under the quad, with the quad's fraction of a pixel kept in the draw, and placed so the page maps
+  // canvas pixels one to one onto device pixels. The root sits at (0, innerHeight), zoomed by the overlay scale.
+  screenSrc(name, tint, left, top, w, h) {
+    const scale = this.game.overlayScale(),
+      pr = devicePixelRatio || 1,
+      k = scale * pr;
     if (!name || !(w > 0) || !(h > 0)) return null;
-    const key = [name.toUpperCase(), tint.slice(0, 3).join(','), w, h, k].join('|'),
+    const dx = left * k,
+      dy = (innerHeight + top * scale) * pr,
+      x0 = Math.floor(dx + 1e-6),
+      y0 = Math.floor(dy + 1e-6),
+      cw = Math.max(1, Math.ceil(dx + w * k - 1e-6) - x0),
+      ch = Math.max(1, Math.ceil(dy + h * k - 1e-6) - y0),
+      fx = dx - x0,
+      fy = dy - y0,
+      box = [x0 / k, (y0 / pr - innerHeight) / scale, cw / k, ch / k];
+    const key = [name.toUpperCase(), tint.slice(0, 3).join(','), w, h, k, fx.toFixed(3), fy.toFixed(3)].join('|'),
       cache = (this.screenUrls ||= new Map());
-    if (cache.has(key)) return cache.get(key);
+    if (cache.has(key)) {
+      const url = cache.get(key);
+      return url && { url, box };
+    }
     const sprite = this.sprite(name),
       tinted = tint.slice(0, 3).some(v => v !== 255)
         ? this.game.tinted(
@@ -778,17 +797,17 @@ export class GalacticEncyclopedia {
     else if (sprite?.canvas) [source, r] = [sprite.canvas, { x: 0, y: 0, w: sprite.canvas.width, h: sprite.canvas.height }];
     else if (sprite && 'x' in sprite && iconAtlas()) [source, r] = [iconAtlas(), sprite];
     let url = null;
-    // only pictures kept at their own proportions, and not huge stretches of a sliver (frame edges, lines)
-    if (source && r.w > 0 && r.h > 0 && Math.abs(w / h - r.w / r.h) < 0.02 * (w / h) && (w * k) / r.w <= 6) {
+    // stretched pieces too (the panel back and its frames): the engine draws them as one filtered quad as well
+    if (source && r.w > 0 && r.h > 0 && cw * ch <= 4e6) {
       const cv = document.createElement('canvas');
-      cv.width = Math.max(1, Math.round(w * k));
-      cv.height = Math.max(1, Math.round(h * k));
-      drawIcon(cv.getContext('2d'), source, r.x, r.y, r.w, r.h, 0, 0, cv.width, cv.height);
+      cv.width = cw;
+      cv.height = ch;
+      drawIcon(cv.getContext('2d'), source, r.x, r.y, r.w, r.h, fx, fy, w * k, h * k);
       url = cv.toDataURL();
     }
     if (cache.size > 300) cache.clear();
     cache.set(key, url);
-    return url;
+    return url && { url, box };
   }
   paint() {
     const screenHeight = uiTextHeight(),
@@ -878,13 +897,16 @@ export class GalacticEncyclopedia {
             scaleX: (scale * pr) / (c?.num('Scale', 1) ?? 1),
             scaleY: (scale * pr) / (c?.num('Scale', 1) ?? 1),
             top: tint,
-            outline: yes(c?.val('Text_Outline'))
+            outline: yes(c?.val('Text_Outline')),
+            quadScale: c?.num('Scale', 1) ?? 1
           });
         } else if (yes(c?.val('Text_Outline'))) text.style.filter = `url(#${this.game.scriptUI.outline(c.num('Scale', 1))})`;
         this.root.appendChild(text);
       }
     }
-    Object.assign(this.root.style, { left: '0px', top: innerHeight + 'px', transform: `scale(${scale})` });
+    // zoom, not a transform: a transformed panel over the galaxy is painted as a group at its fraction of a device pixel
+    // and filtered again, softening the pictures screenSrc drew one to one. Its own top is zoomed too.
+    Object.assign(this.root.style, { left: '0px', top: innerHeight / scale + 'px', transform: '', zoom: scale });
   }
   hide() {
     this.shown = null;

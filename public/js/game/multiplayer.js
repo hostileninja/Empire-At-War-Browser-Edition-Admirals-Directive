@@ -2,7 +2,7 @@ import { db, factionColor, autoColors } from '../gamedata.js';
 import { PALETTE, ROWS, MAX_SLOTS, slotWindow, rowsOf } from './slotrows.js';
 import { openDialog, loadDialogs } from './dialogs.js';
 import { mapHeader, mapTitle, controlMap, loadMapPreview } from '../ted.js';
-import { NetSession, Hall, listGames, newGameId, lobbyUrl, lobbyFromLink } from '../net.js';
+import { NetSession, Hall, listGames, newGameId, lobbyUrl, lobbyFromLink, cleanName, rateGate, CHAT_BURST, CHAT_RATE } from '../net.js';
 
 // The host's space Battlefront Fighter size (Options, Tweaks), sent with the setup so every player's craft are the
 // size the host deals hits at.
@@ -219,6 +219,30 @@ const TYPE_KEY = 'swr.mptype';
 
 const SCREEN = { stretch: true, nativeFrame: true };
 
+// Game text is read as Windows-1252. A mod that writes its words straight into Text_ID (decorated with UTF-8 marks
+// such as ►) gets them back as UTF-8 here; anything that is not valid UTF-8 stays as it was read.
+const WINDOWS_1252_BYTE = new Map(
+  [...new TextDecoder('windows-1252').decode(Uint8Array.from({ length: 256 }, (_, i) => i))].map((char, byte) => [char, byte])
+);
+function utf8Text(text) {
+  const bytes = [...text].map(char => WINDOWS_1252_BYTE.get(char));
+  if (bytes.some(byte => byte === undefined)) return text;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bytes));
+  } catch {
+    return text;
+  }
+}
+// A Text_ID that is not in the game text: an id falls back to the campaign name, words written into it are shown.
+function campaignLabel(campaign) {
+  const textId = campaign.str('Text_ID').trim(),
+    text = T(textId);
+  if (text !== undefined) return text;
+  return textId && !/^[\w.-]+$/.test(textId) ? utf8Text(textId).trim() : campaign.name.replace(/_/g, ' ');
+}
+const OFFICIAL_MP_TAG = 'Official MP';
+const compareLabels = (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+
 export async function multiplayerCampaigns() {
   const data = await loadCampaignData().catch(() => null);
   if (!data) return [];
@@ -230,12 +254,26 @@ export async function multiplayerCampaigns() {
         .filter(f => f && playable.has(f.toUpperCase()))
     )
   ];
+  // Listed by Sort_Order, then by name, as the single-player conquest list is. A campaign with no planets is a heading
+  // some mods put between groups of conquests: it is listed but cannot be picked.
   const mp = [...data.campaigns.values()]
     .filter(c => c.bool('Is_Multiplayer') && c.bool('Is_Listed', true))
-    .map(c => ({ name: c.name, label: T(c.str('Text_ID'), c.name.replace(/_/g, ' ')), campaign: c, factions: sides(c), variants: null }));
-  if (mp.length) return mp;
+    .map(c => ({
+      name: c.name,
+      label: campaignLabel(c),
+      campaign: c,
+      factions: sides(c),
+      variants: null,
+      order: c.num('Sort_Order'),
+      heading: !c.list('Locations').length
+    }))
+    .sort((a, b) => a.order - b.order || compareLabels(a.label, b.label));
+  const official = mp.some(c => !c.heading);
+  for (const c of mp) c.official = official && !c.heading;
+  // The single-player conquests are offered too, after the mod's own multiplayer ones (or alone when it has none).
   const sets = new Map();
   for (const c of data.campaigns.values()) {
+    if (c.bool('Is_Multiplayer')) continue;
     if (!c.bool('Is_Listed', true) && (c.bool('Is_Story_Campaign') || c.bool('Is_Tutorial') || c.list('Locations').length < 3)) continue;
     const set = c.str('Campaign_Set') || c.name,
       e = sets.get(set.toUpperCase()) || { set, variants: [] };
@@ -265,7 +303,7 @@ export async function multiplayerCampaigns() {
     same = r => r.label.trim().toUpperCase();
   for (const r of rows) count.set(same(r), (count.get(same(r)) || 0) + 1);
   for (const r of rows) if (count.get(same(r)) > 1) r.label = `${r.label.trim()} (${r.set.replace(/_/g, ' ')})`;
-  return rows;
+  return official ? [...mp, ...rows] : rows;
 }
 
 export function campaignVariant(entry, faction) {
@@ -725,11 +763,11 @@ export async function openMultiplayer({
       for (let i = 1; i < row.length; i++) {
         const l = px(row[i - 1], 'left') + px(row[i - 1], 'width'),
           r = px(row[i], 'left');
-        if (r - l >= 120 && (!slot || r - l > slot.r - slot.l)) slot = { l, r };
+        if (r - l >= 120 * dlg.kx && (!slot || r - l > slot.r - slot.l)) slot = { l, r };
       }
-      if (slot && dlg.clone(K.join, 'IDC_SWR_JOIN_BY_CODE', slot.l + 10, null)) {
+      if (slot && dlg.clone(K.join, 'IDC_SWR_JOIN_BY_CODE', slot.l + 10 * dlg.kx, null)) {
         b = dlg.ctl('IDC_SWR_JOIN_BY_CODE');
-        b.style.width = slot.r - slot.l - 20 + 'px';
+        b.style.width = slot.r - slot.l - 20 * dlg.kx + 'px';
       }
     }
     if (b) {
@@ -739,7 +777,7 @@ export async function openMultiplayer({
       const row = rowOf(px(b, 'top'), [b, f]);
       const prev = Math.max(...row.map(e => px(e, 'left') + px(e, 'width')).filter(x => x <= left)),
         next = Math.min(...row.map(e => px(e, 'left')).filter(x => x >= left + px(b, 'width')));
-      const gap = Number.isFinite(prev) ? left - prev : 10,
+      const gap = Number.isFinite(prev) ? left - prev : 10 * dlg.kx,
         want = Math.max(...row.map(e => px(e, 'width')));
       if (Number.isFinite(next) && Number.isFinite(want)) b.style.width = Math.max(px(b, 'width'), Math.min(want, next - gap - left)) + 'px';
       dlg.setText('IDC_SWR_JOIN_BY_CODE', 'Join by Code');
@@ -780,7 +818,7 @@ function cheatsBox(dlg, st) {
     dlg.clone(
       'IDC_SWR_HOT_JOIN',
       'IDC_SWR_CHEATS',
-      (parseFloat(hot.style.left) || 0) + CHEATS_BOX_OFFSET,
+      (parseFloat(hot.style.left) || 0) + CHEATS_BOX_OFFSET * dlg.kx,
       (parseFloat(hot.style.top) || 0) + (hot.parentNode?._top || 0)
     );
   dlg.setText('IDC_SWR_CHEATS', 'Cheats');
@@ -976,9 +1014,9 @@ async function pickSave(type, tell) {
     };
     if (c && like) {
       const b = like.cloneNode(true);
-      b.style.left = c.x + c.w - 150 + 'px';
+      b.style.left = c.x + c.w - 150 * dlg.kx + 'px';
       b.style.top = '38px';
-      b.style.width = '150px';
+      b.style.width = 150 * dlg.kx + 'px';
       b.firstChild.textContent = 'Import';
       b.classList.remove('off');
       b.onclick = () => file.click();
@@ -1082,7 +1120,8 @@ async function openStaging(args) {
   const loadAllPlayers = Promise.resolve();
   const kindLabel = m => (isLand(m) ? T('TEXT_GAME_TYPE_TEAM_LAND', 'Land') : T('TEXT_GAME_TYPE_TEAM_SPACE', 'Space'));
   const C = db.constants,
-    campaignOf = n => campaigns.find(c => c.name.toUpperCase() === String(n).toUpperCase());
+    campaignOf = n => campaigns.find(c => c.name.toUpperCase() === String(n).toUpperCase()),
+    playableCampaigns = campaigns.filter(c => !c.heading);
   const allPlayable = [...db.factions.values()].filter(f => f.bool('Is_Playable')).map(f => f.name);
   const sidesOf = n => campaignOf(n)?.factions || allPlayable;
   const type0 = options?.type || 'space';
@@ -1091,7 +1130,7 @@ async function openStaging(args) {
     name: options?.name || `${name}'s game`,
     mapFile:
       type0 === 'campaign'
-        ? campaigns[0]?.name
+        ? playableCampaigns[0]?.name
         : type0 === 'land'
           ? landMaps[0]
           : type0 === 'control'
@@ -1142,7 +1181,7 @@ async function openStaging(args) {
       start = ctl(K.start);
     const top = edit ? edit.y + edit.h : 640,
       h = Math.max(12, (start ? start.y : top + 16) - top);
-    note.style.cssText = `position:absolute;left:${edit ? edit.x : 10}px;top:${top}px;width:${edit ? edit.w : 930}px;height:${h}px;line-height:${h}px;text-align:center;color:#ff6a5a;font-size:11px;overflow:hidden;text-overflow:ellipsis`;
+    note.style.cssText = `position:absolute;left:${edit ? edit.x : 10 * dlg.kx}px;top:${top}px;width:${edit ? edit.w : 930 * dlg.kx}px;height:${h}px;line-height:${h}px;text-align:center;color:#ff6a5a;font-size:11px;overflow:hidden;text-overflow:ellipsis`;
   }
   dlg.el.appendChild(note);
   const addChat = (who, text, link = null) => {
@@ -1228,6 +1267,7 @@ async function openStaging(args) {
     );
   const manyTeams = () => spaceTeams() && usedTeams().length > 2;
   if (host) {
+    const chatGate = rateGate(CHAT_BURST, CHAT_RATE);
     track('message', (from, m) => {
       const i = slots.findIndex(s => s.kind === 'human' && s.peer === from);
       if (m.k === 'hello') {
@@ -1241,7 +1281,7 @@ async function openStaging(args) {
           return;
         }
         if (slots.some(s => s.kind === 'human' && s.peer === from)) return;
-        const who = String(m.name || 'Player').slice(0, 24);
+        const who = cleanName(m.name);
         const free = slots.find(s => s.kind === 'open' && s.was && s.was === who) || slots.find(s => s.kind === 'open');
         if (!free) {
           net.send(from, { k: 'refuse', why: 'The game is full.' });
@@ -1278,7 +1318,7 @@ async function openStaging(args) {
       } else if (m.k === 'ready') {
         slots[i].ready = !!m.on;
         publish();
-      } else if (m.k === 'chat') {
+      } else if (m.k === 'chat' && chatGate(from)) {
         const text = String(m.text || '').slice(0, 200);
         if (text) {
           addChat(slots[i].name, text);
@@ -1308,9 +1348,10 @@ async function openStaging(args) {
       }
       if (m.k === 'state') {
         st = m.st;
-        slots = m.slots;
+        slots = Array.isArray(m.slots) ? m.slots : [];
+        for (const s of slots) if (s && typeof s === 'object') for (const k of ['name', 'was']) if (s[k]) s[k] = cleanName(s[k], '');
         render();
-      } else if (m.k === 'chat') addChat(m.name, m.text);
+      } else if (m.k === 'chat') addChat(cleanName(m.name, ''), m.text);
       else if (m.k === 'refuse') leave(m.why);
       else if (m.k === 'password') {
         if (m.wrong) addChat('', T('TEXT_BAD_PASSWORD', 'The password is not right.'));
@@ -1543,10 +1584,17 @@ async function openStaging(args) {
     });
     let custom = false;
     const pool = () => (custom ? customMaps : { space: maps, land: landMaps });
+    // The mod's own multiplayer campaigns come first in their own order (Sort_Order), tagged as official; the
+    // single-player conquests offered with them (or instead of them) follow by name, untagged, since they play in
+    // multiplayer here as well.
+    const campaignRows = () => {
+      const row = c => ({ key: c.name, name: c.label, label: c.official ? `${c.label}  [${OFFICIAL_MP_TAG}]` : c.label });
+      return [...campaigns.filter(c => !c.variants).map(row), ...campaigns.filter(c => c.variants).map(row).sort(byName)];
+    };
     const rows = () => {
       const P = pool();
       return campaign()
-        ? campaigns.map(c => ({ key: c.name, name: c.label, label: c.label })).sort(byName)
+        ? campaignRows()
         : st.type === 'land'
           ? P.land.map(row).sort(byName)
           : st.type === 'control'
@@ -1560,6 +1608,10 @@ async function openStaging(args) {
       filling = true;
       dlg
         .list('IDC_STAGING_MAP_LIST', rows(), r => {
+          if (!filling && campaign() && campaignOf(r.key)?.heading) {
+            queueMicrotask(fill);
+            return;
+          }
           if (!filling && (st.mapFile !== r.key || st.save)) {
             dropSave();
             st.mapFile = r.key;

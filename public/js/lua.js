@@ -1,16 +1,22 @@
 import { simRandom } from './game/simrandom.js';
+import { hintTable, installLua50Tables, lua50Order } from './lua50table.js';
 
 let F = null;
 export async function loadFengari() {
   if (F) return F;
-  if (globalThis.fengari) return (F = globalThis.fengari);
+  if (globalThis.fengari) {
+    installLua50Tables(globalThis.fengariLtable);
+    return (F = globalThis.fengari);
+  }
   if (typeof WorkerGlobalScope !== 'undefined') {
     const text = await (await fetch(new URL('../vendor/fengari/fengari-web.js', import.meta.url))).text();
     new Function('window', text)(globalThis);
+    installLua50Tables(globalThis.fengariLtable);
     return (F = globalThis.fengari);
   }
   if (typeof document === 'undefined') {
     const m = await import('fengari');
+    installLua50Tables((await import('fengari/src/ltable.js')).default);
     return (F = m.default || m);
   }
   await new Promise((res, rej) => {
@@ -20,6 +26,7 @@ export async function loadFengari() {
     s.onerror = () => rej(new Error('the Lua machine did not load'));
     document.head.appendChild(s);
   });
+  installLua50Tables(globalThis.fengariLtable);
   return (F = globalThis.fengari);
 }
 
@@ -155,6 +162,13 @@ export class LuaVM {
         'debug = { traceback = debug.traceback }; package.loaded.io = nil; package.loaded.os = os; package.loaded.debug = debug',
       'sandbox'
     );
+    // a table from a compiled Lua 5.0 constructor, with that constructor's array size and node size hint (see lua50.js)
+    lua.lua_pushjsfunction(L, L2 => {
+      lua.lua_newtable(L2);
+      hintTable(lua.lua_topointer(L2, -1), lua.lua_tointeger(L2, 1), lua.lua_tointeger(L2, 2));
+      return 1;
+    });
+    lua.lua_setglobal(L, this.str('__newtable50'));
     lua.lua_getglobal(L, this.str('math'));
     lua.lua_pushjsfunction(L, L2 => {
       const n = lua.lua_gettop(L2),
@@ -449,6 +463,13 @@ export class LuaVM {
     lua.lua_pushjsclosure(
       L,
       L2 => {
+        // A table laid out as Lua 5.0 lays it out walks in that order, array part first, like the engine's pairs.
+        if (lua.lua_type(L2, 1) === lua.LUA_TTABLE && lua50Order(lua.lua_topointer(L2, 1))) {
+          lua.lua_pushvalue(L2, up(2));
+          lua.lua_pushvalue(L2, 1);
+          lua.lua_pushnil(L2);
+          return 3;
+        }
         lua.lua_len(L2, 1);
         const count = lua.lua_tointeger(L2, -1);
         lua.lua_pop(L2, 1);
@@ -785,6 +806,50 @@ export class LuaVM {
     } catch {}
     if (luaTrace.on) luaTrace.error(this, t.name || 'a thread', error);
     return { done: true, error };
+  }
+  // The current value of a script's mode variable, looked up by the names its modes go by: a string field of some
+  // table whose sibling field is a table keyed by every name in `names` and by that string (a mode setting next to
+  // the table of its modes, as FotR's CategoryFilter keeps ActiveFilter next to CategoryFlags). Walks everything the
+  // Lua state can reach; names compare without case; null unless exactly one value is found (upper case).
+  modeValue(names, limit = 400000) {
+    const { lua, L } = this,
+      want = names.map(n => String(n).toUpperCase()),
+      text = tv => {
+        const bytes = tv.value.getstr();
+        let s = '';
+        for (let i = 0; i < bytes.length && i < 256; i++) s += String.fromCharCode(bytes[i]);
+        return s.toUpperCase();
+      },
+      isString = tv => !!tv && (tv.type & 15) === lua.LUA_TSTRING,
+      seen = new Set(),
+      queue = [],
+      found = new Set();
+    const visit = o => {
+      if (o && typeof o === 'object' && !seen.has(o)) seen.add(o), queue.push(o);
+    };
+    const visitValue = tv => {
+      const t = tv && tv.type & 15;
+      if (t === lua.LUA_TTABLE || t === lua.LUA_TFUNCTION || t === lua.LUA_TTHREAD || t === lua.LUA_TUSERDATA) visit(tv.value);
+    };
+    visit(L.l_G.l_registry.value);
+    for (let i = 0; i < queue.length && i < limit; i++) {
+      const o = queue[i];
+      if (o.strong) {
+        const entries = [...o.strong.values()],
+          strings = entries.filter(e => isString(e.value)).map(e => text(e.value));
+        for (const e of entries) {
+          visitValue(e.key);
+          visitValue(e.value);
+          if (!strings.length || (e.value.type & 15) !== lua.LUA_TTABLE) continue;
+          const keys = new Set([...e.value.value.strong.values()].filter(x => isString(x.key)).map(x => text(x.key)));
+          if (!want.every(n => keys.has(n))) continue;
+          for (const s of strings) if (keys.has(s)) found.add(s);
+        }
+        if (o.metatable) visit(o.metatable);
+      } else if (o.stack) for (let j = 0; j < o.top; j++) visitValue(o.stack[j]);
+      else if (o.upvals) for (const u of o.upvals) if (u) visitValue(u.v || u);
+    }
+    return found.size === 1 ? [...found][0] : null;
   }
   // Whether two references hold the same Lua value (each read of a function from Lua makes its own LuaRef).
   sameRef(a, b) {

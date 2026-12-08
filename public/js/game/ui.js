@@ -7,13 +7,13 @@ import * as THREE from 'three';
 import { db, selectionBoxColors } from '../gamedata.js';
 import { getModelData, buildModel } from '../model.js';
 import { BeaconView } from './beacons.js';
-import { iconUrl, iconCanvasRect, iconAtlas, iconOpaque, drawIcon } from '../icons.js';
+import { iconUrl, iconCanvasRect, iconAtlas, iconOpaque, drawIcon, tintCanvas, cssRgb } from '../icons.js';
 import { nativeAbilityIcon } from './nativeabilityicons.js';
 import { loadTextureCanvas } from '../dds.js';
 import { buildCost, buildTime, isUpgradeType, isSquadronType, isCompanyType, companySpaceUnits, spacePop, reinforcePop, hiddenInJump, directState } from './sim.js';
 import { ids } from './commands.js';
 import { CommandBar } from './hud.js';
-import { pressed, held, groupKey, withKey, bothButtonsRotate, keysOf, keyName, edgePan, mouseBind, scrollScale } from './keybinds.js';
+import { pressed, held, groupKey, withKey, bothButtonsRotate, keysOf, keyName, edgePan, mouseBind, scrollScale, fastScrollFactor } from './keybinds.js';
 import { ControlGroups, drawGroupBadge } from './controlgroups.js';
 
 const ORDER_KEYS = [
@@ -433,7 +433,8 @@ export class UI {
     }
     if (this.panDrag) {
       const k = (this.r.rig.dist / this.r.height) * 1.1;
-      this.r.rig.pan(-(e.clientX - this.panDrag.x) * k, (e.clientY - this.panDrag.y) * k);
+      // the middle drag moves the camera the way the mouse goes
+      this.r.rig.pan((e.clientX - this.panDrag.x) * k, -(e.clientY - this.panDrag.y) * k);
       this.panDrag.x = e.clientX;
       this.panDrag.y = e.clientY;
     }
@@ -1823,7 +1824,8 @@ export class UI {
       });
       this.beaconView.update(w.beacons.live(w.time).filter(b => b.owner.team === this.player.team));
     }
-    const pan = rig.dist * 0.9 * dt * scrollScale();
+    // space Battlefront keeps Shift for its own controls, so its deploy overview pans at the normal pace
+    const pan = rig.dist * 0.9 * dt * scrollScale() * (this.game.spaceShooter ? 1 : fastScrollFactor(k));
     let px = 0,
       py = 0;
     if (held(k, 'SCROLL_LEFT')) px -= 1;
@@ -1890,6 +1892,7 @@ export class UI {
       pointers.set(
         tacticalPointer({
           turning: !!this.turnDrag,
+          scrolling: !!this.panDrag,
           direct: this.direct ? (this.world.directBears(this.direct, this.direct.direct?.target) ? 'in' : 'out') : null,
           box: this.drag?.box,
           armed: this.armed,
@@ -2314,11 +2317,7 @@ export class UI {
         const tc = t.getContext('2d');
         tc.scale(pr, pr);
         art(r, 0, 0, n, n, tc);
-        tc.globalCompositeOperation = 'multiply';
-        tc.fillStyle = color;
-        tc.fillRect(0, 0, n, n);
-        tc.globalCompositeOperation = 'destination-in';
-        art(r, 0, 0, n, n, tc);
+        tintCanvas(tc, t.width, t.height, cssRgb(tc, color));
         c.drawImage(t, pad + inset, pad + inset, n, n);
       };
       c.globalAlpha = alpha * (bar ? bar.alpha : 1);

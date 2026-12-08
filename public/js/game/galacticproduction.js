@@ -7,6 +7,7 @@ import { planetAllowsCompany } from './invasion.js';
 import { adjustCredits } from './galacticeconomy.js';
 import { strategicStealth } from './galacticfog.js';
 import { planetMaxStarbase, planetMaxGroundSlots } from './planetstats.js';
+import { viewedStructureNames } from './galacticviews.js';
 
 const mobile = t => ['company', 'starship', 'squadron'].includes(forceKind(t));
 export const techAdvance = t => t.num('Build_Advances_Tech_Level', 0);
@@ -120,6 +121,11 @@ export function populationCap(g, owner) {
   return cap;
 }
 
+// Computer players are held to the galactic population cap only when GameConstants sets AI_Uses_Galactic_Pop_Cap;
+// otherwise they plan and build past it, which a human cannot.
+export const aiUsesPopCap = () => db.constants.bool('AI_Uses_Galactic_Pop_Cap', false);
+export const aiPopulationRoom = (g, owner) => (aiUsesPopCap() ? populationCap(g, owner) - populationUsed(g, owner) : Infinity);
+
 export function populationUsed(g, owner) {
   const value = t => t.num('Population_Value', 0);
   let used = ownedTypes(g, owner).reduce((n, t) => n + value(t), 0);
@@ -203,10 +209,12 @@ function readStructureRequirements(type) {
   }
   return groups;
 }
-function hasStructures(p, owner, type) {
+// `viewer` is the player (setup index) whose build list this is: in co-op on one faction each player sees only
+// their own interface markers (galacticviews.js).
+function hasStructures(g, p, owner, type, viewer) {
   const groups = structureRequirements(type);
   if (!groups.length) return true;
-  const own = structures(p, owner).map(u => upperName(u.type));
+  const own = viewedStructureNames(g, p, owner, viewer);
   return groups.every(group => group.some(n => !db.type(n) || own.includes(n)));
 }
 // Whether a faction could ever build a type, whatever it has built so far: every group of required shipyard structures
@@ -378,7 +386,7 @@ export function productionTime(g, p, owner, type, context = productionContext(g,
   );
 }
 
-function prerequisite(g, p, owner, type, strategic = false, snap = null) {
+function prerequisite(g, p, owner, type, strategic = false, snap = null, viewer = undefined) {
   strategic = strategic || strategicItem(type);
   const player = playerOf(g, owner),
     kind = strategic ? strategicProductionKind(type) : productionKind(type),
@@ -408,7 +416,7 @@ function prerequisite(g, p, owner, type, strategic = false, snap = null) {
   if (stationLevel < Math.max(forceKind(type) === 'orbital structure' ? 1 : 0, type.num('Required_Star_Base_Level', 0))) return 'Requires a starbase';
   const allowed = requirements(type, 'Required_Planets');
   if (allowed.length && !allowed.includes(p.type.name.toUpperCase())) return 'Requires another production planet';
-  if (!hasStructures(p, owner, type)) return 'Requires a special structure';
+  if (!hasStructures(g, p, owner, type, viewer)) return 'Requires a special structure';
   if (!hasOrbiting(g, p, owner, type)) return 'Requires an orbiting unit';
   // Structure slots hold for every builder: what stands on the planet plus what is queued there must fit.
   if (force === 'ground structure' || force === 'orbital structure') {
@@ -481,7 +489,7 @@ export function aiTypeBlocked(g, owner, type, room = null, snap = null) {
   if (current >= 0 && limitCount(g, owner, type, snap) >= current) return true;
   if (lifetime >= 0 && (player.builtCounts?.[type.name] || 0) >= lifetime) return true;
   if (
-    db.constants.bool('AI_Uses_Galactic_Pop_Cap', false) &&
+    aiUsesPopCap() &&
     type.num('Population_Value', 0) > Math.max(0, room ?? populationCap(g, owner) - populationUsed(g, owner))
   )
     return true;
@@ -494,7 +502,7 @@ export function aiProductionBlock(g, planet, owner, type, room = null, snap = nu
     why = prerequisite(g, p, owner, type, true, snap);
   if (why) return why;
   if (
-    db.constants.bool('AI_Uses_Galactic_Pop_Cap', false) &&
+    aiUsesPopCap() &&
     type.num('Population_Value', 0) > Math.max(0, room ?? populationCap(g, owner) - populationUsed(g, owner))
   )
     return 'TEXT_PRODUCTION_POP_CAP_REACHED';
@@ -540,7 +548,7 @@ export const groundProduced = t =>
 const spaceProduced = t =>
   t.num('Build_Cost_Credits', 0) > 0 &&
   (t.num('Required_Star_Base_Level', 0) !== 0 || (hasBehavior(t, 'DUMMY_STAR_BASE') && t.num('Base_Level', 0) === 1));
-export function availableUnits(g, planet, owner, kind) {
+export function availableUnits(g, planet, owner, kind, viewer = undefined) {
   const key = owner + ':' + kind;
   if (candidatesVersion !== (db.typesVersion || 0)) {
     candidates.clear();
@@ -560,12 +568,12 @@ export function availableUnits(g, planet, owner, kind) {
       )
     );
   const p = g.planets[planet];
-  return candidates.get(key).filter(t => !prerequisite(g, p, owner, t));
+  return candidates.get(key).filter(t => !prerequisite(g, p, owner, t, false, null, viewer));
 }
 
-export function productionBlock(g, planet, owner, type, context) {
+export function productionBlock(g, planet, owner, type, context, viewer = undefined) {
   const p = g.planets[planet],
-    why = prerequisite(g, p, owner, type);
+    why = prerequisite(g, p, owner, type, false, null, viewer);
   if (why) return why;
   const list = p.production[kindOf(type)];
   if (type.num('Population_Value', 0) > Math.max(0, populationCap(g, owner) - populationUsed(g, owner)))
@@ -576,17 +584,25 @@ export function productionBlock(g, planet, owner, type, context) {
   return null;
 }
 
-export function queueUnit(g, planet, owner, type) {
+export function queueUnit(g, planet, owner, type, viewer = undefined) {
   const p = g.planets[planet];
   if (!p) return 'Requires an owned production planet';
   const context = productionContext(g, p, owner),
-    why = productionBlock(g, planet, owner, type, context);
+    why = productionBlock(g, planet, owner, type, context, viewer);
   if (why) return why;
   const cost = productionCost(g, p, owner, type, context),
     total = productionTime(g, p, owner, type, context);
   const payg = payAsYouGo(g, owner);
   if (!payg) adjustCredits(g, owner, -cost);
-  p.production[kindOf(type)].push({ type, owner, cost, total, left: total, ...(payg ? { payg: true, paid: 0 } : {}) });
+  p.production[kindOf(type)].push({
+    type,
+    owner,
+    cost,
+    total,
+    left: total,
+    ...(payg ? { payg: true, paid: 0 } : {}),
+    ...(Number.isInteger(viewer) ? { viewer } : {})
+  });
   tell('begin', p, type);
   return null;
 }
@@ -630,7 +646,7 @@ export function stepProduction(g, seconds, ai = null, conflictAt = null) {
           (changed &&
             (levels.ground < q.type.num('Required_Ground_Base_Level', 0) ||
               levels.space < q.type.num('Required_Star_Base_Level', 0) ||
-              !hasStructures(p, q.owner, q.type) ||
+              !hasStructures(g, p, q.owner, q.type, q.viewer) ||
               !hasOrbiting(g, p, q.owner, q.type)))
         ) {
           list.splice(i, 1);

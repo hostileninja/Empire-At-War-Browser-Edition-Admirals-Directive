@@ -7,7 +7,7 @@ import { linkedParent, reportLinkedVictory, authoredMapOwner, ensureMissionPlaye
 import { mpBattleParent } from './galacticmpbattle.js';
 
 import * as THREE from 'three';
-import { db, selectionBoxColors } from '../gamedata.js';
+import { ARMOR_REDUCED_HIT, db, selectionBoxColors } from '../gamedata.js';
 import { switchTarget } from './switchsides.js';
 import { Sandbox, landSandboxWorld } from './sandbox.js';
 import { loadMap, startEnvironment } from '../ted.js';
@@ -160,7 +160,7 @@ import { openDialog } from './dialogs.js';
 
 import { showLoadScreen, endLoadScreen } from './loadscreen.js';
 import { showSplash, hideSplash } from '../splash.js';
-import { pressed, held, groupKey, bothButtonsRotate, keysOf, keyName, edgePan, mouseBind, scrollScale } from './keybinds.js';
+import { pressed, held, groupKey, bothButtonsRotate, keysOf, keyName, edgePan, mouseBind, scrollScale, fastScrollFactor } from './keybinds.js';
 import { drawGroupBadge } from './controlgroups.js';
 import { beaconType } from './beacons.js';
 import { SpectatorView } from './spectator.js';
@@ -1111,12 +1111,19 @@ export class LandGame {
       if (!this.shooter && extraFxOn()) this.blastAt(s);
       const first = s.ground ? 'Projectile_Ground_Detonation_Particle' : 'Projectile_Object_Detonation_Particle',
         second = s.ground ? 'Projectile_Object_Detonation_Particle' : 'Projectile_Ground_Detonation_Particle';
+      // a unit hit the armour takes most of shows and sounds the projectile's armour-reduced detonation when it has one
+      const reduced = !s.ground && !s.expired && (s.armorShare ?? 1) <= ARMOR_REDUCED_HIT;
+      const reducedFx = reduced ? particle(p.str('Projectile_Object_Armor_Reduced_Detonation_Particle')) : null;
       if (s.expired) burst(particle(p.str('Projectile_Lifetime_Detonation_Particle')), s.ax, s.ay, s.z);
-      else burst(particle(p.str(first)) || particle(p.str(second)), s.ax, s.ay, s.z);
+      else burst(reducedFx || particle(p.str(first)) || particle(p.str(second)), s.ax, s.ay, s.z);
       if (!s.expired)
         scorch(decals, p.str('Projectile_Ground_Detonation_Particle') || p.str('Projectile_Object_Detonation_Particle'), s.ax, s.ay);
       if (Math.random() < 0.3)
-        this.audio.play(p.str('Projectile_SFXEvent_Detonate') || p.str('Projectile_SFXEvent_Detonate_Reduced_By_Armor'), s.ax, s.ay);
+        this.audio.play(
+          (reduced && p.str('Projectile_SFXEvent_Detonate_Reduced_By_Armor')) || p.str('Projectile_SFXEvent_Detonate'),
+          s.ax,
+          s.ay
+        );
     };
     this.losses = new Map();
     this.floats = [];
@@ -2806,10 +2813,10 @@ export class LandGame {
         this.down = null;
       }
       const tilting = this.turnDrag === 'tilt' && e.buttons & this.tiltDrag[2];
-      // a plain middle drag moves the camera with the cursor
+      // a plain middle drag moves the camera the way the mouse goes
       if (this.midPan && e.buttons & 4 && !tilting && (e.movementX || e.movementY)) {
         this.following = null;
-        this.touchView(e.movementX || 0, e.movementY || 0, 0);
+        this.touchView(-(e.movementX || 0), -(e.movementY || 0), 0);
       }
       if (!this.controlsLocked && (tilting || (this.turnDrag === true && e.buttons & 3))) v.yaw -= e.movementX * 0.005;
       if (!this.controlsLocked && tilting)
@@ -3418,12 +3425,15 @@ export class LandGame {
 
   frame(now) {
     if (this.modeSuspended) return;
-    if (!this.warming) requestAnimationFrame(this.frame);
     // (a call without a usable time counts as no time passed, so the view and timers never take a NaN)
     if (!Number.isFinite(now)) now = this.last ?? performance.now();
     // a battle draws at most the frame cap (the menu backdrop at most MENU_FPS); warm-up and the benchmark are uncapped
     const gate = (this.frameGate ||= new FrameGate(this.setup.benchmark ? 0 : this.setup.attract ? menuFrameCap : frameCap));
-    if (!this.warming && gate.skip(now)) return;
+    if (!this.warming) {
+      gate.cancel();
+      if (gate.skip(now)) return gate.later(this.frame, now);
+      requestAnimationFrame(this.frame);
+    }
     const raw = this.last === undefined ? 0 : now - this.last,
       real = Math.max(0, Math.min(0.1, raw / 1000));
     this.last = now;
@@ -3432,7 +3442,7 @@ export class LandGame {
       k = this.keys,
       dt = this.warming || this.paused || this.over || this.tacticalMovies?.pausesMode ? 0 : real * this.speed;
     if (!this.menus.open && !this.controlsLocked) {
-      const sp = v.dist * 1.1 * real * scrollScale() * (k.has('ShiftLeft') || k.has('ShiftRight') ? 2.6 : 1),
+      const sp = v.dist * 1.1 * real * scrollScale() * fastScrollFactor(k),
         fx = -Math.cos(v.yaw),
         fy = -Math.sin(v.yaw);
       const steer = !!this.direct && this.steerDirect();
@@ -4460,8 +4470,13 @@ export class LandGame {
         for (const u of state.list) u.retreating = false;
         w.retreatState = null;
       },
+      // Retreating units stay targets and take damage through the countdown, as in the original game; only the
+      // flight out takes them off the enemy's target list.
       flightStart: state => {
-        for (const u of state.list) u.retreating = true;
+        for (const u of state.list) {
+          u.retreating = true;
+          u.retreatFlight = true;
+        }
       },
       flightEnd: () => {
         w.retreatState = null;
@@ -4970,6 +4985,7 @@ export class LandGame {
         tacticalPointer({
           land: true,
           turning: !!this.turnDrag,
+          scrolling: !!this.midPan,
           direct: this.direct ? (this.direct.members.some(m => w.directBears(m, this.direct.direct?.target)) ? 'in' : 'out') : null,
           box: dn && dn[2] === 0 && !ui.placing && !ui.armed && Math.hypot(m.x - dn[0], m.y - dn[1]) > 5,
           armed: ui.armed,

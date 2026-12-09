@@ -4,7 +4,7 @@
 
 <a href="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Admirals-Directive/"><img src="docs/play-now.svg" alt="Play Now" height="48"></a>
 
-<a href="download/AdmiralsDirective-setup.exe"><img src="docs/download-windows.svg" alt="Download for Windows" height="48"></a>
+<a href="download/AdmiralsDirective-setup.exe"><img src="docs/download-windows.svg" alt="Download Installer" height="48"></a>
 
 **Prefer a desktop app?** [Download the installer](download/AdmiralsDirective-setup.exe) (about 16 MB, no browser needed; see [download/](download/) for notes).
 

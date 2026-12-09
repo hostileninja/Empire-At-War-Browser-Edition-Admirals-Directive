@@ -1,0 +1,141 @@
+diff --git a/public/js/game/landdesignpanel.js b/public/js/game/landdesignpanel.js
+index 8c536c0..c408a1b 100644
+--- a/public/js/game/landdesignpanel.js
++++ b/public/js/game/landdesignpanel.js
+@@ -36,6 +36,8 @@ function addStyles() {
+ .ld-squad .ld-count button{flex:0 0 26px;height:24px;padding:0;font-size:17px;font-weight:bold;line-height:1;border-color:var(--accent,#4fb3ff)}
+ .ld-slot.add{border:1px dashed var(--accent,#4fb3ff)!important;color:var(--accent,#4fb3ff);font-size:16px;opacity:.8}
+ .ld-slot.drop{outline:2px dashed var(--gold,#ffd76a)}
++.ld-paint{border:1px solid var(--line,#2b4a66);padding:5px 7px;margin:6px 0;background:rgba(255,255,255,.03)}.ld-paint summary{cursor:pointer;color:var(--accent,#4fb3ff)}
++.ld-piece{display:flex;align-items:center;gap:6px;margin:3px 0;font-size:12px}.ld-piece span{flex:1}.ld-piece input{width:38px;height:22px;padding:0;border:1px solid var(--line,#2b4a66);background:none}.ld-piece button{padding:0 6px}
+ .ld-note{font-size:11px;color:var(--dim,#7f95ab);margin-bottom:5px}
+ .ld-slots{flex:1;display:grid;grid-template-columns:repeat(var(--n,10),minmax(0,1fr));gap:3px}
+ .ld-slot{padding:2px 1px!important;font-size:10px;line-height:1.1;min-height:32px;overflow:hidden;text-align:center;border-left:4px solid var(--c,#4fb3ff)!important}
+@@ -90,6 +92,7 @@ export class LandDesignPanel {
+         <div class="sb-row"><button class="sb-primary" data-ld="save">Save design</button><button data-ld="reset">Reset to stock</button></div>
+         <h3>Soldiers</h3>
+         <div data-ld-picked></div>
++        <details class="ld-paint" data-ld-paint><summary>Paint pieces (proof of concept)</summary><div data-ld-pieces></div></details>
+         <div data-ld-loadouts></div>
+       </aside>`;
+     const $ = s => el.querySelector(s);
+@@ -103,8 +106,11 @@ export class LandDesignPanel {
+       problems: $('[data-ld-problems]'),
+       squads: $('[data-ld-squads]'),
+       picked: $('[data-ld-picked]'),
+-      loadouts: $('[data-ld-loadouts]')
++      loadouts: $('[data-ld-loadouts]'),
++      paint: $('[data-ld-paint]'),
++      pieces: $('[data-ld-pieces]')
+     };
++    this.el.paint.addEventListener('toggle', () => this.renderPaint());
+     el.addEventListener('click', e => {
+       const act = e.target.closest('[data-ld]')?.dataset.ld;
+       if (act === 'save') this.save();
+@@ -523,8 +529,28 @@ export class LandDesignPanel {
+     }
+     this.mark();
+   }
++  // Proof of concept: the selected soldier's pieces, each with a colour box. Colours apply to every soldier of that model.
++  renderPaint() {
++    const box = this.el.pieces;
++    if (!this.el.paint.open || !this.view) return void (box.innerHTML = '');
++    const key = `${this.scope === 'platoon' ? this.selected.squad : 0}:${this.selected.index}`;
++    const list = this.view.piecesFor(key);
++    box.innerHTML = list.length ? '' : '<small style="color:var(--dim)">Select a soldier once its model has loaded.</small>';
++    for (const p of list) {
++      const row = document.createElement('div');
++      row.className = 'ld-piece';
++      row.innerHTML = `<span>${esc(p.label)}</span><input type="color" value="${p.hex || '#b0b8c0'}" aria-label="Colour of ${esc(p.label)}"><button title="Back to the model's own look">↺</button>`;
++      row.querySelector('input').oninput = e => this.view.setPieceColor(key, p.key, e.target.value);
++      row.querySelector('button').onclick = () => {
++        this.view.setPieceColor(key, p.key, null);
++        this.renderPaint();
++      };
++      box.append(row);
++    }
++  }
+   mark() {
+     if (!this.view) return;
++    this.renderPaint();
+     const squad = this.scope === 'platoon' ? this.selected.squad : 0;
+     this.view.mark({ selected: `${squad}:${this.selected.index}`, squad: this.scope === 'platoon' ? this.selected.squad : null });
+   }
+diff --git a/public/js/game/landview.js b/public/js/game/landview.js
+index d648634..b08a890 100644
+--- a/public/js/game/landview.js
++++ b/public/js/game/landview.js
+@@ -6,6 +6,7 @@ import * as THREE from '../../vendor/three/build/three.module.js';
+ import { loadModel } from '../model.js';
+ import { loadALA, animName, AnimState } from '../ala.js';
+ import { attachmentsOf } from './landdesign.js';
++import { piecesOf, paintPiece } from './landpaint.js';
+ 
+ const GAP = 14, // distance between soldiers in a squad, as in a land battle
+   COLS = 3,
+@@ -53,6 +54,7 @@ export class LandView {
+     this.scene.add(this.soldiers, this.marks);
+     this.items = [];
+     this.anims = [];
++    this.paint = {}; // proof of concept: model file -> { piece key: colour }
+     this.token = 0;
+     this.orbit = { theta: -1.2, phi: 1.1, dist: 160, target: new THREE.Vector3(0, 0, 10), min: 30, max: 2000 };
+     this.clock = performance.now();
+@@ -202,7 +204,10 @@ export class LandView {
+         attachmentsOf(t).map(async a => {
+           const bone = inst.bone ? inst.bone(a.bone) : null,
+             part = bone ? await loadModel(a.model, { teamColor: this.teamColor }).catch(() => null) : null;
+-          if (part?.root && bone && token === this.token) bone.add(part.root);
++          if (part?.root && bone && token === this.token) {
++            bone.add(part.root);
++            (item.parts ||= []).push({ hp: a.hp, label: a.hp.replace(/^HP_/i, '').replace(/_/g, ' '), root: part.root });
++          }
+         })
+       );
+       if (token !== this.token) return;
+@@ -217,6 +222,7 @@ export class LandView {
+         a.pose();
+         this.anims.push(a);
+       }
++      this.applyPaint(item);
+       inst.syncFromBones?.();
+     } catch (e) {
+       console.warn('land view', t?.name, e.message);
+@@ -224,6 +230,37 @@ export class LandView {
+     }
+   }
+ 
++  // ---- paint (proof of concept) ----
++  modelOf(item) {
++    return item?.type?.str('Land_Model_Name') || '';
++  }
++  applyPaint(item) {
++    const paint = this.paint[this.modelOf(item)];
++    if (!paint || !item.inst) return;
++    for (const p of piecesOf(item.inst, item.parts || [])) if (paint[p.key]) paintPiece(p, paint[p.key]);
++  }
++  // The pieces of one soldier (by view key), with the colour each has been given.
++  piecesFor(key) {
++    const item = this.items.find(i => i.key === key);
++    if (!item?.inst) return [];
++    const paint = this.paint[this.modelOf(item)] || {};
++    const list = piecesOf(item.inst, item.parts || []);
++    item.inst.syncFromBones?.();
++    return list.map(p => ({ key: p.key, label: p.label, hex: paint[p.key] || null }));
++  }
++  // Every soldier of this model gets the colour: a squad of clones is painted alike.
++  setPieceColor(key, pieceKey, hex) {
++    const model = this.modelOf(this.items.find(i => i.key === key));
++    (this.paint[model] ||= {})[pieceKey] = hex;
++    if (!hex) delete this.paint[model][pieceKey];
++    for (const it of this.items) {
++      if (this.modelOf(it) !== model || !it.inst) continue;
++      const piece = piecesOf(it.inst, it.parts || []).find(p => p.key === pieceKey);
++      if (piece) paintPiece(piece, hex);
++      it.inst.syncFromBones?.();
++    }
++  }
++
+   missing(item) {
+     const m = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 14, 12), new THREE.MeshBasicMaterial({ color: 0x55687a }));
+     m.rotation.x = Math.PI / 2;

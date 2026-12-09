@@ -123,7 +123,7 @@ function addStyles() {
 .sb-node i{position:absolute;left:0;bottom:0;height:3px;background:var(--gold,#ffd76a)}
 .sb-panel .sb-node.root{cursor:default;text-align:center}.sb-panel .sb-node.bureau{width:130px}
 .sb-msg{min-height:1.4em;color:var(--gold,#ffd76a);margin:6px 0}
-.sb-open-btn{position:absolute;z-index:2;font:11px 'Eurostile','Bank Gothic','Segoe UI',Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;
+.sb-open-btn{position:absolute;z-index:2;white-space:nowrap;font:12px 'Eurostile','Bank Gothic','Segoe UI',Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;
   color:var(--ink,#d7e6f5);background:rgba(6,14,24,.85);border:1px solid var(--line,#2b4a66);padding:3px 8px;cursor:pointer;pointer-events:auto}
 .sb-open-btn:hover{border-color:var(--accent,#4fb3ff)}
 `;
@@ -1448,25 +1448,21 @@ export class ShipBuilderPanel {
 const compass = b =>
   ['bow', 'bow-starboard', 'starboard', 'stern-starboard', 'stern', 'stern-port', 'port', 'bow-port'][Math.round(b / 45) % 8];
 
-// The "Design ship" button on the galactic command bar, just above the space build tab.
+// The "Admiral Directives" button, top centre of the galactic screen. It opens the starship designer.
 export function attachShipBuilder(game, bar) {
   addStyles();
   const panel = new ShipBuilderPanel(game);
   const b = document.createElement('button');
   b.className = 'sb-open-btn';
-  b.textContent = 'Design ship';
-  b.title = 'Starship designer: build your own variants of the hulls you can produce';
-  const r = bar.rect?.('b_space_tab');
-  if (r) {
-    b.style.left = r.x + 'px';
-    b.style.bottom = r.y + r.h + 6 + 'px';
-    bar.root.appendChild(b);
-  } else {
-    b.style.position = 'fixed';
-    b.style.right = '12px';
-    b.style.bottom = '200px';
-    document.body.appendChild(b);
-  }
+  b.textContent = 'Admiral Directives';
+  b.title = 'Admiral Directives: design your own variants of the hulls you can produce';
+  b.style.left = '50%';
+  b.style.top = '8px';
+  b.style.transform = 'translateX(-50%)';
+  // a child of #hud, so it hides with the rest of the HUD (cinematics, hide-HUD); #hud's rule makes it fixed to the screen
+  const hud = document.getElementById('hud');
+  if (!hud) b.style.position = 'fixed';
+  (hud || document.body).appendChild(b);
   b.addEventListener('click', e => {
     e.stopPropagation();
     if (game.net) {

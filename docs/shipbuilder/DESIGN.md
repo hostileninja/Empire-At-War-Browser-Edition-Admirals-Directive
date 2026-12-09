@@ -1,12 +1,12 @@
 # Ship Builder — Galactic Conquest
 
-Status (2026-12-04): **playable in single-player galactic conquest.** A "Design ship" button above the space build
-tab opens the designer. Saved designs show up in the construction tab, build, fight, and survive save/load.
+Status (2026-12-04): **playable in single-player galactic conquest.** An "Admiral Directives" button at the top centre of the screen
+opens the designer. Saved designs show up in the construction tab, build, fight, and survive save/load.
 Multiplayer and AI designs are not done yet (see "Not done yet").
 
 ## How it plays
 
-1. In galactic conquest, click **Design ship** (above the space/ground build tabs). The galaxy pauses while it's open.
+1. In galactic conquest, click **Admiral Directives** (top centre of the screen). The galaxy pauses while it's open.
 2. Pick a hull on the left. Only hulls your faction can build at your current tech level are listed.
 3. Fit weapons:
    - **Swap a stock slot:** drag a weapon from the palette onto a slot marker, or use the slot list on the right.
@@ -454,9 +454,18 @@ clear of them; ships placed away from it may not be).
 Faction borders on the galaxy map and the radar, drawn as lines only, each faction in its own colour (no shared ally
 colours). `galacticterritory.js`. Every planet whose owner the player knows projects influence that fades with distance
 (a planet with a bigger station reaches a little farther, up to 15%); each map cell belongs to whichever faction has the most
-influence there, a cell too far from every planet belongs to nobody, and a line is drawn on every cell that touches another
-faction or open space. Reach is 2.1 times the typical gap between neighbouring planets, so it scales with the map. The whole
-calculation took 14 to 31 ms for the 160 planets of a Thrawn's Revenge galaxy, and only runs when a planet's owner (or
+influence there, and a cell too far from every planet belongs to nobody. Each faction's ground is then traced as closed
+outlines (marching squares) over its *margin*: its own influence minus the strongest rival's (or the open-space floor), which
+is zero exactly on its border. Each point is placed by interpolation where the margin crosses zero, so a border can fall
+anywhere between two cells instead of stepping from cell to cell (an earlier version traced a plain owner-per-cell mask and
+shared borders came out as staircases). Two factions' margins mirror each other, so both trace the same line. Two rounds of
+corner cutting round off what is left and the curve is drawn as a thin sharp
+line plus nine faint, widening strokes that make a soft glow. Every stroke is clipped to the faction's own ground, so only
+the inside half shows: a crisp line with a glow fading into the territory, and along a shared border each faction keeps its
+own line and the two never overlap. Holes (ground around another faction) and separate islands are separate loops, filled
+with the even-odd rule. Reach is 2.1 times the typical gap between neighbouring planets, so it scales with the map. The whole
+calculation took 14 to 31 ms for the 160 planets of a Thrawn's Revenge galaxy (on the 400-cell grid of the first version; the
+map now uses 420 cells across and the radar 130, and the outlines are drawn once), and only runs when a planet's owner (or
 station level, or what the player knows) changes, checked four times a second.
 
 It shows only what the player knows, as the lanes do: undiscovered planets add nothing, and a planet whose owner is not
@@ -467,7 +476,7 @@ the radar's own pixels. `?noterritory` in the page address turns both off. Any e
 and logs a warning; it cannot stop the galaxy or the radar.
 
 Tested in `tools/test-galacticterritory.mjs` (owners, open space, borders, a capture moving a border, stations reaching
-farther, and that every line is drawn in its own faction's colour on the right row) and by starting a real galactic conquest
+farther, a diagonal shared border lying on the line where the influences are equal to a twentieth of a cell, and that every line is drawn in its own faction's colour on the right row) and by starting a real galactic conquest
 in headless Edge. **Not done yet:** no growth animation when a planet changes hands, no on/off button, no hover information,
-no faction labels, no borders-only-for-the-player option, and line width and brightness are untuned. Where a faction holds
+no faction labels, and the line width, glow depth and strength (`MAP_STYLE`, `RADAR_STYLE`, `GLOW`) are a first guess. Where a faction holds
 scattered planets the borders come out as separate islands.

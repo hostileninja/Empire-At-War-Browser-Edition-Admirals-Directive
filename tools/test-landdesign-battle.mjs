@@ -128,7 +128,19 @@ const squads = names.slice(0, names.length > 2 ? names.length - 1 : names.length
 if (other) squads[0] = [other.unit, ...squads[0].slice(1)];
 // and a short squad first, so the platoon is not the engine's own cut (full squads, the last one short)
 if (squads[0].length > 1) squads[0] = squads[0].slice(0, -1);
-const design = { kind: 'land', id: 'LB', owner, base: base.name, name: 'Battle Platoon', squads: squads.map(ld.compressSquad) };
+// and one ability the first squad's soldiers do not all have, from the abilities the faction's soldiers carry
+const { abilityPool } = await import('../public/js/game/landsquadabilities.js');
+const sq0Types = squads[0].map(n => db.type(n));
+const gift = abilityPool(base, mine).find(a => !sq0Types.every(t => ld.soldierKinds(t).has(a.kind)));
+const design = {
+  kind: 'land',
+  id: 'LB',
+  owner,
+  base: base.name,
+  name: 'Battle Platoon',
+  squads: squads.map(ld.compressSquad),
+  ...(gift ? { abilities: [[gift.key]] } : {})
+};
 const st = ld.landStats(design);
 assert.ok(st.valid, st.problems.join('; '));
 const t = sd.registerDesign(design);
@@ -172,7 +184,7 @@ const home = own.length ? own[0].members[0] : { x: 1000, y: 1000 };
 const at = w.nearestOpen ? w.nearestOpen(home.x + 200, home.y) || home : home;
 await Promise.resolve(w.spawn(t.name, at.x, at.y, 0, 0));
 const want = st.names.length;
-const mineTypes = new Set(st.names.map(up));
+const mineTypes = new Set(st.typeNames.map(up));
 // the platoon's own squads: new, on our side, and made of its soldier types
 const arrived = () =>
   w.squads.filter(
@@ -199,7 +211,7 @@ assert.equal(companies.size, 1, `one platoon arrived (${companies.size} companie
 for (const [id, squadsOf] of companies) {
   const troops = squadsOf.flatMap(q => q.members);
   assert.equal(troops.length, want, `company ${id}: ${want} soldiers arrived (${troops.length})`);
-  assert.deepEqual(tally(troops.map(u => u.type.name)), tally(st.names), `company ${id}: each soldier is the type its slot names`);
+  assert.deepEqual(tally(troops.map(u => u.type.name)), tally(st.typeNames), `company ${id}: each soldier is the type its slot names`);
   assert.deepEqual(
     squadsOf.map(q => q.members.length),
     st.sizes,
@@ -209,10 +221,27 @@ for (const [id, squadsOf] of companies) {
     squadsOf.every(q => q.members.length <= size),
     `company ${id}: no squad larger than ${size}`
   );
+  if (gift)
+    squadsOf.forEach((q, i) => {
+      // every soldier of the squad that was given the ability carries it and the squad can use it; the others only if their own soldiers do
+      const stockHas = squads[i].some(n => ld.soldierKinds(db.type(n)).has(gift.kind));
+      if (i === 0) {
+        assert.ok(
+          q.members.every(u => u.abilityKinds.has(gift.kind)),
+          `company ${id}: every soldier of squad 1 carries ${gift.kind}`
+        );
+        assert.ok(q.abilityState(gift.kind), `company ${id}: squad 1 can use ${gift.kind}`);
+      } else
+        assert.equal(
+          q.members.some(u => u.abilityKinds.has(gift.kind)),
+          stockHas,
+          `company ${id}: squad ${i + 1} has ${gift.kind} only if its own soldiers do`
+        );
+    });
   const armed = troops.filter(u => (u.weapons || []).some(Boolean) || u.weapon);
   assert.ok(armed.length >= troops.length * 0.9, 'the soldiers carry weapons into the fight');
 }
 out(
-  `land design battle ok${modPath ? ' on the mod' : ''}: ${companies.size} × ${want} soldiers of ${t.name} in ${st.squads} squads of ${size} (${other ? 'a swapped soldier, ' : ''}${base.name})`
+  `land design battle ok${modPath ? ' on the mod' : ''}: ${companies.size} × ${want} soldiers of ${t.name} in ${st.squads} squads of ${size} (${other ? 'a swapped soldier, ' : ''}${gift ? `squad 1 given ${gift.label}, ` : ''}${base.name})`
 );
 process.exit(0);

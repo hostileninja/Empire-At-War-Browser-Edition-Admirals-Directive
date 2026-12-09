@@ -6,6 +6,7 @@ import * as sd from './shipdesign.js';
 import * as ld from './landdesign.js';
 import { buildableByFaction, availableUnits } from './galacticproduction.js';
 import { LandView } from './landview.js';
+import { abilityPool, carriedBy, timing } from './landsquadabilities.js';
 
 const up = s => String(s || '').toUpperCase();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -28,7 +29,7 @@ function addStyles() {
 .ld-bar{position:absolute;left:10px;top:8px;display:flex;gap:4px;z-index:1}
 .ld-bar button{padding:3px 9px}
 .ld-squads{display:grid;gap:4px}
-.ld-squad{display:flex;align-items:stretch;gap:6px;border:1px solid var(--line,#2b4a66);padding:3px 5px;background:rgba(255,255,255,.025)}
+.ld-squad{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;border:1px solid var(--line,#2b4a66);padding:3px 5px;background:rgba(255,255,255,.025)}
 .ld-squad.sel{border-color:var(--accent,#4fb3ff)}
 .ld-squad header{display:flex;flex-direction:column;justify-content:center;gap:3px;width:118px;flex:0 0 118px}.ld-squad header b{font-weight:normal}
 .ld-squad header div{display:flex;gap:3px}.ld-squad header button{padding:0 6px;flex:1}
@@ -36,6 +37,11 @@ function addStyles() {
 .ld-squad .ld-count button{flex:0 0 26px;height:24px;padding:0;font-size:17px;font-weight:bold;line-height:1;border-color:var(--accent,#4fb3ff)}
 .ld-slot.add{border:1px dashed var(--accent,#4fb3ff)!important;color:var(--accent,#4fb3ff);font-size:16px;opacity:.8}
 .ld-slot.drop{outline:2px dashed var(--gold,#ffd76a)}
+.ld-abil{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:11px;padding-top:2px;border-top:1px dashed var(--line,#2b4a66)}
+.ld-abil b{font-weight:normal;color:var(--dim,#7f95ab)}
+.ld-chip{border:1px solid var(--line,#2b4a66);padding:0 6px;color:var(--dim,#7f95ab);display:inline-flex;gap:4px;align-items:center}
+.ld-chip.added{color:var(--accent,#4fb3ff);border-color:var(--accent,#4fb3ff)}.ld-chip button{padding:0 3px!important;border:none!important;background:none!important;color:inherit;cursor:pointer}
+.ld-abil select{width:auto!important;max-width:210px;padding:1px 4px!important;font-size:11px}
 .ld-note{font-size:11px;color:var(--dim,#7f95ab);margin-bottom:5px}
 .ld-slots{flex:1;display:grid;grid-template-columns:repeat(var(--n,10),minmax(0,1fr));gap:3px}
 .ld-slot{padding:2px 1px!important;font-size:10px;line-height:1.1;min-height:32px;overflow:hidden;text-align:center;border-left:4px solid var(--c,#4fb3ff)!important}
@@ -153,6 +159,9 @@ export class LandDesignPanel {
   }
   toDesign() {
     this.design.squads = this.squads.map(s => ld.compressSquad(s.filter(Boolean)));
+    this.abilities = this.squads.map((_, i) => (this.abilities?.[i] || []).slice());
+    if (this.abilities.some(a => a.length)) this.design.abilities = this.abilities.map(a => a.slice());
+    else delete this.design.abilities;
     return this.design;
   }
   startDesign(base, from = null) {
@@ -162,6 +171,8 @@ export class LandDesignPanel {
       : { ...ld.stockDesign(base, this.player.faction), name: `${label(base)} Variant` };
     this.design.owner = this.player.faction;
     this.squads = ld.expandSquads(this.design);
+    this.abilities = this.squads.map((_, i) => (this.design.abilities?.[i] || []).slice());
+    this.abilityPool = abilityPool(base, this.player);
     const list = ld.loadoutsFor(base, this.player);
     this.pool = new Map(list.map(l => [up(l.unit), l]));
     // any type a slot may hold (the stock platoon's own copy of an identical soldier too) finds its entry
@@ -297,9 +308,24 @@ export class LandDesignPanel {
     this.selected = { squad: b.squad, index: b.index };
     this.refresh();
   }
+  // Give a squad an ability from the pool; every soldier of the squad then carries it (landdesign.js builds the variants).
+  addAbility(si, key) {
+    const list = (this.abilities[si] ||= []),
+      entry = this.abilityPool.find(a => a.key === key);
+    if (!entry || list.includes(key)) return;
+    if (list.length >= ld.MAX_SQUAD_ABILITIES) return this.say(`A squad can be given at most ${ld.MAX_SQUAD_ABILITIES} abilities.`);
+    list.push(key);
+    this.say(`Squad ${si + 1} can now use ${entry.label}.`);
+    this.refresh();
+  }
+  removeAbility(si, key) {
+    this.abilities[si] = (this.abilities[si] || []).filter(k => k !== key);
+    this.refresh();
+  }
   addSquad() {
     if (this.squads.length >= (this.stats?.maxSquads || 1)) return this.say(`At most ${this.stats.maxSquads} squads in this platoon.`);
     this.squads.push(this.squads.at(-1).slice());
+    this.abilities.push((this.abilities.at(-1) || []).slice());
     this.selected = { squad: this.squads.length - 1, index: 0 };
     this.reframe = this.scope === 'platoon';
     this.refresh();
@@ -307,6 +333,7 @@ export class LandDesignPanel {
   removeSquad(si) {
     if (this.squads.length <= 1) return;
     this.squads.splice(si, 1);
+    this.abilities.splice(si, 1);
     this.selected = { squad: Math.min(si, this.squads.length - 1), index: 0 };
     this.reframe = this.scope === 'platoon';
     this.refresh();
@@ -314,6 +341,7 @@ export class LandDesignPanel {
   duplicateSquad(si) {
     if (this.squads.length >= (this.stats?.maxSquads || 1)) return this.say(`At most ${this.stats.maxSquads} squads in this platoon.`);
     this.squads.splice(si + 1, 0, this.squads[si].slice());
+    this.abilities.splice(si + 1, 0, (this.abilities[si] || []).slice());
     this.selected = { squad: si + 1, index: 0 };
     this.reframe = this.scope === 'platoon';
     this.refresh();
@@ -322,6 +350,7 @@ export class LandDesignPanel {
     if (!this.base) return;
     this.design.squads = ld.stockSquads(this.base);
     this.squads = ld.expandSquads(this.design);
+    this.abilities = this.squads.map(() => []);
     this.selected = { squad: 0, index: 0 };
     this.reframe = true;
     this.refresh();
@@ -384,6 +413,7 @@ export class LandDesignPanel {
     this.el.stats.innerHTML = s.base
       ? `
       <dt>Squads</dt><dd>${s.squads} of ${s.maxSquads}${delta(s.squads, stock.squads)}</dd>
+      <dt>Added abilities</dt><dd>${this.abilities.reduce((n, a) => n + a.length, 0)}</dd>
       <dt>Soldiers</dt><dd>${s.count} (up to ${s.size} a squad)${delta(s.count, stock.count)}</dd>
       <dt>Price</dt><dd>${s.cost} credits${delta(s.cost, stock.cost)}</dd>
       <dt>Build time</dt><dd>${s.time} s${delta(s.time, stock.time)}</dd>
@@ -466,6 +496,7 @@ export class LandDesignPanel {
         this.renderRight();
         this.paint();
       };
+      box.append(this.abilityRow(si, squad));
       sq.append(box);
     });
     // what the selected slot is, and the soldiers it can become
@@ -498,6 +529,57 @@ export class LandDesignPanel {
       card.onclick = () => this.setSlot(this.selected.squad, this.selected.index, l.unit);
       box.append(card);
     }
+  }
+  // A squad's abilities: what its soldiers carry, what the design added (with a remove button), and a list to add from.
+  abilityRow(si, squad) {
+    const row = document.createElement('div');
+    row.className = 'ld-abil';
+    row.innerHTML = '<b>Abilities</b>';
+    const chip = (a, added, key) => {
+      const c = document.createElement('span');
+      c.className = 'ld-chip' + (added ? ' added' : '');
+      c.title = [a.description, timing(a), added ? 'Given by this design' : 'Carried by its soldiers'].filter(Boolean).join(' · ');
+      c.textContent = a.label;
+      if (added) {
+        const x = document.createElement('button');
+        x.textContent = '✕';
+        x.title = 'Take this ability away';
+        x.onclick = () => this.removeAbility(si, key);
+        c.append(x);
+      }
+      return c;
+    };
+    const stock = carriedBy(squad),
+      mine = (this.abilities[si] || []).map(key => ({ key, a: this.abilityPool.find(p => p.key === key) })),
+      kinds = new Set([...stock.map(a => a.kind), ...mine.map(m => m.a?.kind)]);
+    for (const a of stock) row.append(chip(a, false));
+    for (const m of mine) row.append(chip(m.a || { label: m.key, description: 'Not available any more' }, true, m.key));
+    // offered: what the faction has, minus what every soldier of the squad already carries or the squad was given
+    const types = squad.map(u => db.type(u)).filter(Boolean),
+      options = this.abilityPool.filter(a => !mine.some(m => m.a?.kind === a.kind) && !types.every(t => ld.soldierKinds(t).has(a.kind)));
+    if (options.length && (this.abilities[si] || []).length < ld.MAX_SQUAD_ABILITIES) {
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', `Give squad ${si + 1} an ability`);
+      const dup = new Map();
+      for (const a of options) dup.set(a.label, (dup.get(a.label) || 0) + 1);
+      sel.innerHTML =
+        '<option value="">+ Give an ability…</option>' +
+        options
+          .map(
+            a =>
+              `<option value="${esc(a.key)}" title="${esc(a.description || '')}">${esc(a.label)}${dup.get(a.label) > 1 ? ' — ' + esc(a.from[0]) : ''}${timing(a) ? ' (' + esc(timing(a)) + ')' : ''}</option>`
+          )
+          .join('');
+      sel.onchange = () => sel.value && this.addAbility(si, sel.value);
+      row.append(sel);
+    } else if (!options.length) {
+      const none = document.createElement('small');
+      none.style.color = 'var(--dim)';
+      none.textContent = 'no more to give';
+      row.append(none);
+    }
+    void kinds;
+    return row;
   }
   // A weapon in words, from its data: range, cooldown, damage when the shot carries it, and what it cannot hit.
   weaponTag(w) {

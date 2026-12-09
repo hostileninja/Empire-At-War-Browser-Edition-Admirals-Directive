@@ -31,7 +31,7 @@ permission.
   weapons fire. Hulks that a death animation drops out of the fight stop blocking.
 - **Boarding actions:** board and capture enemy capital ships. First phase, for the human player only.
 - **Ship stats:** ship descriptions show hull, shields, weapons and fighters.
-- **Ground units (first step):** the Design Bureau's **Ground units** tab designs infantry platoons: how many squads, and which soldier (rifle, carbine, grenadier, rocketeer, officer ...) stands in each slot, with a 3D view of the soldiers and their weapons as you edit. It reads platoons, squads and weapons from the game data, so mods work; Age of the Clone Wars is the main test.
+- **Ground units (first step):** the Design Bureau's **Ground units** tab designs infantry platoons: how many squads, and which soldier (rifle, carbine, grenadier, rocketeer, officer ...) stands in each slot, with a 3D view of the soldiers and their weapons as you edit, and abilities you can give a squad from any the faction has. It reads platoons, squads and weapons from the game data, so mods work; Age of the Clone Wars is the main test.
 - **Computer players adapt:** an AI that keeps losing works out which of its ships die most and redesigns them against what it met, such as anti-fighter batteries against swarms. It reads each weapon's role from the game data, so modded weapons work.
 
 The ship designer works in single-player galactic conquest only, and the computer does not design ships yet. Details are in

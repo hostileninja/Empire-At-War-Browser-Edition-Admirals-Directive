@@ -14,6 +14,7 @@
 //
 // Design: { kind: 'land', id, owner, base: platoon type, name, squads: [[{ unit, count }, ...], ...] }
 import { db, ObjType } from '../gamedata.js';
+import { XNode } from '../xml.js';
 import { sequentialSizes } from './landsquads.js';
 
 const up = s =>
@@ -163,7 +164,7 @@ export function attachmentsOf(t) {
   return out;
 }
 
-const typeLabel = t => {
+export const typeLabel = t => {
   const id = t.str('Text_ID').split(/\s+/)[0],
     s = id && db.t(id);
   return s && s !== id ? s : clean(t.name);
@@ -348,6 +349,71 @@ export const stockDesign = (base, owner) => ({ kind: 'land', id: '', owner, base
 const sum = (names, f) => names.reduce((a, n) => a + (db.type(n) ? f(db.type(n)) : 0), 0);
 const powerOf = t => Math.max(1, t.num('AI_Combat_Power', 1));
 
+// ---------- squad abilities ----------
+// A squad has an ability when a living soldier of it carries one (the land battle adds a soldier's abilities to its squad as
+// it spawns), and most abilities act on the soldiers that carry them. So a design gives a squad an ability by giving every
+// soldier of that squad a variant type that carries it too. The ability comes from a soldier of the faction's platoons: its
+// `Unit_Ability` and the spec it names, copied as they are (the key is `DONOR_TYPE:KIND`).
+export const MAX_SQUAD_ABILITIES = 3;
+// Each added ability costs this share of its squad's price (the squad's combat power against the stock platoon's).
+export const ABILITY_COST = 0.08;
+// Ability kinds the land engine codes itself (landabilities.js). Any other kind the data names is a plain stat buff made of
+// Mod_Multiplier lines (AotCW's sprint, rush down, boost engine power): those work on any soldier.
+const ENGINE_KINDS = new Set(
+  'AREA_EFFECT_CONVERT AREA_EFFECT_HEAL AREA_EFFECT_STUN BERSERKER CABLE_ATTACK CAPTURE_VEHICLE DEPLOY DEPLOY_TROOPERS DETONATE_REMOTE_BOMB DRAIN_LIFE EJECT_VEHICLE_THIEF FLAME_THROWER FORCE_CLOAK FORCE_CONFUSE FORCE_LIGHTNING FORCE_SIGHT FORCE_TELEKINESIS FORCE_WHIRLWIND FOW_REVEAL_PING HUNT INFECTION JET_PACK LASER_DEFENSE MAXIMUM_FIREPOWER MISSILE_SHIELD PLACE_REMOTE_BOMB PROXIMITY_MINES RADIOACTIVE_CONTAMINATE ROCKET_ATTACK SABER_THROW SELF_DESTRUCT SELL SHIELD_FLARE SPREAD_OUT STEALTH STICKY_BOMB STIM_PACK STUN SUMMON SWAP_WEAPONS TACTICAL_BRIBE TARGETED_HACK TARGETED_INVULNERABILITY TARGETED_REPAIR UNTARGETED_STICKY_BOMB'.split(
+    ' '
+  )
+);
+// Of those, the ones that need nothing from the soldier that carries them. Left out: Force powers (they need a Force user),
+// abilities tied to a model's animations (deploying, jet packs, cables, flame), to a weapon (rocket and weapon swaps),
+// to a vehicle (shields, self-destruct) or that come in pairs (remote bombs, vehicle thief).
+const PORTABLE_ENGINE = new Set([
+  'SPREAD_OUT',
+  'HUNT',
+  'STEALTH',
+  'STIM_PACK',
+  'PROXIMITY_MINES',
+  'FOW_REVEAL_PING',
+  'STICKY_BOMB',
+  'UNTARGETED_STICKY_BOMB',
+  'AREA_EFFECT_STUN',
+  'AREA_EFFECT_HEAL',
+  'TARGETED_HACK',
+  'TARGETED_REPAIR',
+  'TARGETED_INVULNERABILITY'
+]);
+export const abilityKinds = { engine: ENGINE_KINDS, portable: PORTABLE_ENGINE };
+const yes = v => /^(yes|true)$/i.test(String(v || '').trim());
+const uaOf = t => t.sub('Unit_Abilities_Data').flatMap(b => b.all('Unit_Ability'));
+const specOf = (t, ua) => {
+  const n = up(ua.val('GUI_Activated_Ability_Name'));
+  return n
+    ? t
+        .sub('Abilities')
+        .flatMap(b => b.children)
+        .find(x => up(x.attrs?.Name) === n) || null
+    : null;
+};
+// Whether an ability of a soldier can be given to a soldier of another kind (and is not one that must be bought).
+export const portableAbility = (ua, spec = null) => {
+  const kind = up(ua.val('Type'));
+  if (!kind || yes(ua.val('Must_Be_Bought_On_Black_Market')) || (spec && yes(spec.val('Must_Be_Bought_On_Black_Market')))) return false;
+  return PORTABLE_ENGINE.has(kind) || (!ENGINE_KINDS.has(kind) && ua.all('Mod_Multiplier').length > 0);
+};
+export const soldierKinds = t =>
+  new Set(
+    uaOf(t)
+      .map(u => up(u.val('Type')))
+      .filter(Boolean)
+  );
+// An ability by its key: the donor soldier's own Unit_Ability of that kind and the spec it names.
+export function abilityByKey(key) {
+  const [donor, kind] = String(key).split(':');
+  const t = donor && db.type(donor),
+    ua = t && uaOf(t).find(u => up(u.val('Type')) === up(kind));
+  return ua ? { key: String(key), kind: up(kind), donor: t, ua, spec: specOf(t, ua) } : null;
+}
+
 export function landStats(design) {
   const base = db.type(design.base);
   if (!base || !isDesignablePlatoon(base)) return { problems: ['Unknown platoon ' + design.base], valid: false };
@@ -361,7 +427,13 @@ export function landStats(design) {
   if (!squads.length) problems.push('A platoon needs at least one squad');
   if (squads.length > maxSquads) problems.push(`At most ${maxSquads} squads in this platoon`);
   const allowed = design.owner ? allowedFor(base, design.owner) : null,
-    names = [];
+    names = [],
+    typeNames = [],
+    plan = [],
+    given = [];
+  const keysOf = Array.isArray(design.abilities) ? design.abilities : [];
+  if (keysOf.length > squads.length) problems.push('Abilities for a squad that does not exist');
+  const typeName = landTypeName(design);
   squads.forEach((s, i) => {
     const list = flat([s]);
     if (!list.length) problems.push(`Squad ${i + 1} is empty`);
@@ -373,11 +445,41 @@ export function landStats(design) {
       if (!Number.isInteger(m.count) || m.count < 1) problems.push(`${m.unit}: count must be 1 or more`);
     }
     names.push(...list);
+    // the abilities this squad is given: each of its soldiers that lacks one gets a variant type that carries it
+    const chosen = [];
+    const keys = keysOf[i] || [];
+    if (keys.length > MAX_SQUAD_ABILITIES) problems.push(`Squad ${i + 1}: at most ${MAX_SQUAD_ABILITIES} abilities`);
+    for (const key of keys) {
+      const e = abilityByKey(key);
+      if (!e) problems.push(`Squad ${i + 1}: ability ${key} not found`);
+      else if (!portableAbility(e.ua, e.spec))
+        problems.push(`Squad ${i + 1}: ${e.kind.toLowerCase().replace(/_/g, ' ')} cannot be given to other soldiers`);
+      else if (chosen.some(c => c.kind === e.kind)) problems.push(`Squad ${i + 1}: ${e.kind.toLowerCase().replace(/_/g, ' ')} only once`);
+      else chosen.push(e);
+    }
+    const forms = new Map();
+    let k = 0,
+      added = 0;
+    for (const u of new Map(list.map(n => [up(n), n])).values()) {
+      const t = db.type(u);
+      if (!t) continue;
+      const have = soldierKinds(t),
+        add = chosen.filter(e => !have.has(e.kind));
+      if (!add.length) continue;
+      const vname = `${typeName}_Q${i}_${k++}`;
+      plan.push({ name: vname, base: t.name, extras: add });
+      forms.set(up(u), vname);
+      added = Math.max(added, add.length);
+    }
+    if (chosen.length && !forms.size && list.length) problems.push(`Squad ${i + 1}: its soldiers already have that`);
+    given.push({ squad: i, added, power: sum(list, powerOf) });
+    typeNames.push(...list.map(n => forms.get(up(n)) || n));
   });
   // price, time and population follow the soldiers' combat power against the stock platoon's
   const stockPower = sum(stock, powerOf) || 1,
     power = sum(names, powerOf),
-    ratio = power / stockPower;
+    abilityPower = given.reduce((a, g) => a + g.added * g.power, 0),
+    ratio = (power + ABILITY_COST * abilityPower) / stockPower;
   const cost = Math.max(1, Math.round(base.num('Build_Cost_Credits', 0) * ratio)),
     time = Math.max(1, Math.round(base.num('Build_Time_Seconds', 0) * ratio)),
     stockPop = base.num('Population_Value', 1),
@@ -393,6 +495,9 @@ export function landStats(design) {
     count: names.length,
     stockCount: stock.length,
     names,
+    // the type each slot is built with: its soldier, or the variant that carries the squad's added abilities
+    typeNames,
+    plan,
     // soldiers in each squad, in order
     sizes: squads.map(sq => flat([sq]).length),
     power,
@@ -445,15 +550,28 @@ export function buildLandTypes(design) {
     setProp(spawner, 'Text_ID', text);
     if (s.spawner.num('AI_Combat_Power', 0) > 0)
       setProp(spawner, 'AI_Combat_Power', Math.max(1, Math.round(s.spawner.num('AI_Combat_Power', 0) * s.ratio)));
-    setProp(roster, 'Company_Units', s.names);
+    setProp(roster, 'Company_Units', s.typeNames);
     setProp(roster, 'Max_Squad_Size', s.size);
     sizesOf(roster, s);
     if (design.owner) setProp(spawner, 'Affiliation', design.owner);
   } else {
-    setProp(company, 'Company_Units', s.names);
+    setProp(company, 'Company_Units', s.typeNames);
     setProp(company, 'Max_Squad_Size', s.size);
     sizesOf(company, s);
     if (s.base.num('AI_Combat_Power', 0) > 0) setProp(company, 'AI_Combat_Power', combined);
+  }
+  // the soldiers of squads that were given abilities: their own type plus the abilities (and the specs those name)
+  for (const p of s.plan) {
+    const stock = db.type(p.base),
+      v = mark(variantOf(stock, p.name)),
+      uad = new XNode('Unit_Abilities_Data', {}),
+      abs = new XNode('Abilities', {});
+    const specs = stock.sub('Abilities').flatMap(b => b.children),
+      named = new Set(specs.map(x => up(x.attrs?.Name)));
+    uad.children = [...uaOf(stock), ...p.extras.map(e => e.ua)];
+    abs.children = [...specs, ...p.extras.map(e => e.spec).filter(x => x && !named.has(up(x.attrs?.Name)) && named.add(up(x.attrs?.Name)))];
+    v.subs.set('unit_abilities_data', [uad]);
+    v.subs.set('abilities', [abs]);
   }
   return { type: company, types, text: { [text]: design.name || name }, stats: s };
 }
@@ -467,5 +585,6 @@ function sizesOf(type, s) {
 // Names a land design registers (for unregistering).
 export const landTypeNames = design => {
   const n = landTypeName(design);
-  return [n, n + '_SPAWNER', n + '_DUMMY'];
+  const q = up(n) + '_Q';
+  return [n, n + '_SPAWNER', n + '_DUMMY', ...[...db.types.keys()].filter(k => k.startsWith(q) && /^\d+_\d+$/.test(k.slice(q.length)))];
 };

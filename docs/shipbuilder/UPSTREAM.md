@@ -35,6 +35,7 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shiprefit.js` | Refits |
 | `public/js/game/aidesign.js` | Computer players adapt their designs to what they fight: weapon roles measured from the game data, the battle ledger, the search (hooks: `galacticproduction.js`, `galactic.js`, `galacticbattles.js`, `galaxy.js`, `aiplans.js`, `galacticai.js`) |
 | `public/js/game/landsquads.js` | Squads of different sizes: reads a roster's `Squad_Sizes` and seats soldiers by them (hook: `land.js`; no imports, the battle loads it) |
+| `public/js/game/landsquadabilities.js` | The land designer window's list of abilities a squad can be given, described by the engine's own ability reader (no hook) |
 | `public/js/game/landdesign.js` | Land designer: platoons, squads and soldiers read from the game data, price, the types a design registers (hooks: `shipdesign.js`, ours) |
 | `public/js/game/landview.js`, `public/js/game/landdesignpanel.js`, `public/landdesign-dev.html` | The land designer's 3D view, its **Ground units** tab and a dev page (hook: `shipbuilderpanel.js`, ours) |
 | `public/js/game/shieldarcs.js` | Directional shields (fore/aft/port/starboard arcs) |

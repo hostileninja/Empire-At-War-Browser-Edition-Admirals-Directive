@@ -171,6 +171,83 @@ if (other) {
   );
 }
 
+// 4b. Squad abilities: given from the abilities the faction's soldiers carry, to every soldier of the squad.
+const { abilityPool } = await import('../public/js/game/landsquadabilities.js');
+const { landAbilities, FORCE } = await import('../public/js/game/landabilities.js');
+for (const k of FORCE)
+  assert.ok(ld.abilityKinds.engine.has(k) && !ld.abilityKinds.portable.has(k), `${k}: a Force power cannot be given to other soldiers`);
+for (const k of ld.abilityKinds.portable) assert.ok(ld.abilityKinds.engine.has(k), `${k} is a kind the engine codes`);
+const abilityPoolNow = abilityPool(base, mine);
+assert.ok(
+  abilityPoolNow.every(a => a.key && a.label && a.kind),
+  'every offered ability is described'
+);
+assert.ok(
+  abilityPoolNow.every(a => !ld.abilityKinds.engine.has(a.kind) || ld.abilityKinds.portable.has(a.kind)),
+  'only portable abilities are offered'
+);
+const squadTypes = ld.expandSquads(stockDesign)[0].map(n => db.type(n));
+const gift = abilityPoolNow.find(a => !squadTypes.every(t => ld.soldierKinds(t).has(a.kind)));
+let abilitiesChecked = 'no ability to give here';
+if (gift) {
+  const given = { ...stockDesign, id: 'TA', name: 'Gifted', abilities: [[gift.key]] };
+  const gs = ld.landStats(given);
+  assert.ok(gs.valid, gs.problems.join('; '));
+  assert.ok(gs.cost > stockStats.cost, 'an added ability costs');
+  const sq0 = ld.expandSquads(given)[0],
+    sq0Power = sq0.reduce((a, n) => a + Math.max(1, db.type(n).num('AI_Combat_Power', 1)), 0);
+  const expectedRise = (base.num('Build_Cost_Credits') * ld.ABILITY_COST * sq0Power) / stockStats.stockPower;
+  assert.ok(
+    Math.abs(gs.cost - stockStats.cost - expectedRise) <= 1,
+    `the rise is the ability's share of the squad's price (${gs.cost - stockStats.cost} vs ${expectedRise.toFixed(1)})`
+  );
+  const inSquad0 = gs.typeNames.slice(0, sq0.length),
+    rest = gs.typeNames.slice(sq0.length);
+  assert.deepEqual(rest, stockStats.names.slice(sq0.length), 'the other squads keep their own soldiers');
+  assert.ok(
+    inSquad0.every((n, i) => n === sq0[i] || gs.plan.some(p => p.name === n && up(p.base) === up(sq0[i]))),
+    'squad 1 uses variants of its soldiers'
+  );
+  const registered = sd.registerDesign(given),
+    rosterOfGift = ld.rosterOf(registered).roster;
+  assert.deepEqual(
+    ld.soldiersOf(rosterOfGift).map(t => t.name),
+    gs.typeNames,
+    'the roster holds the variants in squad order'
+  );
+  for (const p of gs.plan) {
+    const v = db.type(p.name),
+      stock = db.type(p.base);
+    assert.ok(v && designHull(v) === stock, `${p.name} counts as its soldier`);
+    const kinds = landAbilities(v).map(d => d.kind);
+    assert.ok(kinds.includes(gift.kind), `${p.name} carries ${gift.kind}`);
+    for (const d of landAbilities(stock)) assert.ok(kinds.includes(d.kind), `${p.name} keeps ${d.kind}`);
+    const shape = t => ld.weaponsOf(t).map(w => [w.projectile, w.range, w.recharge, w.pulses].join('/'));
+    assert.deepEqual(shape(v), shape(stock), 'and its weapons');
+  }
+  sd.unregisterDesign(given);
+  assert.ok(
+    gs.plan.every(p => !db.type(p.name)),
+    'the variants unregister with the design'
+  );
+  // refusals
+  const bad = a => ld.landStats({ ...stockDesign, id: 'TB', abilities: a });
+  assert.ok(!bad([['NO_SUCH_SOLDIER:SPRINT']]).valid, 'an unknown ability is refused');
+  assert.ok(!bad([[gift.key, gift.key]]).valid, 'the same ability twice is refused');
+  assert.ok(!bad(Array.from({ length: stockStats.squads + 1 }, () => [])).valid, 'abilities for a squad that does not exist are refused');
+  const heavy = [...db.types.values()]
+    .flatMap(t => (ld.isSoldier(t) ? [t] : []))
+    .flatMap(t => landAbilities(t).map(d => ({ t, d })))
+    .find(({ d }) => ld.abilityKinds.engine.has(d.kind) && !ld.abilityKinds.portable.has(d.kind));
+  if (heavy) assert.ok(!bad([[`${up(heavy.t.name)}:${heavy.d.kind}`]]).valid, `${heavy.d.kind} (tied to its soldier) is refused`);
+  const many = abilityPoolNow.filter(a => !squadTypes.every(t => ld.soldierKinds(t).has(a.kind)));
+  const kindsSeen = new Set(),
+    distinct = many.filter(a => !kindsSeen.has(a.kind) && kindsSeen.add(a.kind));
+  if (distinct.length > ld.MAX_SQUAD_ABILITIES)
+    assert.ok(!bad([distinct.slice(0, ld.MAX_SQUAD_ABILITIES + 1).map(a => a.key)]).valid, 'a squad has a limit on added abilities');
+  abilitiesChecked = `${gift.label} on squad 1 for +${gs.cost - stockStats.cost}cr, ${gs.plan.length} soldier variants`;
+}
+
 // 5. The types it registers (through the shared design registry), saves and loads, retires and unregisters.
 const design = { ...(other ? { ...stockDesign } : stockDesign), id: 'T2', name: 'Registered Platoon' };
 if (other) design.squads = [ld.compressSquad([other.unit, ...ld.expandSquads(stockDesign)[0].slice(1)]), ...stockDesign.squads.slice(1)];
@@ -326,6 +403,6 @@ try {
 
 console.log(
   `land designer ok${modPath ? ' on the mod' : ' on the base game'}: ${everyPlatoon.length} platoons in ${byFaction.size} factions (${spawnerPlatoons} through spawners); ` +
-    `${base.name}: ${stockStats.squads} squads of ${size}, ${pool.length} soldier types, stock ${stockStats.cost}cr` +
+    `${base.name}: ${stockStats.squads} squads of ${size}, ${pool.length} soldier types, stock ${stockStats.cost}cr; abilities: ${abilitiesChecked}` +
     `; build tab ok (${galaxyChecked})`
 );

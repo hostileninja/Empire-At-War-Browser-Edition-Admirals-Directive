@@ -279,6 +279,18 @@ squad. It goes through the shared design registry (`registerDesign`, saves, reti
   swap them. The battle normally cuts the soldier list into equal squads (only the last short), so a design with a short squad
   anywhere else also lists its sizes (`Squad_Sizes` on the roster, read by `landsquads.js` through a small hook in `land.js`).
   A design shaped like the engine's own cut lists nothing.
+- **Squad abilities:** each squad can be given up to `MAX_SQUAD_ABILITIES` (3) abilities from any the faction's soldiers carry now
+  (the same platoons the window offers, so the build gate applies). The land battle adds a soldier's abilities to its squad as it
+  spawns and most abilities act on the soldiers that carry them, so a design gives a squad an ability by giving **every soldier
+  of that squad** a variant type (`..._Qn_k`, a variant of the soldier, which still counts as it for buffs and locks) that
+  carries the stock abilities plus the added `Unit_Ability` and the spec it names, copied from a donor soldier (the key is
+  `DONOR_TYPE:KIND`). Only abilities that need nothing from the soldier are offered (`portableAbility`): the engine's generic ones
+  (take cover, hunt, stealth, stim, mines, sensor ping, thermal detonators, stun and heal bursts, hack, repair, invulnerability)
+  and any plain stat buff made of `Mod_Multiplier` lines (AotCW's sprint, rush down, boost engine power). Left out: Force powers, abilities
+  tied to a model's animations, a weapon or a vehicle, pairs (remote bombs), and anything that must be bought on the black
+  market. Each added ability costs `ABILITY_COST` (8%) of its squad's share of the price. The window (`landsquadabilities.js`,
+  kept out of the battle worker's module graph) shows what each squad's soldiers carry, what the design added (✕ removes it) and a
+  list to add from.
 - **Price, build time, population:** the stock platoon's, scaled by the soldiers' combat power (`AI_Combat_Power`) against
   the stock platoon's; population by soldier count, rounded up, never below stock. A stock design costs exactly the stock price.
 - **Weapons as words:** range, damage per second when the shot itself carries damage, otherwise shot kind and cooldown (grenades,

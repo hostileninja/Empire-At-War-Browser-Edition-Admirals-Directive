@@ -52,6 +52,7 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shipdeploysilhouette.js` | Each ship's top-down silhouette for the deployment plan (uses `shieldhud.js`'s `silhouetteTriangles`) |
 | `public/js/game/shipdeploypanel.js` | The deployment screen (hooks: `campaignbattle.js`, `galactic.js`) |
 | `public/shipdeploy-dev.html` | Deployment screen dev page |
+| `public/js/game/galacticterritory.js` | Faction territory borders on the galaxy map and the radar (hooks: `galactic.js`, `galacticradar.js`) |
 | `public/shipbuilder-dev.html` | Dev page |
 | `tools/test-shipdesign*.mjs`, `tools/shipbuilder-slots.mjs`, `tools/shipbuilder-sync.mjs` | Tests and tools |
 | `docs/shipbuilder/` | Docs |
@@ -134,6 +135,15 @@ New files: `shipdeploy.js` (it must have no imports: the battle thread loads it)
 | --- | --- |
 | `campaignbattle.js` | `import { deployed, chosenField } from ./shipdeploy.js` (top); in `placeCampaignBattle`'s `side()`, `const { field, waiting } = splitForCap(roster, cap, linked)` becomes `const cap = …; const { field, waiting } = chosenField(splitForCap(roster, cap, s === cb.attacker ? cb.linked : null), cap, s === cb.attacker && cb.linked ? null : s.deploy, t => spacePop(t), u => !!u.companyType && ridesFlagship(u.companyType))`; and the loop over `arrange(placed, at, facing)` becomes `for (const { u, x, y, heading } of deployed(arrange(placed, at, facing), s.deploy, at, facing, s === cb.attacker ? defend : entry))` and `w.spawn(u.type, p, x, y, heading ?? facing)` |
 | `galactic.js` | `import { offerDeployment } from ./shipdeploypanel.js` (top); in `advanceBattle`, `stageStart(this.battleSetup())` becomes `const setup = this.battleSetup(); if (!offerDeployment(this, b, setup, stageStart)) stageStart(setup);` |
+
+## Territory border hooks
+
+New file: `galacticterritory.js`. Test: `tools/test-galacticterritory.mjs`. Design: `docs/shipbuilder/DESIGN.md`, "Territory borders".
+
+| File | Hook |
+| --- | --- |
+| `galactic.js` | `import { attachTerritory } from ./galacticterritory.js` (top); `this.territory = attachTerritory(this)` right after `this.buildRoutes()`; `this.territory?.update(real)` right after `this.updateRoutes(real, zoom)` |
+| `galacticradar.js` | `import { drawRadarTerritory } from ./galacticterritory.js` (top); `drawRadarTerritory(this)` as the first line of `tick(dt)` |
 
 ## Resolving a conflict
 

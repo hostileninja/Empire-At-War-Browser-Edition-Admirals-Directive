@@ -449,3 +449,25 @@ and a fleet by makeup).
 No attacker approach formation. Station and orbital structures are not placed by the player. The plan does not show the
 station, asteroid fields or other obstacles, so a ship may be put inside one (the map's own marker for the defenders is
 clear of them; ships placed away from it may not be).
+## Territory borders (proof of concept)
+
+Faction borders on the galaxy map and the radar, drawn as lines only, each faction in its own colour (no shared ally
+colours). `galacticterritory.js`. Every planet whose owner the player knows projects influence that fades with distance
+(a planet with a bigger station reaches a little farther, up to 15%); each map cell belongs to whichever faction has the most
+influence there, a cell too far from every planet belongs to nobody, and a line is drawn on every cell that touches another
+faction or open space. Reach is 2.1 times the typical gap between neighbouring planets, so it scales with the map. The whole
+calculation took 14 to 31 ms for the 160 planets of a Thrawn's Revenge galaxy, and only runs when a planet's owner (or
+station level, or what the player knows) changes, checked four times a second.
+
+It shows only what the player knows, as the lanes do: undiscovered planets add nothing, and a planet whose owner is not
+currently known shows the remembered owner (`connectionOwner`). Colours come from `factionColor`, so the relative and
+simplified colour settings apply. On the map the lines are a 2048 px texture on a flat plane just under the lowest planet,
+below the lanes and planets, so it tilts and zooms with the camera. On the radar they are a canvas under the planet blips, in
+the radar's own pixels. `?noterritory` in the page address turns both off. Any error switches the borders off for that view
+and logs a warning; it cannot stop the galaxy or the radar.
+
+Tested in `tools/test-galacticterritory.mjs` (owners, open space, borders, a capture moving a border, stations reaching
+farther, and that every line is drawn in its own faction's colour on the right row) and by starting a real galactic conquest
+in headless Edge. **Not done yet:** no growth animation when a planet changes hands, no on/off button, no hover information,
+no faction labels, no borders-only-for-the-player option, and line width and brightness are untuned. Where a faction holds
+scattered planets the borders come out as separate islands.

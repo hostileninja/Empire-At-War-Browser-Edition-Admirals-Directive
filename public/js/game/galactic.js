@@ -1,3 +1,4 @@
+import { attachTerritory } from './galacticterritory.js'; // ship builder: faction borders on the map
 import { offerDeployment } from './shipdeploypanel.js'; // ship builder: the defender places the fleet
 import { inboundField, landArrived } from './inbound.js'; // fleet reinforcements
 import { numberShips } from './shipnames.js'; // ship builder
@@ -486,6 +487,7 @@ export class GalacticGame {
       }
     }
     this.buildRoutes();
+    this.territory = attachTerritory(this); // ship builder: faction borders
     await this.buildNames();
     P('Fleets', 0.95);
     this.fleetViews = new Map();
@@ -4580,6 +4582,7 @@ export class GalacticGame {
       this.orientMarker();
     }
     this.updateRoutes(real, zoom);
+    this.territory?.update(real); // ship builder: faction borders
     this.hover = this.mouse.in ? this.pick(this.mouse.x, this.mouse.y) : -1;
     this.updateSceneMatrices();
     this.scene.matrixWorldAutoUpdate = false;

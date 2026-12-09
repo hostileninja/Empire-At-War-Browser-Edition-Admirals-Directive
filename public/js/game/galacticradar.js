@@ -1,3 +1,4 @@
+import { drawRadarTerritory } from './galacticterritory.js'; // ship builder: faction borders on the radar
 import * as THREE from 'three';
 import { db } from '../gamedata.js';
 import { loadALO } from '../alo.js';
@@ -215,6 +216,7 @@ export class GalacticRadar {
 
   // Called every frame: blips are rebuilt every 0.1 s or when the selection changes, flashes animate every frame.
   tick(dt) {
+    drawRadarTerritory(this); // ship builder: faction borders
     if ((this.refreshIn = (this.refreshIn || 0) - dt) <= 0 || this.game.selected !== this.shownSelected) {
       this.refreshIn = 0.1;
       this.refresh();

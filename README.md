@@ -4,9 +4,9 @@
 
 <a href="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Admirals-Directive/"><img src="docs/play-now.svg" alt="Play Now" height="48"></a>
 
-<a href="download/AdmiralsDirective-setup.exe"><img src="docs/download-windows.svg" alt="Download for Windows" height="48"></a>
+<a href="download/AdmiralsDirective-setup.exe"><img src="docs/download-windows.svg" alt="Download Installer" height="48"></a>
 
-**Prefer a desktop app?** [Download the Windows installer](download/AdmiralsDirective-setup.exe) (about 16 MB, no browser needed; see [download/](download/) for notes).
+**Prefer a desktop app?** [Download the installer](download/AdmiralsDirective-setup.exe) (about 16 MB, no browser needed; see [download/](download/) for notes).
 
 A mod of [Glenn332's Empire at War: Browser Edition](https://github.com/Glenn332/Empire-At-War-Browser-Edition),
 which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine in your browser. This version adds a
@@ -41,6 +41,7 @@ The ship designer works in single-player galactic conquest only, and the compute
 
 <img width="1280" height="733" alt="image" src="https://github.com/user-attachments/assets/b021d80b-a42f-4008-b53d-834e7115008b" />
 <img width="1274" height="725" alt="image" src="https://github.com/user-attachments/assets/260be334-a8d8-4b78-a85c-9e92c1056470" />
+<img width="2549" height="1295" alt="image" src="https://github.com/user-attachments/assets/97859e7f-f33e-478d-8cc7-5523a7f95204" />
 
 ## How to play it
 

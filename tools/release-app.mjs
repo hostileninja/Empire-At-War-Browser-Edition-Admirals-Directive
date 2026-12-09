@@ -3,8 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const REPO = process.env.GITHUB_REPOSITORY || 'Glenn332/Empire-At-War-Browser-Edition';
-const ASSET = 'EmpireAtWarBrowserEdition-setup.exe';
+const REPO = process.env.GITHUB_REPOSITORY || 'hostileninja/Empire-At-War-Browser-Edition-Admirals-Directive';
+const ASSET = 'AdmiralsDirective-setup.exe';
 // each system's build: what it bundles, the release files made from the bundles, and the updater
 // platforms each signed file serves (a universal macOS app serves both processor kinds)
 const MAC_TARGET = 'universal-apple-darwin';
@@ -20,11 +20,11 @@ const BUILDS = {
     bundleDir: path.join('target', MAC_TARGET, 'release', 'bundle'),
     tauriArgs: ['--target', MAC_TARGET],
     files: [
-      { kind: 'dmg', ending: '.dmg', asset: 'EmpireAtWarBrowserEdition-macos.dmg' },
+      { kind: 'dmg', ending: '.dmg', asset: 'AdmiralsDirective-macos.dmg' },
       {
         kind: 'macos',
         ending: '.app.tar.gz',
-        asset: 'EmpireAtWarBrowserEdition-macos.app.tar.gz',
+        asset: 'AdmiralsDirective-macos.app.tar.gz',
         updater: ['darwin-aarch64', 'darwin-x86_64']
       }
     ]
@@ -37,16 +37,16 @@ const BUILDS = {
       {
         kind: 'appimage',
         ending: '.AppImage',
-        asset: 'EmpireAtWarBrowserEdition-linux-x86_64.AppImage',
+        asset: 'AdmiralsDirective-linux-x86_64.AppImage',
         updater: ['linux-x86_64', 'linux-x86_64-appimage']
       },
-      { kind: 'deb', ending: '.deb', asset: 'EmpireAtWarBrowserEdition-linux-amd64.deb', updater: ['linux-x86_64-deb'] }
+      { kind: 'deb', ending: '.deb', asset: 'AdmiralsDirective-linux-amd64.deb', updater: ['linux-x86_64-deb'] }
     ]
   }
 };
 // the Android app is built on any system with --android; it is updated by installing the new
 // APK over the old one (same release key), not through the in-app updater feed
-const ANDROID = { name: 'android', files: [{ asset: 'EmpireAtWarBrowserEdition-android-arm64.apk' }] };
+const ANDROID = { name: 'android', files: [{ asset: 'AdmiralsDirective-android-arm64.apk' }] };
 const FEED_PART = /^feed-.+\.json$/;
 
 const web = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -225,7 +225,7 @@ function publish() {
       '--draft',
       '--verify-tag',
       '--title',
-      `Empire at War Browser Edition ${version}`,
+      `Admirals Directive ${version}`,
       '--notes-file',
       notesFile
     );

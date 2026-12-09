@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Empire at War Browser Edition",
-  "identifier": "com.playeaw.browseredition",
-  "version": "0.1.31",
+  "productName": "Admirals Directive",
+  "identifier": "com.hostileninja.admiralsdirective",
+  "version": "0.1.0",
   "build": {
     "frontendDist": "../dist-app"
   },
@@ -28,21 +28,21 @@
         "installerHooks": "installer-hooks.nsh"
       }
     },
-    "publisher": "Glenn332",
-    "copyright": "© Glenn332. Star Wars is a trademark of Lucasfilm Ltd. A fan project, not affiliated with Lucasfilm.",
-    "shortDescription": "Star Wars: Empire at War in a desktop app, played from your own copy of the game",
-    "longDescription": "Star Wars: Empire at War and Forces of Corruption in a desktop app, played from your own copy of the game, with your Steam Workshop mods."
+    "publisher": "hostileninja",
+    "copyright": "© hostileninja, a mod of Glenn332's Empire at War: Browser Edition. Star Wars is a trademark of Lucasfilm Ltd. A fan project, not affiliated with Lucasfilm.",
+    "shortDescription": "Admiral's Directive: a ship designer and persistent fleets for Star Wars: Empire at War, played from your own copy of the game",
+    "longDescription": "Admiral's Directive, a mod of Empire at War: Browser Edition, in a desktop app: Star Wars: Empire at War and Forces of Corruption played from your own copy of the game, with your Steam Workshop mods."
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIzNDNCOTgyNEJBODM4QjEKUldTeE9LaExncmxESTczS0VFTXJaYnEwdWFDOCtYNGZjN2JuanlwQ1puMmYvcVJIejZtdkVyY2kK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEZDNUNCQkVGRjMzRTUyMEIKUldRTFVqN3o3N3RjL05Zd2lqMXh1RDlYVEJ6WWxveHQyb2lVb1V4OGJMa2hOWnd2NFdjemdNUWYK",
       "endpoints": [
-        "https://github.com/Glenn332/Empire-At-War-Browser-Edition/releases/latest/download/latest.json"
+        "https://github.com/hostileninja/Empire-At-War-Browser-Edition-Admirals-Directive/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"
       }
     }
   },
-  "mainBinaryName": "Empire at War Browser Edition"
+  "mainBinaryName": "Admirals Directive"
 }

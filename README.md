@@ -4,6 +4,10 @@
 
 <a href="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Admirals-Directive/"><img src="docs/play-now.svg" alt="Play Now" height="48"></a>
 
+<a href="download/AdmiralsDirective-setup.exe"><img src="docs/download-windows.svg" alt="Download for Windows" height="48"></a>
+
+**Prefer a desktop app?** [Download the Windows installer](download/AdmiralsDirective-setup.exe) (about 16 MB, no browser needed; see [download/](download/) for notes).
+
 A mod of [Glenn332's Empire at War: Browser Edition](https://github.com/Glenn332/Empire-At-War-Browser-Edition),
 which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine in your browser. This version adds a
 ship builder and makes individual ships matter in galactic conquest. It is published with the original author's
@@ -127,7 +131,7 @@ Other commands:
 | `npm run wasm` | rebuild the WebAssembly modules from `wasm/` |
 | `npm run build:prod` | build the site into `dist/` |
 | `npm run deploy:prod` | build and publish the site and the multiplayer lobby (`lobby/`) to Cloudflare |
-| `npm run app` | build the desktop app for the system it runs on (`src-tauri/`, Tauri; Windows, macOS or Linux) |
+| `npm run app` | build the desktop app, "Admirals Directive", for the system it runs on (`src-tauri/`, Tauri; Windows, macOS or Linux). It installs beside the original Browser Edition app (own name, data folder, `admiralsdirective://` links and update feed). Set `TAURI_SIGNING_PRIVATE_KEY` to the updater key; the installer lands in `src-tauri/target/release/bundle/nsis/` |
 | `npm run app:android` | build the Android app (an APK; needs JDK 17, `ANDROID_HOME` and `NDK_HOME`; `-- --debug` for a test build, `-- --tester` for a release APK signed with the SDK debug key to share with testers) |
 
 The code lives in a few places:

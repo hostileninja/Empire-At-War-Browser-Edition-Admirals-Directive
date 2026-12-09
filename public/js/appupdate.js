@@ -1,8 +1,8 @@
 import { inApp } from './platform.js';
 import { BUILD } from './build.js';
 
-const REPO = 'Glenn332/Empire-At-War-Browser-Edition';
-const ASSET = 'EmpireAtWarBrowserEdition-setup.exe';
+const REPO = 'hostileninja/Empire-At-War-Browser-Edition-Admirals-Directive';
+const ASSET = 'AdmiralsDirective-setup.exe';
 export const FEED = `https://api.github.com/repos/${REPO}/releases/latest`;
 const downloadOf = asset => `https://github.com/${REPO}/releases/latest/download/${asset}`;
 // the build offered on the site: the visitor's own system when the latest release has it, else Windows
@@ -10,21 +10,21 @@ const DESKTOP_STATE = 'Finds your game and mods by itself, and keeps itself up t
 const BUILDS = {
   windows: { asset: ASSET, name: 'Windows', badge: 'Desktop', needs: 'Windows 10 and 11', state: DESKTOP_STATE },
   macos: {
-    asset: 'EmpireAtWarBrowserEdition-macos.dmg',
+    asset: 'AdmiralsDirective-macos.dmg',
     name: 'macOS',
     badge: 'Desktop',
     needs: 'macOS 11 or newer, Apple silicon and Intel',
     state: DESKTOP_STATE
   },
   linux: {
-    asset: 'EmpireAtWarBrowserEdition-linux-x86_64.AppImage',
+    asset: 'AdmiralsDirective-linux-x86_64.AppImage',
     name: 'Linux',
     badge: 'Desktop',
     needs: 'Linux x86-64 AppImage',
     state: DESKTOP_STATE
   },
   android: {
-    asset: 'EmpireAtWarBrowserEdition-android-arm64.apk',
+    asset: 'AdmiralsDirective-android-arm64.apk',
     name: 'Android',
     badge: 'Android',
     needs: '64-bit Android phones and tablets',

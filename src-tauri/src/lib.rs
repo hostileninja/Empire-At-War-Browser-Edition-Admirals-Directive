@@ -1111,9 +1111,9 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            audio::name_sessions("Empire at War Browser Edition");
+            audio::name_sessions("Admirals Directive");
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url.parse()?))
-                .title("Empire at War Browser Edition")
+                .title("Admiral's Directive")
                 .inner_size(1600.0, 900.0)
                 .additional_browser_args(flags.trim())
                 .build()?;

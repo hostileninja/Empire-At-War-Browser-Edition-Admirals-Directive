@@ -12,7 +12,7 @@ const onWindowsDesktop = () => {
 };
 
 export function appLink(code, kind) {
-  return `playeaw://join/${code}?lobby=${encodeURIComponent(lobbyUrl())}${kind === 'lan' ? '&kind=lan' : ''}`;
+  return `admiralsdirective://join/${code}?lobby=${encodeURIComponent(lobbyUrl())}${kind === 'lan' ? '&kind=lan' : ''}`;
 }
 
 function choice(text, primary, onclick) {

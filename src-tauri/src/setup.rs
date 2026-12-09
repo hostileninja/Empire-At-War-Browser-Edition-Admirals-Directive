@@ -18,7 +18,7 @@ pub struct Settings {
 pub fn data_dir() -> PathBuf {
     user_data_base()
         .unwrap_or_else(std::env::temp_dir)
-        .join("com.playeaw.browseredition")
+        .join("com.hostileninja.admiralsdirective")
 }
 
 /// Android's private files folder of the app, which only the app itself can reach.

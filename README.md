@@ -31,6 +31,7 @@ permission.
   weapons fire. Hulks that a death animation drops out of the fight stop blocking.
 - **Boarding actions:** board and capture enemy capital ships. First phase, for the human player only.
 - **Ship stats:** ship descriptions show hull, shields, weapons and fighters.
+- **Computer players adapt:** an AI that keeps losing works out which of its ships die most and redesigns them against what it met, such as anti-fighter batteries against swarms. It reads each weapon's role from the game data, so modded weapons work.
 
 The ship designer works in single-player galactic conquest only, and the computer does not design ships yet. Details are in
 [the ship builder notes](docs/shipbuilder/DESIGN.md) and [the boarding notes](docs/boarding/DESIGN.md).

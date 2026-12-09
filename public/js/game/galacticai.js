@@ -1,4 +1,5 @@
 import { db } from '../gamedata.js';
+import { designHull } from './shiphooks.js'; // ship builder: a design counts as its hull
 import { fetchText } from '../vfs.js';
 import { parseXML } from '../xml.js';
 import { aiPlayerType, aiPlayerTypes, difficultyAdjustment, readBrain, Reason, loadHintSets } from './landbrain.js';
@@ -682,7 +683,8 @@ export class GalacticMind extends Reason {
             }
       let mask = 0;
       for (const t of units) {
-        const i = types.indexOf(key(t.name));
+        let i = types.indexOf(key(t.name));
+        if (i < 0) i = types.indexOf(key(designHull(t).name));
         if (i >= 0) mask |= 1 << i;
         const cats = t.categories();
         entries.forEach((e, j) => {

@@ -5,6 +5,7 @@ import { numberShips } from './shipnames.js'; // ship builder
 import { unitStatus } from './unitstatus.js'; // ship builder hover details
 import { joinCaptured } from './boardinggalaxy.js'; // boarding actions
 import { conditionField, applyBattleConditions, stepRepairs } from './shipcondition.js'; // ship builder: persistent damage
+import { stepAIDesigns, noteTacticalBattle } from './aidesign.js'; // ship builder: computer players adapt their designs
 import { attachShipBuilder } from './shipbuilderpanel.js'; // ship builder
 import { stepResearch } from './shipresearch.js'; // ship builder research
 import { expansion } from '../edition.js';
@@ -3481,6 +3482,7 @@ export class GalacticGame {
             if (this.shipInBattle(u, f, r) && !alive.has(fi + ':' + ui)) lost.push([u, owner, r.sides.find(o => o !== owner) ?? r.sides[1]]);
           });
       });
+    noteTacticalBattle(this, r, shipOwner); // ship builder: computer players learn from the battle (before the dead are dropped)
     applyBattleConditions(g, r, this); // ship builder: persistent damage (before the dead are dropped)
     g.fleets.forEach((f, fi) => {
       if (f.planet === r.planet && !f.leg) f.units = f.units.filter((u, ui) => alive.has(fi + ':' + ui) || !this.shipInBattle(u, f, r));
@@ -4401,6 +4403,7 @@ export class GalacticGame {
         const payments = stepIncome(this.galaxy, dt);
         stepRepairs(this.galaxy, this); // ship builder: daily repairs; the AI pulls badly damaged fleets back
         stepResearch(this.galaxy, this); // ship builder research
+        stepAIDesigns(this.galaxy, this); // ship builder: computer players adapt their designs to what they fought
         if (!this.net) numberShips(this.galaxy, this.me); // ship builder: tell your ships apart
         if (this.galaxy.cheatFlags) topUpGalacticCredits(this.galaxy);
         this.ai?.income(payments);

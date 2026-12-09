@@ -395,6 +395,7 @@ export function snapshotGalaxy(g) {
     ...(g.landPopCap ? { landPopCap: g.landPopCap } : {}),
     ...(g.spacePopCap ? { spacePopCap: g.spacePopCap } : {}),
     aiPathfinders: !!g.aiPathfinders,
+    ...(g.aiDesignOff ? { aiDesignOff: true } : {}), // ship builder: computer players do not adapt their designs
     ...(g.diplomacy ? { diplomacy: { ...g.diplomacy } } : {}),
     visibility: g.visibility
       ? {
@@ -439,6 +440,7 @@ export function snapshotGalaxy(g) {
       corruptionMissions: (p.corruptionMissions || Array(8).fill(0)).slice(),
       ...(p.designs?.length ? { designs: structuredClone(p.designs) } : {}),
       ...(p.research ? { research: structuredClone(p.research) } : {}), // ship builder research
+      ...(p.aiDesign ? { aiDesign: structuredClone(p.aiDesign) } : {}), // ship builder: what a computer player learned in battle
       ...(p.shipNumbers ? { shipNumbers: { ...p.shipNumbers } } : {}) // ship builder ship numbers
     })),
     planets: g.planets.map(p => ({
@@ -578,6 +580,7 @@ export function applyGalaxy(g, s) {
   g.landPopCap = s.landPopCap | 0;
   g.spacePopCap = s.spacePopCap | 0;
   if (Object.hasOwn(s, 'aiPathfinders')) g.aiPathfinders = !!s.aiPathfinders;
+  g.aiDesignOff = !!s.aiDesignOff; // ship builder
   g.visibility = s.visibility ? visibilityState(s.visibility) : null;
   if (s.interfaceViews) g.interfaceViews = structuredClone(s.interfaceViews);
   else delete g.interfaceViews;
@@ -591,6 +594,7 @@ export function applyGalaxy(g, s) {
     if (player) {
       player.designs = structuredClone(saved.designs || []);
       player.research = saved.research && structuredClone(saved.research); // ship builder research
+      player.aiDesign = saved.aiDesign && structuredClone(saved.aiDesign); // ship builder: what a computer player learned in battle
       player.shipNumbers = saved.shipNumbers && { ...saved.shipNumbers }; // ship builder ship numbers
       registerDesigns(player.designs);
       if (Object.hasOwn(saved, 'ai')) player.ai = saved.ai;

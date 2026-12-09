@@ -36,6 +36,8 @@ const HOOKED = [
   'public/js/game/campaignbattle.js',
   'public/js/game/galacticautoresolve.js',
   'public/js/game/galacticbattles.js',
+  'public/js/game/aiplans.js',
+  'public/js/game/galacticai.js',
   'public/js/game/planetoverview.js',
   'public/js/game/spacecampaignworker.js',
   'public/js/game/galacticmpbattle.js',
@@ -48,7 +50,7 @@ const HOOKED = [
   'public/js/game/pathworker.js',
   'public/js/game/render.js'
 ];
-const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-shipdesign-hull-gate.mjs', 'test-shipdeploy.mjs', 'test-galacticterritory.mjs', 'test-shipcode.mjs', 'test-shipresearch.mjs', 'test-shiproster.mjs', 'test-unitstatus.mjs', 'test-shipchoice.mjs', 'test-shipxp.mjs', 'test-shipstats.mjs', 'test-shipcondition.mjs', 'test-boarding.mjs', 'test-inbound.mjs', 'test-wrecks.mjs', 'test-module-graph.mjs'];
+const TESTS = ['test-shipdesign.mjs', 'test-shipdesign-battle.mjs', 'test-shipdesign-galaxy.mjs', 'test-shipdesign-hull-gate.mjs', 'test-shipdeploy.mjs', 'test-galacticterritory.mjs', 'test-shipcode.mjs', 'test-shipresearch.mjs', 'test-shiproster.mjs', 'test-unitstatus.mjs', 'test-shipchoice.mjs', 'test-shipxp.mjs', 'test-shipstats.mjs', 'test-shipcondition.mjs', 'test-aidesign.mjs', 'test-boarding.mjs', 'test-inbound.mjs', 'test-wrecks.mjs', 'test-module-graph.mjs'];
 
 function writePatch() {
   const diff = git('diff', `${UPSTREAM}...HEAD`, '--', ...HOOKED);

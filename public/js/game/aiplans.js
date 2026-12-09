@@ -1,4 +1,5 @@
 import { db, isCategoryList } from '../gamedata.js';
+import { designHull } from './shiphooks.js'; // ship builder: a design counts as its hull
 import { buildCost, isUpgradeType } from './sim.js';
 import { fetchText } from '../vfs.js';
 import { simRandom } from './simrandom.js';
@@ -96,9 +97,9 @@ const adjustKey = (faction, difficulty) => String(faction || '').toUpperCase() +
 function fits(e, spec) {
   const u = lead(e);
   if (!u) return false;
-  if (spec.not && spec.not.length && (spec.not.includes(e.type) || spec.not.includes(u.type))) return false;
+  if (spec.not && spec.not.length && (spec.not.includes(e.type) || spec.not.includes(u.type) || spec.not.includes(designHull(e.type)) || spec.not.includes(designHull(u.type)))) return false;
   if (spec.types) {
-    if (spec.types.includes(e.type) || spec.types.includes(u.type)) return true;
+    if (spec.types.includes(e.type) || spec.types.includes(u.type) || spec.types.includes(designHull(e.type)) || spec.types.includes(designHull(u.type))) return true;
     const is = (e.isTypes ||= new Set(
       [
         ...(e.members || e.fighters || []).map(m => m.type),

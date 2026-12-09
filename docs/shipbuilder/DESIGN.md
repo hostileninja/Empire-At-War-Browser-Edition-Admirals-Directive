@@ -2,7 +2,7 @@
 
 Status (2026-12-04): **playable in single-player galactic conquest.** An "Admiral Directives" button at the top centre of the screen
 opens the designer. Saved designs show up in the construction tab, build, fight, and survive save/load.
-Multiplayer and AI designs are not done yet (see "Not done yet").
+Computer players adapt their designs to what they fight (see "Computer players' designs"). Multiplayer designs are not done yet (see "Not done yet").
 
 ## How it plays
 
@@ -312,6 +312,49 @@ heading. Once an arc is down, hits from that side reach the hull and hardpoints 
   break-through, recharge, sync with outside changes, upgrades, mod override, and a fight (a Mon Calamari cruiser
   astern of an ISD for 20 s: fore 100%, aft 3%, sides 100%).
 
+## Computer players' designs
+
+`aidesign.js`. A computer player keeps a **ledger** of its last 8 battles (tactical and auto-resolved): its ships by hull
+with the dead, the enemy's ship types with the fighters their squadrons and hangars bring (`spawnList`), and each side's
+strength lost. When its lost share of strength is 10% above the enemy's over at least 2 battles, it is **losing**. Then,
+once a day, for the 2 hulls that died most (a hull not changed in the last 6 days):
+
+1. The enemy it met becomes a **threat list**: each enemy type's share of the enemy strength, newer battles weighing more.
+2. A **hill-climb** from the stock loadout takes the single slot swap that raises the score most, until none helps. At
+   most half the open slots change, only slot swaps (no placed mounts), only weapons the faction's buildable hulls
+   carry now (`componentCatalog`), inside the designer's tonnage budget and at most 125% of the stock price.
+3. The **score** is, over the threat list, the share of that enemy × the square root of how fast the design would
+   destroy one of it, against the time stock firepower with perfect aim would need. The square root keeps one enemy
+   type from deciding the design.
+4. The new design must beat the one in use by 8% against the current threat, or nothing changes. It is registered, kept
+   in `player.designs` (so it saves), named for the role it adds, and the old one is retired (kept working, no longer
+   built). At most 3 designs per hull are kept. A line in `player.aiDesign.log` says what changed and why.
+5. `queueAIProduction` builds the variant where the AI's plans asked for the stock hull. The AI's plans count a design as
+   its hull (`ownedCount`, `queuedCount`, `productionSnapshot`, the task force lines in `aiplans.js`, the galactic
+   unit-type mask), so they neither build more of it than they meant to nor leave it out of their fleets.
+
+**No weapon is known by name.** A weapon is measured from the same data the combat sim reads, so a mod's weapons are
+understood when loaded:
+
+| What | From |
+|---|---|
+| Can it fire at this target? | `Fire_Category_Restrictions` (the sim refuses those targets: a proton torpedo is blocked from fighters, bombers, transports) |
+| How many shots land? | `Fire_Inaccuracy_Distance` for the target's category (the first the target has, as the sim picks it), and whether the projectile category scatters at all (`aimsOff`: missiles do not); a target's size class gives its hit radius |
+| What does a hit do? | the game's own `Damage_To_Armor_Mod` table (in `GameConstants.xml`, which mods change): the weapon's damage type against the target's `Armor_Type` for the hull and `Shield_Armor_Type` for the shields; `Projectile_Does_Shield_Damage` and `Projectile_Does_Hitpoint_Damage` (a weapon with no shield damage goes through shields; one with no hull damage, an ion cannon, only wears them down) |
+| How much? | `componentDps`: damage × pulses ÷ recharge |
+| Target's toughness | `Shield_Points`; hull from the hardpoints that keep the ship alive, or `Tactical_Health` |
+
+`weaponRole(hardpoint)` reads the role **back** from those numbers: how a weapon's damage splits over small craft,
+mid-size ships and capitals, against every ship in the loaded data, compared with the average swappable weapon of that
+data. It is `anti-fighter`, `anti-frigate` or `anti-capital` where it beats the average by 12 points, `shield-breaker`
+when it does no hull damage, else `general`. In the base game: the Tartan laser, the Interdictor laser and the
+concussion missile read anti-fighter; turbolasers anti-frigate; proton torpedoes anti-capital; ion cannons shield-breakers.
+The only constants are the hit radii of the engine's own size classes (`HIT_RADIUS`) and the tuning numbers at the top.
+
+The test (`tools/test-aidesign.mjs`) makes up a flak gun, a lance, a damage type and an armor type nothing has heard
+of and checks that their roles, and the search's choice, follow the data, and that changing the damage table changes the
+role. Switch it off for a campaign with `galaxy.aiDesignOff = true` (saved). Not in network games.
+
 ## Tests
 
 - `tools/test-shipdesign.mjs`: slots, stock price/time, swapped-slot geometry, validation, register/unregister.
@@ -330,7 +373,7 @@ heading. Once an arc is down, hits from that side reach the hull and hardpoints 
 
 1. **Multiplayer:** the button is disabled in network games. Designs need to go out as a lockstep command so every
    client registers the same type, and the order of `db.types` iteration should be checked for lockstep safety.
-2. **AI designs:** the AI never designs ships. It does fight player designs.
+2. **AI designs:** v1 is in (see "Computer players' designs"). Still to do: refitting its existing ships, armor and shield levels, hangars, stations, and lockstep so it can run in network games.
 3. **Battle in the worker, end to end:** the hook is in place and the sim is tested headless, but a galactic battle
    with a design hasn't been played through in the browser yet.
 5. **Moving a mount:** for now it's remove and re-place.

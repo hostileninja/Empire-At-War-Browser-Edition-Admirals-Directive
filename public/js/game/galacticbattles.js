@@ -1,5 +1,6 @@
 import { joinNearby } from './inbound.js'; // fleet reinforcements
 import { spreadAutoDamage } from './shipcondition.js'; // ship builder: persistent damage
+import { noteAutoBattle } from './aidesign.js'; // ship builder: computer players learn from the battle
 import { retreatDestination } from './fleetretreat.js';
 import { db } from '../gamedata.js';
 import { autoCombatant, resolveAutoBattle, overrunSide, landBomber } from './galacticautoresolve.js';
@@ -110,7 +111,10 @@ export class GalacticBattles {
         space,
         bombardment: space ? null : landBomber(this.game.galaxy, p, attacker)
       });
-    if (space) spreadAutoDamage(result); // ship builder: survivors come out damaged
+    if (space) {
+      spreadAutoDamage(result); // ship builder: survivors come out damaged
+      noteAutoBattle(this.game.galaxy, p, [attacker, defender], sides, result); // ship builder: computer players learn from it
+    }
     planet[space ? 'lastSpaceConflict' : 'lastGroundConflict'] = this.game.galaxy.time;
     const player = this.game.galaxy.players.find(p => key(p.faction) === key(defender));
     if (player) player[space ? 'lastSpaceDefense' : 'lastGroundDefense'] = this.game.galaxy.time;

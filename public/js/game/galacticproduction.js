@@ -1,4 +1,5 @@
 import { designHull } from './shiphooks.js'; // ship builder
+import { aiDesignFor } from './aidesign.js'; // ship builder: computer players' own designs
 import { db } from '../gamedata.js';
 import { galacticPopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
 import { techFactor } from './planetabilities.js';
@@ -59,7 +60,7 @@ export function ownedTypes(g, owner) {
 
 function ownedCount(g, owner, type) {
   const name = upperName(type),
-    is = t => t === type || upperName(t) === name;
+    is = t => t === type || upperName(t) === name || (!!t && designHull(t) !== t && upperName(designHull(t)) === name); // ship builder: a design counts as its hull
   let n = 0;
   for (const p of g.planets) {
     if (p.owner === owner && is(p.type)) n++;
@@ -76,6 +77,8 @@ export function productionSnapshot(g, owner) {
     add = (m, t) => {
       const n = upperName(t);
       m.set(n, (m.get(n) || 0) + 1);
+      const hull = designHull(t); // ship builder: a design counts as its hull too
+      if (hull !== t) m.set(upperName(hull), (m.get(upperName(hull)) || 0) + 1);
     };
   for (const t of ownedTypes(g, owner)) add(owned, t);
   const jobs = queued(g, owner);
@@ -99,7 +102,8 @@ function queuedCount(g, owner, type) {
   let n = 0;
   for (const p of g.planets)
     for (const q of Object.values(p.production || {}))
-      for (const job of q) if (job.owner === owner && (job.type === type || upperName(job.type) === name)) n++;
+      for (const job of q)
+        if (job.owner === owner && (job.type === type || upperName(job.type) === name || (designHull(job.type) !== job.type && upperName(designHull(job.type)) === name))) n++; // ship builder: a queued design counts as its hull
   return n;
 }
 
@@ -509,6 +513,9 @@ export function aiProductionBlock(g, planet, owner, type, room = null, snap = nu
   return null;
 }
 export function queueAIProduction(g, planet, owner, type, adjustment = null) {
+  // ship builder: a computer player that has made its own variant of this hull builds that
+  const variant = aiDesignFor(g, owner, type);
+  if (variant && !aiProductionBlock(g, planet, owner, variant)) type = variant;
   const why = aiProductionBlock(g, planet, owner, type);
   if (why) return null;
   const p = g.planets[planet],

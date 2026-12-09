@@ -20,6 +20,18 @@ globalThis.fetch = async input => {
 const { db, loadGameData, ObjType, registerRuntimeTypes, unregisterRuntimeTypes } = await import('../public/js/gamedata.js');
 await loadGameData();
 const ld = await import('../public/js/game/landdesign.js');
+const { squadSizes, seat, sequentialSizes } = await import('../public/js/game/landsquads.js');
+assert.deepEqual(sequentialSizes(10, 4), [4, 4, 2]);
+assert.deepEqual(
+  [0, 3, 4, 5, 8].map(p => seat([3, 2, 4], p)),
+  [
+    { gi: 0, i: 0, inGroup: 3 },
+    { gi: 1, i: 0, inGroup: 2 },
+    { gi: 1, i: 1, inGroup: 2 },
+    { gi: 2, i: 0, inGroup: 4 },
+    { gi: 2, i: 3, inGroup: 4 }
+  ]
+);
 const sd = await import('../public/js/game/shipdesign.js');
 const { designHull } = await import('../public/js/game/shiphooks.js');
 const up = s => String(s).toUpperCase();
@@ -48,7 +60,7 @@ for (const base of everyPlatoon) {
   const size = ld.squadSizeOf(roster);
   assert.ok(
     stock.squads.every((s, i) => s.reduce((a, m) => a + m.count, 0) === size || i === stock.squads.length - 1),
-    `${base.name}: only the last squad may be short`
+    `${base.name}: the stock cut is full squads and a short last one`
   );
   const st = ld.landStats(stock);
   assert.ok(st.valid, `${base.name}: ${st.problems.join('; ')}`);
@@ -95,13 +107,7 @@ assert.ok(
 // 3. How many squads: copy the first full squad; the price follows the soldiers' combat power.
 const full = ld.expandSquads(stockDesign).find(s => s.length === size) || ld.expandSquads(stockDesign)[0];
 const more = { ...stockDesign, squads: [...stockDesign.squads, ld.compressSquad(full)] };
-const fixShort = d => {
-  // a short last squad is filled out before another follows it
-  const sq = ld.expandSquads(d);
-  for (let i = 0; i < sq.length - 1; i++) while (sq[i].length < size) sq[i].push(sq[i][0]);
-  return { ...d, squads: sq.map(ld.compressSquad) };
-};
-const plus = ld.landStats(fixShort(more));
+const plus = ld.landStats(more);
 if (stockStats.squads < stockStats.maxSquads) {
   assert.ok(plus.valid, plus.problems.join('; '));
   assert.equal(plus.squads, stockStats.squads + 1);
@@ -110,9 +116,35 @@ if (stockStats.squads < stockStats.maxSquads) {
 const tooMany = { ...stockDesign, squads: Array.from({ length: stockStats.maxSquads + 1 }, () => ld.compressSquad(full)) };
 assert.ok(!ld.landStats(tooMany).valid, 'a platoon cannot have more squads than the cap');
 assert.ok(!ld.landStats({ ...stockDesign, squads: [] }).valid, 'a platoon needs a squad');
-if (stockStats.squads >= 2) {
-  const gap = { ...stockDesign, squads: [ld.compressSquad(full.slice(0, Math.max(1, size - 1))), ...stockDesign.squads.slice(1)] };
-  if (size > 1) assert.ok(!ld.landStats(gap).valid, 'only the last squad may be short');
+// any squad may be short, from one soldier up to the squad size, and the engine is told the sizes when they are not its own cut
+assert.ok(!ld.landStats({ ...stockDesign, squads: [[]] }).valid, 'an empty squad is refused');
+assert.ok(
+  !ld.landStats({ ...stockDesign, squads: [ld.compressSquad([...full, full[0]])] }).valid,
+  'a squad cannot be bigger than the platoon’s squad size'
+);
+assert.deepEqual(ld.landStats(stockDesign).sizes, stockStats.sizes);
+if (stockStats.squads >= 2 && size > 1) {
+  const short = { ...stockDesign, id: 'T9', squads: [ld.compressSquad(full.slice(0, size - 1)), ...stockDesign.squads.slice(1)] };
+  const ss = ld.landStats(short);
+  assert.ok(ss.valid, ss.problems.join('; '));
+  assert.equal(ss.sizes[0], size - 1, 'the first squad is one short');
+  assert.ok(ss.cost < stockStats.cost && ss.count === stockStats.count - (stockStats.sizes[0] - (size - 1)), 'fewer soldiers cost less');
+  const t9 = sd.registerDesign(short),
+    rosterOf9 = ld.rosterOf(t9).roster;
+  assert.deepEqual(rosterOf9.list('Squad_Sizes').map(Number), ss.sizes, 'the roster lists the squad sizes');
+  assert.deepEqual(squadSizes(rosterOf9, ss.count), ss.sizes, 'and the battle reads them');
+  assert.deepEqual(
+    [...Array(ss.count).keys()].map(p => seat(ss.sizes, p).gi).filter((g, i, a) => a.indexOf(g) === i).length,
+    ss.sizes.length,
+    'every squad gets soldiers'
+  );
+  sd.unregisterDesign(short);
+}
+// the stock cut needs no list
+{
+  const t8 = sd.registerDesign({ ...stockDesign, id: 'T8' });
+  assert.equal(ld.rosterOf(t8).roster.list('Squad_Sizes').length, 0, 'a stock-shaped design lists no squad sizes');
+  sd.unregisterDesign({ ...stockDesign, id: 'T8' });
 }
 assert.ok(!ld.landStats({ ...stockDesign, squads: [[{ unit: 'No_Such_Soldier', count: size }]] }).valid, 'unknown soldiers are refused');
 const foreign = [...db.types.values()].find(
@@ -197,6 +229,23 @@ search: for (const campaign of [...data.campaigns.values()].slice(0, 80)) {
       const avail = availableUnits(g, planet.index, p0.faction, 'ground'),
         stockPlatoon = plats.find(b => avail.includes(b));
       if (!stockPlatoon) continue;
+      // the window offers what this player's planets can train now: nothing locked, no barracks missing
+      ld.setPlatoonGate(null);
+      const ungated = ld.designablePlatoons(p0);
+      ld.setPlatoonGate(ld.buildableNowGate(g, p0.faction, availableUnits));
+      const now = ld.designablePlatoons(p0);
+      assert.ok(now.includes(stockPlatoon) && now.every(t => ungated.includes(t)), 'the gate only narrows the list');
+      const trains = t => g.planets.some(q => q.owner === p0.faction && availableUnits(g, q.index, p0.faction, 'ground').includes(t));
+      assert.ok(now.every(trains), 'every platoon offered can be trained at one of the player’s planets');
+      assert.ok(
+        ungated.filter(t => !now.includes(t)).every(t => !trains(t)),
+        'every platoon left out cannot be trained anywhere yet'
+      );
+      p0.lockedTypes = [...(p0.lockedTypes || []), stockPlatoon.name]; // what a story script's Lock_Unit does
+      ld.setPlatoonGate(ld.buildableNowGate(g, p0.faction, availableUnits));
+      assert.ok(!ld.designablePlatoons(p0).includes(stockPlatoon), 'a locked platoon is not offered');
+      p0.lockedTypes.pop();
+      ld.setPlatoonGate(null);
       const galaxyDesign = { ...ld.stockDesign(stockPlatoon, p0.faction), id: 'T3', name: 'Galaxy Platoon' };
       sd.registerDesign(galaxyDesign); // a new galaxy starts with no designs; a loaded save registers the player's list
       const type = db.type(sd.designTypeName(galaxyDesign));

@@ -1,3 +1,4 @@
+import { squadSizes, seat } from './landsquads.js'; // ship builder: a platoon design's squads of different sizes
 import * as THREE from 'three';
 import { topUpLandCredits, battlePopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
 import { unitTeamColor } from './teamcolor.js';
@@ -4352,9 +4353,10 @@ export class LandWorld {
     const pack = kinds.filter((k, n) => !lone[n]).length,
       alone = kinds.length - pack;
     const solo = !!this.shooter && !saved && kinds.length > 1;
+    const sizes = saved || solo ? null : squadSizes(type, pack); // ship builder: a design lists its squads' sizes
     const max = saved ? 0 : solo ? 1 : type.num('Max_Squad_Size', 0),
       per = max > 0 ? max : Math.max(1, pack),
-      packs = pack ? Math.ceil(pack / per) : 0,
+      packs = sizes ? sizes.length : pack ? Math.ceil(pack / per) : 0,
       groups = Math.max(1, packs + alone);
     const company = ++COMPANY_ID,
       squads = Array.from({ length: groups }, () => new LandSquad(this, type, side, { company, forming: true }));
@@ -4364,7 +4366,9 @@ export class LandWorld {
       slots.push(
         lone[n]
           ? { gi: packs + a++, i: 0, inGroup: 1 }
-          : { gi: Math.floor(p / per), i: p % per, inGroup: Math.min(per, pack - Math.floor(p++ / per) * per) }
+          : sizes
+            ? seat(sizes, p++)
+            : { gi: Math.floor(p / per), i: p % per, inGroup: Math.min(per, pack - Math.floor(p++ / per) * per) }
       );
     // How many members each squad gets once its models load, for scripts that count a squad right after spawning it.
     for (const s of slots) squads[s.gi].expected = (squads[s.gi].expected || 0) + 1;

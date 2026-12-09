@@ -274,17 +274,28 @@ squad. It goes through the shared design registry (`registerDesign`, saves, reti
   infantry family: rifle, carbine, grenadier, rocketeer, officer ...). Soldiers identical in everything the data shows
   (model, health, armor, shields, speed, weapons, abilities) are one entry: the platoon's own version, else the one the game
   values highest; the card says which platoons field it.
-- **Squads:** 1 to 1.5 × the stock platoon's (`SQUAD_CAP`). Every squad has the platoon's squad size except the last, which may
-  be short (the battle cuts the list by that size).
+- **Squads:** 1 to 1.5 × the stock platoon's (`SQUAD_CAP`). Each squad has 1 to the platoon's squad size soldiers: a −/+ pair
+  beside each squad's count adds or removes one, an empty slot shows as a dashed +, and any slot can be dragged onto another to
+  swap them. The battle normally cuts the soldier list into equal squads (only the last short), so a design with a short squad
+  anywhere else also lists its sizes (`Squad_Sizes` on the roster, read by `landsquads.js` through a small hook in `land.js`).
+  A design shaped like the engine's own cut lists nothing.
 - **Price, build time, population:** the stock platoon's, scaled by the soldiers' combat power (`AI_Combat_Power`) against
   the stock platoon's; population by soldier count, rounded up, never below stock. A stock design costs exactly the stock price.
 - **Weapons as words:** range, damage per second when the shot itself carries damage, otherwise shot kind and cooldown (grenades,
   launchers and missiles work through their effect), and what the weapon cannot hit, all from the data.
 
-**The window:** platoons on the left (the faction's, by the same research rules as ship hulls), the soldiers in 3D in the
+**Which platoons:** only those the player's planets can train **now**: `buildableNowGate` takes the union of the planets' ground build
+  menus, so the game's own rules apply (the barracks standing on the planet, tech level, and the lock lists a mod's story scripts
+  fill as the campaign runs: AotCW locks its Phase 2 platoons behind tech buildings that way). Nothing about a mod is hard-coded.
+  With no planet of the faction yet it falls back to "could ever build". A saved design stays valid whatever is researched later.
+
+**The window:** platoons on the left (the ones above), the soldiers in 3D in the
 middle (their hardpoint models on their bones, idle animation, the formation a land battle makes; click a soldier to select
 its slot; "This squad" or "Whole platoon"), the squads as a strip of slots under the view, and on the right the price, the
-soldier cards and fill-squad / fill-every-squad. `public/landdesign-dev.html` opens the tab without a campaign.
+soldier cards and fill-squad / fill-every-squad. The camera stays where the player put it when soldiers are swapped, added or
+removed; it reframes only for a new platoon, the squad/platoon switch, or a squad added or removed in the platoon view.
+`public/landdesign-dev.html` opens the tab on a real campaign's galaxy (`campaign=`), but the mod's story scripts do not run
+there, so `lock=Type1,Type2` stands in for their locks; use a real campaign to see the true list.
 
 **Tests:** `tools/test-landdesign.mjs` (any data: every designable platoon's stock design equals the stock platoon, the squad
 rules, price, registry, saves, the galaxy build tab, and a made-up modded weapon and soldier) and

@@ -738,6 +738,38 @@ index 7f730b6..1457791 100644
        if (full(t)) {
          // The slot's Disabled_Texture_Name is drawn over the icon, as the original does.
          const slot = `r_${String(r).padStart(2, '0')}${String(c).padStart(2, '0')}`;
+diff --git a/public/js/game/land.js b/public/js/game/land.js
+index 7cc0e49..d032acd 100644
+--- a/public/js/game/land.js
++++ b/public/js/game/land.js
+@@ -1,3 +1,4 @@
++import { squadSizes, seat } from './landsquads.js'; // ship builder: a platoon design's squads of different sizes
+ import * as THREE from 'three';
+ import { topUpLandCredits, battlePopulationLifted, UNLIMITED_POPULATION } from './cheats.js';
+ import { unitTeamColor } from './teamcolor.js';
+@@ -4352,9 +4353,10 @@ export class LandWorld {
+     const pack = kinds.filter((k, n) => !lone[n]).length,
+       alone = kinds.length - pack;
+     const solo = !!this.shooter && !saved && kinds.length > 1;
++    const sizes = saved || solo ? null : squadSizes(type, pack); // ship builder: a design lists its squads' sizes
+     const max = saved ? 0 : solo ? 1 : type.num('Max_Squad_Size', 0),
+       per = max > 0 ? max : Math.max(1, pack),
+-      packs = pack ? Math.ceil(pack / per) : 0,
++      packs = sizes ? sizes.length : pack ? Math.ceil(pack / per) : 0,
+       groups = Math.max(1, packs + alone);
+     const company = ++COMPANY_ID,
+       squads = Array.from({ length: groups }, () => new LandSquad(this, type, side, { company, forming: true }));
+@@ -4364,7 +4366,9 @@ export class LandWorld {
+       slots.push(
+         lone[n]
+           ? { gi: packs + a++, i: 0, inGroup: 1 }
+-          : { gi: Math.floor(p / per), i: p % per, inGroup: Math.min(per, pack - Math.floor(p++ / per) * per) }
++          : sizes
++            ? seat(sizes, p++)
++            : { gi: Math.floor(p / per), i: p % per, inGroup: Math.min(per, pack - Math.floor(p++ / per) * per) }
+       );
+     // How many members each squad gets once its models load, for scripts that count a squad right after spawning it.
+     for (const s of slots) squads[s.gi].expected = (squads[s.gi].expected || 0) + 1;
 diff --git a/public/js/game/pathcore.js b/public/js/game/pathcore.js
 index 75f1157..2e3d1b5 100644
 --- a/public/js/game/pathcore.js

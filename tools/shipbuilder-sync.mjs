@@ -37,6 +37,7 @@ const HOOKED = [
   'public/js/game/galacticautoresolve.js',
   'public/js/game/galacticbattles.js',
   'public/js/game/aiplans.js',
+  'public/js/game/land.js',
   'public/js/game/galacticai.js',
   'public/js/game/planetoverview.js',
   'public/js/game/spacecampaignworker.js',

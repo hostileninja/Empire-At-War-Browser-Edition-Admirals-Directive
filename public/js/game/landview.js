@@ -145,7 +145,7 @@ export class LandView {
 
   // Stand the soldiers in formation. `squads` is a list of squads, each a list of soldier types (null leaves a gap).
   // Resolves when every model is in (a model that fails to load leaves a marker so the slot can still be picked).
-  async show(squads, { cols = COLS } = {}) {
+  async show(squads, { cols = COLS, reframe = true } = {}) {
     this.clear();
     const token = this.token;
     const jobs = [];
@@ -169,7 +169,7 @@ export class LandView {
     const radius = Math.max(50, reach + 20, width / 2 + 45);
     this.floor.scale.set(radius, radius, 1);
     this.floor.position.set(-10, 0, -0.5);
-    this.frameAll(width, reach);
+    if (reframe) this.frameAll(width, reach); // swapping a soldier leaves the camera where the player put it
     await Promise.all(jobs);
     return token === this.token;
   }

@@ -1,7 +1,8 @@
 <!doctype html>
 <!-- Land designer dev page: opens the Design Bureau's Ground units tab on its own, without starting a campaign.
      node server.mjs --mod "<AotCW workshop folder>", then
-     http://localhost:8377/landdesign-dev.html?faction=Empire&platoon=Rep_Clonetrooper_Ph2_Platoon&scope=platoon -->
+     http://localhost:8377/landdesign-dev.html?faction=Empire&platoon=Rep_Clonetrooper_Ph1_Platoon&scope=platoon
+     Optional: campaign=<campaign name>, lock=<comma list of types, as a story script would lock them> -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -23,34 +24,49 @@
     <div id="status">Loading game data…</div>
     <script type="module">
       import { loadGameData, db } from './js/gamedata.js';
+      import { startingGalaxy, loadCampaignData } from './js/game/galaxy.js';
       import { ShipBuilderPanel } from './js/game/shipbuilderpanel.js';
       const status = document.getElementById('status');
       const q = new URLSearchParams(location.search);
       const faction = q.get('faction') || 'Empire';
       try {
         await loadGameData(t => (status.textContent = t));
-        const tech = Math.max(0, Math.min(5, +(q.get('tech') ?? 5)));
-        const unlockedTypes = [...db.types.values()]
-          .filter(t => t.bool('Build_Initially_Locked') && t.num('Tech_Level', 0) <= tech)
-          .filter(t => t.list('Affiliation').some(a => a.toUpperCase() === faction.toUpperCase()))
-          .map(t => t.name);
-        const player = { faction, tech, maxTech: 5, unlockedTypes, lockedTypes: [], disabledTypes: [], designs: [], credits: 20000 };
-        const game = {
-          me: faction,
-          galaxy: { players: [player], fleets: [], planets: [] },
-          ui: null,
-          net: null,
-          factionColor: () => [0.25, 0.55, 1]
-        };
+        // A real campaign's galaxy: the planets, the barracks standing on them, the tech level. The platoon list is what
+        // this faction's planets can train. A mod's story scripts (which lock units as the campaign runs) do not run
+        // here, so ?lock=Type1,Type2 stands in for them.
+        const data = await loadCampaignData();
+        const want = q.get('campaign');
+        let galaxy = null,
+          player = null,
+          campaign = null;
+        for (const c of [...data.campaigns.values()].filter(c => !want || c.name.toLowerCase() === want.toLowerCase())) {
+          let g;
+          try {
+            g = startingGalaxy(data, c);
+          } catch {
+            continue;
+          }
+          const p = g.players.find(x => x.faction.toUpperCase() === faction.toUpperCase());
+          if (p && g.planets.some(pl => pl.owner === p.faction)) {
+            galaxy = g;
+            player = p;
+            campaign = c;
+            break;
+          }
+        }
+        if (!player) throw new Error('no campaign with planets for ' + faction);
+        player.credits = 20000;
+        if (q.get('lock')) player.lockedTypes = [...(player.lockedTypes || []), ...q.get('lock').split(',')];
+        const game = { me: player.faction, galaxy, ui: null, net: null, factionColor: () => [0.25, 0.55, 1] };
         const panel = new ShipBuilderPanel(game);
         globalThis.shipBuilder = panel;
         panel.show();
         panel.showTab('land');
         globalThis.landDesigner = panel.land;
-        const want = q.get('platoon') && db.type(q.get('platoon'));
-        if (want) panel.land.startDesign(want);
+        const pick = q.get('platoon') && db.type(q.get('platoon'));
+        if (pick) panel.land.startDesign(pick);
         if (q.get('scope')) panel.land.setScope(q.get('scope'));
-        status.textContent = `Land designer dev page (${faction}).`;
+        status.textContent = `Land designer dev page: ${player.faction} in ${campaign.name}.`;
       } catch (e) {
         status.textContent = 'Failed: ' + (e.stack || e);
         throw e;

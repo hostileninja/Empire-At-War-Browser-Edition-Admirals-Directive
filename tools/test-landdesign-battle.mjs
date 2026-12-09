@@ -126,6 +126,8 @@ const names = ld.expandSquads(stock);
 const other = ld.loadoutsFor(base, mine).find(l => up(l.unit) !== up(names[0][0]));
 const squads = names.slice(0, names.length > 2 ? names.length - 1 : names.length);
 if (other) squads[0] = [other.unit, ...squads[0].slice(1)];
+// and a short squad first, so the platoon is not the engine's own cut (full squads, the last one short)
+if (squads[0].length > 1) squads[0] = squads[0].slice(0, -1);
 const design = { kind: 'land', id: 'LB', owner, base: base.name, name: 'Battle Platoon', squads: squads.map(ld.compressSquad) };
 const st = ld.landStats(design);
 assert.ok(st.valid, st.problems.join('; '));
@@ -198,7 +200,11 @@ for (const [id, squadsOf] of companies) {
   const troops = squadsOf.flatMap(q => q.members);
   assert.equal(troops.length, want, `company ${id}: ${want} soldiers arrived (${troops.length})`);
   assert.deepEqual(tally(troops.map(u => u.type.name)), tally(st.names), `company ${id}: each soldier is the type its slot names`);
-  assert.equal(squadsOf.length, st.squads, `company ${id}: in ${st.squads} squads (${squadsOf.map(q => q.members.length)})`);
+  assert.deepEqual(
+    squadsOf.map(q => q.members.length),
+    st.sizes,
+    `company ${id}: in squads of exactly the designed sizes`
+  );
   assert.ok(
     squadsOf.every(q => q.members.length <= size),
     `company ${id}: no squad larger than ${size}`

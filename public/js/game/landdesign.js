@@ -14,6 +14,7 @@
 //
 // Design: { kind: 'land', id, owner, base: platoon type, name, squads: [[{ unit, count }, ...], ...] }
 import { db, ObjType } from '../gamedata.js';
+import { sequentialSizes } from './landsquads.js';
 
 const up = s =>
   String(s || '')
@@ -227,11 +228,22 @@ const has = (list, t) => (list || []).some(n => up(n) === up(t.name));
 const ofFaction = (t, f) => t.list('Affiliation').some(a => up(a) === up(f));
 
 let gate = null;
-// The campaign's own build rules, set by the designer window while it is open: whether the faction could ever build a
-// platoon (its barracks). Unset (tests) it checks nothing more.
+// The campaign's own build rules, set by the designer window while it is open: whether the player can build a platoon
+// now (see buildableNowGate). Unset (tests) it checks nothing more.
 export const setPlatoonGate = fn => {
   gate = typeof fn === 'function' ? fn : null;
 };
+// Platoons a faction can train right now: the ones its planets' ground build menus list, which applies the game's own
+// rules (the barracks standing on the planet, tech level, story and research locks). `availableUnits` is the production
+// module's, passed in so this file stays free of it. A galaxy with no planet of the faction's yet falls back to
+// `fallback` (the static check of whether it could ever build one).
+export function buildableNowGate(g, faction, availableUnits, fallback = null) {
+  const own = (g?.planets || []).filter(p => up(p.owner) === up(faction));
+  if (!own.length) return fallback;
+  const can = new Set();
+  for (const p of own) for (const t of availableUnits(g, p.index, faction, 'ground')) can.add(t);
+  return t => can.has(t);
+}
 
 let designable = null;
 const designableAll = () => {
@@ -353,10 +365,7 @@ export function landStats(design) {
   squads.forEach((s, i) => {
     const list = flat([s]);
     if (!list.length) problems.push(`Squad ${i + 1} is empty`);
-    // the battle cuts the soldier list into squads of this size, so only the last squad may be short
     else if (list.length > size) problems.push(`Squad ${i + 1} has ${list.length} soldiers, at most ${size}`);
-    else if (list.length < size && i < squads.length - 1)
-      problems.push(`Squad ${i + 1} must have ${size} soldiers (only the last squad may be short)`);
     for (const m of s) {
       const t = db.type(m.unit);
       if (!t || !isSoldier(t)) problems.push(`${m.unit}: not a soldier`);
@@ -384,6 +393,8 @@ export function landStats(design) {
     count: names.length,
     stockCount: stock.length,
     names,
+    // soldiers in each squad, in order
+    sizes: squads.map(sq => flat([sq]).length),
     power,
     stockPower,
     ratio,
@@ -436,13 +447,21 @@ export function buildLandTypes(design) {
       setProp(spawner, 'AI_Combat_Power', Math.max(1, Math.round(s.spawner.num('AI_Combat_Power', 0) * s.ratio)));
     setProp(roster, 'Company_Units', s.names);
     setProp(roster, 'Max_Squad_Size', s.size);
+    sizesOf(roster, s);
     if (design.owner) setProp(spawner, 'Affiliation', design.owner);
   } else {
     setProp(company, 'Company_Units', s.names);
     setProp(company, 'Max_Squad_Size', s.size);
+    sizesOf(company, s);
     if (s.base.num('AI_Combat_Power', 0) > 0) setProp(company, 'AI_Combat_Power', combined);
   }
   return { type: company, types, text: { [text]: design.name || name }, stats: s };
+}
+
+// A design whose squads are not the battle's default cut (full squads, the last one the rest) lists its squads' sizes; the
+// land battle reads them (landsquads.js).
+function sizesOf(type, s) {
+  if (s.sizes.join() !== sequentialSizes(s.count, s.size).join()) setProp(type, 'Squad_Sizes', s.sizes);
 }
 
 // Names a land design registers (for unregistering).

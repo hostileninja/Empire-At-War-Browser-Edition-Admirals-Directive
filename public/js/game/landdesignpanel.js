@@ -4,7 +4,7 @@
 import { db } from '../gamedata.js';
 import * as sd from './shipdesign.js';
 import * as ld from './landdesign.js';
-import { buildableByFaction } from './galacticproduction.js';
+import { buildableByFaction, availableUnits } from './galacticproduction.js';
 import { LandView } from './landview.js';
 
 const up = s => String(s || '').toUpperCase();
@@ -30,8 +30,13 @@ function addStyles() {
 .ld-squads{display:grid;gap:4px}
 .ld-squad{display:flex;align-items:stretch;gap:6px;border:1px solid var(--line,#2b4a66);padding:3px 5px;background:rgba(255,255,255,.025)}
 .ld-squad.sel{border-color:var(--accent,#4fb3ff)}
-.ld-squad header{display:flex;flex-direction:column;justify-content:center;gap:2px;width:84px;flex:0 0 84px}.ld-squad header b{font-weight:normal}
+.ld-squad header{display:flex;flex-direction:column;justify-content:center;gap:3px;width:118px;flex:0 0 118px}.ld-squad header b{font-weight:normal}
 .ld-squad header div{display:flex;gap:3px}.ld-squad header button{padding:0 6px;flex:1}
+.ld-count{align-items:center}.ld-count span{flex:1;text-align:center;font-size:13px}
+.ld-squad .ld-count button{flex:0 0 26px;height:24px;padding:0;font-size:17px;font-weight:bold;line-height:1;border-color:var(--accent,#4fb3ff)}
+.ld-slot.add{border:1px dashed var(--accent,#4fb3ff)!important;color:var(--accent,#4fb3ff);font-size:16px;opacity:.8}
+.ld-slot.drop{outline:2px dashed var(--gold,#ffd76a)}
+.ld-note{font-size:11px;color:var(--dim,#7f95ab);margin-bottom:5px}
 .ld-slots{flex:1;display:grid;grid-template-columns:repeat(var(--n,10),minmax(0,1fr));gap:3px}
 .ld-slot{padding:2px 1px!important;font-size:10px;line-height:1.1;min-height:32px;overflow:hidden;text-align:center;border-left:4px solid var(--c,#4fb3ff)!important}
 .ld-card{border-left:4px solid var(--c,#4fb3ff)!important}
@@ -67,7 +72,7 @@ export class LandDesignPanel {
     addStyles();
     this.root = el;
     el.innerHTML = `
-      <aside class="sb-left"><h3>Platoons</h3><ul class="sb-list" data-ld-platoons></ul><h3>Your platoon designs</h3><ul class="sb-list" data-ld-designs></ul></aside>
+      <aside class="sb-left"><h3 title="The platoons your planets can train right now">Platoons you can train</h3><ul class="sb-list" data-ld-platoons></ul><h3>Your platoon designs</h3><ul class="sb-list" data-ld-designs></ul></aside>
       <main class="ld-main">
         <div class="ld-view">
           <canvas tabindex="0" aria-label="Soldiers: click one to choose what it carries"></canvas>
@@ -75,7 +80,7 @@ export class LandDesignPanel {
           <div class="sb-loading" data-ld-loading>Loading soldiers…</div>
           <div class="sb-hint">Click a soldier (or a slot) to choose what it carries · drag to orbit, right-drag to pan, wheel to zoom</div>
         </div>
-        <div class="ld-strip"><div class="ld-squads" data-ld-squads></div><div class="sb-row"><button data-ld="add-squad">Add a squad</button></div></div>
+        <div class="ld-strip"><div class="ld-note">− and + change how many soldiers a squad has · click a slot, then pick a soldier on the right · drag one slot onto another to swap them</div><div class="ld-squads" data-ld-squads></div><div class="sb-row"><button data-ld="add-squad">Add a squad</button></div></div>
       </main>
       <aside class="sb-right">
         <h3>Platoon</h3>
@@ -113,13 +118,14 @@ export class LandDesignPanel {
   // ---------- opening and closing ----------
   show() {
     const player = this.player;
-    ld.setPlatoonGate(t => buildableByFaction(t, player.faction));
+    // only what the player's planets can train now: the barracks standing there, tech level, story and research locks
+    ld.setPlatoonGate(ld.buildableNowGate(this.host.galaxy, player.faction, availableUnits, t => buildableByFaction(t, player.faction)));
     this.platoons = ld.designablePlatoons(player);
     this.ensureView();
     this.renderLeft();
     if (!this.design) {
       if (this.platoons.length) this.startDesign(this.platoons[0]);
-      else this.say('Nothing you can build yet can be designed.');
+      else this.say('None of your planets can train a platoon yet. Build the barracks, or finish the research, that unlocks one.');
     } else this.refresh();
   }
   hide(lose = false) {
@@ -163,6 +169,7 @@ export class LandDesignPanel {
     this.extra = new Map();
     this.stockStats = ld.landStats(ld.stockDesign(base, this.player.faction));
     this.selected = { squad: 0, index: 0 };
+    this.reframe = true;
     this.el.name.value = this.design.name;
     this.say(from ? 'Editing a copy. Saved designs never change, so platoons already built stay as they are.' : '');
     this.renderLeft();
@@ -243,9 +250,7 @@ export class LandDesignPanel {
     const squad = this.squads[si];
     if (!squad) return;
     if (unit === null) {
-      // only the last squad may be short: a slot can be cleared there, and gaps close up
-      if (si !== this.squads.length - 1 || squad.length <= 1)
-        return this.say('Only the last squad can have fewer soldiers than a full one.');
+      if (squad.length <= 1) return this.say('A squad needs at least one soldier; remove the squad instead.');
       squad.splice(i, 1);
       this.selected = { squad: si, index: Math.min(i, squad.length - 1) };
     } else {
@@ -263,29 +268,54 @@ export class LandDesignPanel {
     this.squads = this.squads.map(s => s.map(() => unit));
     this.refresh();
   }
+  // A soldier more or less in one squad. A new soldier starts as a copy of the selected one (or the squad's last); pick what
+  // it carries from the list, or drag it to another slot.
+  addMember(si) {
+    const squad = this.squads[si];
+    if (!squad) return;
+    if (squad.length >= this.size) return this.say(`Squad ${si + 1} is full: ${this.size} is the most a squad of this platoon has.`);
+    squad.push(this.selected.squad === si ? squad[this.selected.index] : squad.at(-1));
+    this.selected = { squad: si, index: squad.length - 1 };
+    this.say(`Added a soldier to squad ${si + 1}. Pick what it carries from the list on the right, or drag it onto another slot to swap.`);
+    this.refresh();
+  }
+  removeMember(si) {
+    const squad = this.squads[si];
+    if (!squad) return;
+    if (squad.length <= 1) return this.say('A squad needs at least one soldier; remove the squad instead.');
+    const at = this.selected.squad === si ? this.selected.index : squad.length - 1;
+    squad.splice(at, 1);
+    this.selected = { squad: si, index: Math.min(at, squad.length - 1) };
+    this.refresh();
+  }
+  // Two slots trade soldiers, in the same squad or across squads.
+  swapSlots(a, b) {
+    if (a.squad === b.squad && a.index === b.index) return;
+    const x = this.squads[a.squad][a.index];
+    this.squads[a.squad][a.index] = this.squads[b.squad][b.index];
+    this.squads[b.squad][b.index] = x;
+    this.selected = { squad: b.squad, index: b.index };
+    this.refresh();
+  }
   addSquad() {
     if (this.squads.length >= (this.stats?.maxSquads || 1)) return this.say(`At most ${this.stats.maxSquads} squads in this platoon.`);
-    const full = this.squads.find(s => s.length === this.size) || this.squads[0];
-    // a copy of the last full squad; a short last squad is filled out first
-    const last = this.squads.at(-1);
-    while (last.length < this.size) last.push(full[last.length] ?? full[0]);
-    this.squads.push(full.slice());
+    this.squads.push(this.squads.at(-1).slice());
     this.selected = { squad: this.squads.length - 1, index: 0 };
+    this.reframe = this.scope === 'platoon';
     this.refresh();
   }
   removeSquad(si) {
     if (this.squads.length <= 1) return;
     this.squads.splice(si, 1);
     this.selected = { squad: Math.min(si, this.squads.length - 1), index: 0 };
+    this.reframe = this.scope === 'platoon';
     this.refresh();
   }
   duplicateSquad(si) {
     if (this.squads.length >= (this.stats?.maxSquads || 1)) return this.say(`At most ${this.stats.maxSquads} squads in this platoon.`);
-    if (this.squads[si].length < this.size && si < this.squads.length - 1) return;
     this.squads.splice(si + 1, 0, this.squads[si].slice());
-    // a duplicate of a short last squad would leave a short squad in the middle: fill the original out
-    if (this.squads[si].length < this.size) while (this.squads[si].length < this.size) this.squads[si].push(this.squads[si][0]);
     this.selected = { squad: si + 1, index: 0 };
+    this.reframe = this.scope === 'platoon';
     this.refresh();
   }
   reset() {
@@ -293,10 +323,12 @@ export class LandDesignPanel {
     this.design.squads = ld.stockSquads(this.base);
     this.squads = ld.expandSquads(this.design);
     this.selected = { squad: 0, index: 0 };
+    this.reframe = true;
     this.refresh();
   }
   setScope(scope) {
     this.scope = scope;
+    this.reframe = true;
     this.root.querySelector('[data-ld=scope-squad]').classList.toggle('sel', scope === 'squad');
     this.root.querySelector('[data-ld=scope-platoon]').classList.toggle('sel', scope === 'platoon');
     this.paint();
@@ -352,7 +384,7 @@ export class LandDesignPanel {
     this.el.stats.innerHTML = s.base
       ? `
       <dt>Squads</dt><dd>${s.squads} of ${s.maxSquads}${delta(s.squads, stock.squads)}</dd>
-      <dt>Soldiers</dt><dd>${s.count} (${s.size} a squad)${delta(s.count, stock.count)}</dd>
+      <dt>Soldiers</dt><dd>${s.count} (up to ${s.size} a squad)${delta(s.count, stock.count)}</dd>
       <dt>Price</dt><dd>${s.cost} credits${delta(s.cost, stock.cost)}</dd>
       <dt>Build time</dt><dd>${s.time} s${delta(s.time, stock.time)}</dd>
       <dt>Population</dt><dd>${s.pop}${delta(s.pop, stock.pop)}</dd>`
@@ -372,8 +404,8 @@ export class LandDesignPanel {
     this.squads.forEach((squad, si) => {
       const box = document.createElement('div');
       box.className = 'ld-squad' + (si === this.selected.squad ? ' sel' : '');
-      const full = squad.length === this.size;
-      box.innerHTML = `<header><b>Squad ${si + 1} <small style="color:var(--dim)">${squad.length}${full ? '' : '/' + this.size}</small></b>
+      box.innerHTML = `<header><b>Squad ${si + 1}</b>
+        <div class="ld-count"><button data-a="less" title="Remove a soldier from this squad" aria-label="Remove a soldier from squad ${si + 1}" ${squad.length <= 1 ? 'disabled' : ''}>−</button><span title="soldiers in this squad, of the most a squad has">${squad.length}/${this.size}</span><button data-a="more" title="Add a soldier to this squad" aria-label="Add a soldier to squad ${si + 1}" ${squad.length >= this.size ? 'disabled' : ''}>+</button></div>
         <div><button data-a="dup" title="Duplicate this squad">⧉</button><button data-a="del" title="Remove this squad" ${this.squads.length <= 1 ? 'disabled' : ''}>✕</button></div></header>
         <div class="ld-slots"></div>`;
       const grid = box.querySelector('.ld-slots');
@@ -385,7 +417,25 @@ export class LandDesignPanel {
         const li = this.info(unit);
         b.textContent = li ? (li.main?.label || li.label) + (li.extras.length ? ' +' + li.extras[0].label.split(' ')[0] : '') : unit;
         b.style.setProperty('--c', this.colour(unit));
-        b.title = (this.info(unit)?.label || unit) + ' (right-click: remove from the last squad)';
+        b.title = (this.info(unit)?.label || unit) + ' (drag onto another slot to swap · right-click to remove)';
+        b.draggable = true;
+        b.ondragstart = e => {
+          e.dataTransfer.setData('text/x-ld-slot', JSON.stringify({ squad: si, index: i }));
+          e.dataTransfer.effectAllowed = 'move';
+        };
+        b.ondragover = e => {
+          if (!e.dataTransfer.types.includes('text/x-ld-slot')) return;
+          e.preventDefault();
+          b.classList.add('drop');
+        };
+        b.ondragleave = () => b.classList.remove('drop');
+        b.ondrop = e => {
+          b.classList.remove('drop');
+          const from = e.dataTransfer.getData('text/x-ld-slot');
+          if (!from) return;
+          e.preventDefault();
+          this.swapSlots(JSON.parse(from), { squad: si, index: i });
+        };
         b.onclick = () => {
           this.selected = { squad: si, index: i };
           this.renderRight();
@@ -397,6 +447,17 @@ export class LandDesignPanel {
         };
         grid.append(b);
       });
+      // the room a short squad has left, as slots that add a soldier
+      for (let k = squad.length; k < this.size; k++) {
+        const add = document.createElement('button');
+        add.className = 'ld-slot add';
+        add.textContent = '+';
+        add.title = 'Add a soldier to this squad';
+        add.onclick = () => this.addMember(si);
+        grid.append(add);
+      }
+      box.querySelector('[data-a=less]').onclick = () => this.removeMember(si);
+      box.querySelector('[data-a=more]').onclick = () => this.addMember(si);
       box.querySelector('[data-a=dup]').onclick = () => this.duplicateSquad(si);
       box.querySelector('[data-a=del]').onclick = () => this.removeSquad(si);
       box.querySelector('header').onclick = e => {
@@ -455,7 +516,9 @@ export class LandDesignPanel {
     if (key !== this.paintKey) {
       this.paintKey = key;
       this.el.loading.hidden = false;
-      await this.view.show(types);
+      const reframe = this.reframe !== false;
+      this.reframe = false;
+      await this.view.show(types, { reframe });
       this.el.loading.hidden = true;
     }
     this.mark();

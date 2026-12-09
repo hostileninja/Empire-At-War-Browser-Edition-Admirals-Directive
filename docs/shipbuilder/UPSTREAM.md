@@ -34,6 +34,8 @@ Almost everything is in **new files** that upstream never touches:
 | `public/js/game/shipdesign.js` | Designs → game types: slots, mounts, hangars, systems, abilities, stations, registry |
 | `public/js/game/shiprefit.js` | Refits |
 | `public/js/game/aidesign.js` | Computer players adapt their designs to what they fight: weapon roles measured from the game data, the battle ledger, the search (hooks: `galacticproduction.js`, `galactic.js`, `galacticbattles.js`, `galaxy.js`, `aiplans.js`, `galacticai.js`) |
+| `public/js/game/landdesign.js` | Land designer: platoons, squads and soldiers read from the game data, price, the types a design registers (hooks: `shipdesign.js`, ours) |
+| `public/js/game/landview.js`, `public/js/game/landdesignpanel.js`, `public/landdesign-dev.html` | The land designer's 3D view, its **Ground units** tab and a dev page (hook: `shipbuilderpanel.js`, ours) |
 | `public/js/game/shieldarcs.js` | Directional shields (fore/aft/port/starboard arcs) |
 | `public/js/game/shipcondition.js` | Persistent ship damage: condition into/out of battles, auto-resolve, daily repairs, AI fall-back, colors |
 | `public/js/game/shieldhud.js` | The shield display: the ship's own silhouette (or a ring) split into the four arcs |

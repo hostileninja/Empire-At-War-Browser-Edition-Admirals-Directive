@@ -1,5 +1,7 @@
 # Ground unit designer (shelved)
 
+> Superseded as a starting point by the land designer (`public/js/game/landdesign.js`, `docs/shipbuilder/DESIGN.md`, "Land designer"), which follows how platoons, squads and hardpoints are built in the data and works with AotCW. Kept for its ideas (vehicles, abilities, per-unit levels).
+
 Shelved on 2026-12-04. It worked (tests passed, including a headless lockstep land battle), but ground units need
 a lot more before this is a real feature, so it is out of the live game for now. Nothing here is loaded, served or
 run by the test runner.

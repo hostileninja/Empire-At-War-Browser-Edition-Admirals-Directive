@@ -15,6 +15,7 @@ import { fleetRoster } from './shiproster.js';
 import { numberShips, renameShip, isShip, MAX_NAME } from './shipnames.js';
 import { rankName, stars, progress, earnsXp, RANK_BONUS, SURVIVE_XP } from './shipxp.js';
 import { conditionColor } from './shipcondition.js';
+import { LandDesignPanel } from './landdesignpanel.js';
 
 const up = s => String(s || '').toUpperCase();
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -163,6 +164,7 @@ export class ShipBuilderPanel {
     this.open = false;
     sd.setHullGate(null);
     cancelAnimationFrame(this.raf);
+    this.land?.dispose();
     this.ro?.disconnect();
     removeEventListener('keydown', this.onKey, true);
     this.renderer?.dispose();
@@ -183,7 +185,8 @@ export class ShipBuilderPanel {
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', 'Starship designer');
     this.root.innerHTML = `
-      <div class="sb-head"><h2>Starship Design Bureau</h2><div class="sb-tabs" role="tablist"><button data-act="tab-design" class="sel" role="tab">Design</button><button data-act="tab-research" role="tab">Research</button><button data-act="tab-refit" role="tab">Refits</button><button data-act="tab-roster" role="tab">Fleet rosters</button></div><button data-act="close" aria-label="Close">✕</button></div>
+      <div class="sb-head"><h2>Starship Design Bureau</h2><div class="sb-tabs" role="tablist"><button data-act="tab-design" class="sel" role="tab">Design</button><button data-act="tab-research" role="tab">Research</button><button data-act="tab-land" role="tab">Ground units</button><button data-act="tab-refit" role="tab">Refits</button><button data-act="tab-roster" role="tab">Fleet rosters</button></div><button data-act="close" aria-label="Close">✕</button></div>
+      <div class="sb-land" data-land hidden></div>
       <div class="sb-refit" data-refit hidden></div>
       <div class="sb-research" data-research hidden></div>
       <div class="sb-refit" data-roster hidden></div>
@@ -243,6 +246,7 @@ export class ShipBuilderPanel {
       else if (act === 'load-code') this.loadCode();
       else if (act === 'tab-design') this.showTab('design');
       else if (act === 'tab-refit') this.showTab('refit');
+      else if (act === 'tab-land') this.showTab('land');
       else if (act === 'tab-research') this.showTab('research');
       else if (act === 'tab-roster') this.showTab('roster');
     });
@@ -282,10 +286,16 @@ export class ShipBuilderPanel {
     const q = s => this.root.querySelector(s);
     q('.sb-body').hidden = tab !== 'design';
     q('[data-refit]').hidden = tab !== 'refit';
+    q('[data-land]').hidden = tab !== 'land';
+    if (tab !== 'land') this.land?.hide();
     q('[data-research]').hidden = tab !== 'research';
     q('[data-roster]').hidden = tab !== 'roster';
-    for (const t of ['design', 'refit', 'research', 'roster']) q(`[data-act=tab-${t}]`).classList.toggle('sel', t === tab);
-    if (tab === 'refit') this.renderRefits();
+    for (const t of ['design', 'land', 'refit', 'research', 'roster']) q(`[data-act=tab-${t}]`).classList.toggle('sel', t === tab);
+    if (tab === 'land') {
+      this.land ||= new LandDesignPanel(this);
+      if (!this.landMounted) this.land.mount(q('[data-land]')), (this.landMounted = true);
+      this.land.show();
+    } else if (tab === 'refit') this.renderRefits();
     else if (tab === 'research') this.renderResearch();
     else if (tab === 'roster') this.renderRoster();
     else this.refresh();
@@ -504,7 +514,7 @@ export class ShipBuilderPanel {
       }
     }
     designs.innerHTML = '';
-    const mine = (this.player.designs || []).filter(d => !sd.isGround(d)); // shelved ground designs stay in the save, unlisted
+    const mine = (this.player.designs || []).filter(d => !sd.isGround(d) && d.kind !== 'land'); // shelved ground designs stay in the save, unlisted; platoons have their own tab
     if (!mine.length) designs.innerHTML = '<li style="color:var(--dim)">None yet</li>';
     for (const d of mine) {
       const li = document.createElement('li');

@@ -248,9 +248,54 @@ are size XL (anything fits), and station-only batteries join the catalog as XL, 
 bays only, because a station replaces its squadrons forever (reserve −1, shown as ∞). Engines don't apply. Existing
 stations can be refitted (above).
 
-## Ground designer — shelved
+## Land designer (phase 1: infantry platoons)
 
-Shelved on 2026-12-04 (it needs a lot more before it is ready). Everything is in `shelved/ground-designer/`; see its README.
+`landdesign.js` (data and rules), `landview.js` (the 3D view) and `landdesignpanel.js` (the **Ground units** tab of the
+Design Bureau). It replaces the shelved ground designer's approach (swapping weapon fields on a unit) with one that
+follows how the game builds a platoon, so it works with mods. AotCW is the primary test mod
+(`SWR_TEST_MOD=<workshop 3387971722> node tools/test-landdesign.mjs`).
+
+**What a platoon is, in the data** (identical in the base game and AotCW):
+- A platoon (company) lists its soldiers in `Company_Units`; a land battle cuts that list, in order, into squads of
+  `Max_Squad_Size` (`land.js`, where a company is spawned). So "how many squads" and "what is in each squad" are the
+  list and the squad size.
+- AotCW's platoons list one **spawner**; `Company_Spawner.lua` spawns the type named like the spawner with `_SPAWNER` replaced
+  by `_DUMMY`, and that type holds the real list. `rosterOf` follows the same rule, and a design registers all three types
+  (company, spawner, roster) so the script finds the designed roster. Platoons built of nested team spawners (the 501st) are
+  not designable yet.
+- A soldier carries its weapons as hardpoints (`Fire_Projectile_Type`, `Fire_Range_Distance`, recharge, pulses,
+  `Fire_Category_Restrictions`; `Model_To_Attach` on a bone such as `B_Gun`), or in the base game as `Projectile_Types` on the
+  unit. A soldier is infantry or a droid by its categories and never a vehicle, aircraft or hero.
+
+**What a design is:** `{ kind: 'land', id, owner, base, name, squads: [[{ unit, count }]] }`, the soldier in each slot of each
+squad. It goes through the shared design registry (`registerDesign`, saves, retire/delete, `designInUse`-style check
+`landInUse`) and becomes a variant of the platoon (`designHull` sees through it).
+- **Soldiers offered:** those of the platoon and of the faction's other designable platoons that share a model with it (one
+  infantry family: rifle, carbine, grenadier, rocketeer, officer ...). Soldiers identical in everything the data shows
+  (model, health, armor, shields, speed, weapons, abilities) are one entry: the platoon's own version, else the one the game
+  values highest; the card says which platoons field it.
+- **Squads:** 1 to 1.5 × the stock platoon's (`SQUAD_CAP`). Every squad has the platoon's squad size except the last, which may
+  be short (the battle cuts the list by that size).
+- **Price, build time, population:** the stock platoon's, scaled by the soldiers' combat power (`AI_Combat_Power`) against
+  the stock platoon's; population by soldier count, rounded up, never below stock. A stock design costs exactly the stock price.
+- **Weapons as words:** range, damage per second when the shot itself carries damage, otherwise shot kind and cooldown (grenades,
+  launchers and missiles work through their effect), and what the weapon cannot hit, all from the data.
+
+**The window:** platoons on the left (the faction's, by the same research rules as ship hulls), the soldiers in 3D in the
+middle (their hardpoint models on their bones, idle animation, the formation a land battle makes; click a soldier to select
+its slot; "This squad" or "Whole platoon"), the squads as a strip of slots under the view, and on the right the price, the
+soldier cards and fill-squad / fill-every-squad. `public/landdesign-dev.html` opens the tab without a campaign.
+
+**Tests:** `tools/test-landdesign.mjs` (any data: every designable platoon's stock design equals the stock platoon, the squad
+rules, price, registry, saves, the galaxy build tab, and a made-up modded weapon and soldier) and
+`tools/test-landdesign-battle.mjs` (a designed platoon arriving in a headless land battle, through the spawner script on AotCW).
+
+**Not yet (later phases):** vehicles and walkers, hardpoint-level editing (a different weapon on the same soldier), armor and
+speed levels, abilities, refits for platoons, the AI using it, multiplayer (like ship designs, single-player only).
+
+## Ground designer (companies) — shelved
+
+Shelved on 2026-12-04. Everything is in `shelved/ground-designer/`; see its README. The land designer above is the new start.
 
 ## Persistent ship damage (galactic conquest)
 

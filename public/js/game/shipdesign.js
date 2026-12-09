@@ -6,7 +6,9 @@ import { markedIcon } from './shipicons.js';
 // See docs/shipbuilder/DESIGN.md.
 import { db, ObjType, registerRuntimeTypes, unregisterRuntimeTypes } from '../gamedata.js';
 import { XNode } from '../xml.js';
-// A design is a ship or station (hull) or a ground company (kind: 'ground', base).
+import { isLand, landStats, buildLandTypes, landTypeNames, landTextId } from './landdesign.js';
+// A design is a ship or station (hull), an infantry platoon (kind: 'land', landdesign.js) or an old ground company
+// (kind: 'ground', base).
 export const isGround = design => design?.kind === 'ground'; // ground designer is shelved (shelved/ground-designer)
 
 const up = s =>
@@ -580,6 +582,7 @@ function effectiveHealth(hull, design, slots) {
 }
 
 export function designStats(design) {
+  if (isLand(design)) return landStats(design);
   if (isGround(design)) return { error: 'The ground designer is shelved', problems: ['The ground designer is shelved'], valid: false };
   const hull = db.type(design.hull);
   if (!hull) return { error: 'Unknown hull ' + design.hull };
@@ -711,6 +714,7 @@ function setProp(t, k, v) {
 
 // The ObjTypes a design registers. Throws if the design is invalid.
 export function buildDesignTypes(design) {
+  if (isLand(design)) return buildLandTypes(design);
   if (isGround(design)) throw new Error('The ground designer is shelved: this design stays in the save but is not built');
   const s = designStats(design);
   if (s.error) throw new Error(s.error);
@@ -868,6 +872,10 @@ export function registerDesign(design) {
 
 export function unregisterDesign(design) {
   const name = designTypeName(design);
+  if (isLand(design)) {
+    unregisterRuntimeTypes({ types: landTypeNames(design), text: [landTextId(design)] });
+    return void active.delete(name);
+  }
   if (isGround(design)) return void active.delete(name); // shelved kind: never registered
   const hps = [...db.hardpoints.keys()].filter(k => k.startsWith(up(name)) && /^_(HP|MT|AR)\d/.test(k.slice(up(name).length)));
   unregisterRuntimeTypes({ types: [name], hardpoints: hps, text: [designTextId(design)] });

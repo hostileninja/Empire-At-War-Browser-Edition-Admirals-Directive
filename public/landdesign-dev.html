@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Land designer dev page: opens the Design Bureau's Ground units tab on its own, without starting a campaign.
+     node server.mjs --mod "<AotCW workshop folder>", then
+     http://localhost:8377/landdesign-dev.html?faction=Empire&platoon=Rep_Clonetrooper_Ph2_Platoon&scope=platoon -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Land designer (dev)</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      body {
+        background: #05080c;
+        margin: 0;
+      }
+      #status {
+        color: #9ab;
+        font: 13px sans-serif;
+        padding: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="status">Loading game data…</div>
+    <script type="module">
+      import { loadGameData, db } from './js/gamedata.js';
+      import { ShipBuilderPanel } from './js/game/shipbuilderpanel.js';
+      const status = document.getElementById('status');
+      const q = new URLSearchParams(location.search);
+      const faction = q.get('faction') || 'Empire';
+      try {
+        await loadGameData(t => (status.textContent = t));
+        const tech = Math.max(0, Math.min(5, +(q.get('tech') ?? 5)));
+        const unlockedTypes = [...db.types.values()]
+          .filter(t => t.bool('Build_Initially_Locked') && t.num('Tech_Level', 0) <= tech)
+          .filter(t => t.list('Affiliation').some(a => a.toUpperCase() === faction.toUpperCase()))
+          .map(t => t.name);
+        const player = { faction, tech, maxTech: 5, unlockedTypes, lockedTypes: [], disabledTypes: [], designs: [], credits: 20000 };
+        const game = {
+          me: faction,
+          galaxy: { players: [player], fleets: [], planets: [] },
+          ui: null,
+          net: null,
+          factionColor: () => [0.25, 0.55, 1]
+        };
+        const panel = new ShipBuilderPanel(game);
+        globalThis.shipBuilder = panel;
+        panel.show();
+        panel.showTab('land');
+        globalThis.landDesigner = panel.land;
+        const want = q.get('platoon') && db.type(q.get('platoon'));
+        if (want) panel.land.startDesign(want);
+        if (q.get('scope')) panel.land.setScope(q.get('scope'));
+        status.textContent = `Land designer dev page (${faction}).`;
+      } catch (e) {
+        status.textContent = 'Failed: ' + (e.stack || e);
+        throw e;
+      }
+    </script>
+  </body>
+</html>

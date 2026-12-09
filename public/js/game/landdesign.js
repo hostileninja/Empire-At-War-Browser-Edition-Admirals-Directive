@@ -1,0 +1,452 @@
+// Ship builder, land side (phase 1: infantry). A design is a platoon: how many squads it has and which soldier type
+// stands in each squad slot. Nothing here is guessed from names: the platoon's roster, its squad size, the soldiers a
+// faction can field and every weapon a soldier carries are read from the game data, so a mod's soldiers and weapons
+// work the way the base game's do. See docs/shipbuilder/DESIGN.md ("Land designer").
+//
+// How the data is shaped (the same in the base game and in AotCW):
+//  - A platoon (company) lists its soldiers in `Company_Units`. The land battle cuts that list, in order, into squads of
+//    `Max_Squad_Size` (land.js, where a company is spawned).
+//  - AotCW's platoons list one *spawner* instead. Company_Spawner.lua spawns the type named like the spawner with
+//    `_SPAWNER` replaced by `_DUMMY`, and that type holds the real soldier list. rosterOf() follows the same rule.
+//  - A soldier carries its weapons as hardpoints (Fire_Projectile_Type, Model_To_Attach on a bone such as B_Gun), or,
+//    in the base game, as Projectile_Types on the unit itself. Soldiers that share a model are one infantry family:
+//    their types are the loadouts of that family (rifle, carbine, grenadier, rocketeer, officer ...).
+//
+// Design: { kind: 'land', id, owner, base: platoon type, name, squads: [[{ unit, count }, ...], ...] }
+import { db, ObjType } from '../gamedata.js';
+
+const up = s =>
+  String(s || '')
+    .trim()
+    .toUpperCase();
+const setProp = (t, k, v) => t.props.set(k.toLowerCase(), Array.isArray(v) ? v.map(String) : [String(v)]);
+
+export const isLand = design => design?.kind === 'land';
+// A design may have at most this many times the squads of its stock platoon (a stronger platoon costs and counts more
+// instead of being free).
+export const SQUAD_CAP = 1.5;
+export const MAX_NAME = 40;
+
+// ---------- what a platoon is made of ----------
+const members = t => t.list('Company_Units').filter(n => !/^\d+$/.test(n) && db.type(n));
+const clean = s =>
+  String(s || '')
+    .replace(/^TEXT_/i, '')
+    .replace(/_/g, ' ')
+    .trim();
+
+// The platoon's roster: the company whose Company_Units are the soldiers. A spawner platoon is followed to the type its
+// script spawns (the name with _SPAWNER swapped for _DUMMY); anything else is its own roster.
+export function rosterOf(company) {
+  const names = members(company);
+  if (names.length === 1 && /_SPAWNER$/i.test(names[0])) {
+    const spawner = db.type(names[0]),
+      dummy = db.type(spawner.name.replace(/_SPAWNER$/i, '') + '_DUMMY');
+    if (dummy && members(dummy).length) return { company, spawner, roster: dummy };
+  }
+  return { company, spawner: null, roster: company };
+}
+export const soldiersOf = roster => members(roster).map(n => db.type(n));
+export const squadSizeOf = roster => Math.max(1, Math.trunc(roster.num('Max_Squad_Size', 0)) || members(roster).length);
+
+// A soldier is a unit on foot that fights for itself: infantry or a droid soldier by its categories, never a vehicle, an
+// aircraft or a hero, and not a spawner or marker (those carry no weapon of their own).
+const NOT_SOLDIER = [
+  'VEHICLE',
+  'SMALLVEHICLE',
+  'BIGVEHICLE',
+  'WALKERVEHICLE',
+  'TRACKEDVEHICLE',
+  'HOVERVEHICLE',
+  'FLYINGVEHICLE',
+  'AIR',
+  'HERO',
+  'LANDHERO',
+  'INFANTRYHERO'
+];
+export const isSoldier = t => {
+  if (!t || t.bool('Is_Named_Hero')) return false;
+  const c = t.categories();
+  return (c.has('INFANTRY') || c.has('DROID')) && !NOT_SOLDIER.some(k => c.has(k)) && weaponsOf(t).length > 0;
+};
+const lookOf = t => up(t.str('Land_Model_Name'));
+
+// ---------- weapons ----------
+// "HP_E5_Attach_Droid_Aim" -> "E5": the weapon's own name, without the prefix and the attachment words
+const prettyHardpoint = n => {
+  const parts = n.replace(/^HP_/i, '').split('_'),
+    cut = parts.findIndex(p => /^attach$/i.test(p));
+  const name = cut > 0 ? parts.slice(0, cut) : parts;
+  while (name.length > 1 && /^(rebel|droid|aim|main|back)$/i.test(name.at(-1))) name.pop();
+  return clean(name.join('_'));
+};
+const split = s =>
+  String(s || '')
+    .split(/[\s,|]+/)
+    .filter(Boolean);
+// What a weapon does, from the hardpoint and its projectile. `direct` weapons do damage with the shot itself; the
+// others (grenades, launchers, missiles) work through the shot's effect, so only range, cooldown and what they cannot
+// hit are known from the data.
+function weaponFrom({ id, label, model, bone, projectile, range, recharge, pulses, blocked }) {
+  const p = db.type(projectile);
+  if (!p) return null;
+  const damage = p.num('Projectile_Damage', 0);
+  const every = Math.max(0.1, recharge || 1);
+  return {
+    id,
+    label,
+    model: model || '',
+    bone: bone || '',
+    projectile: p.name,
+    shot: up(p.str('Projectile_Category')) || 'DEFAULT',
+    range: Math.round(range || 0),
+    recharge: Math.round(every * 10) / 10,
+    pulses: Math.max(1, pulses || 1),
+    damage,
+    direct: damage > 0,
+    dps: damage > 0 ? (damage * Math.max(1, pulses || 1)) / every : 0,
+    shields: p.bool('Projectile_Does_Shield_Damage', true),
+    hull: p.bool('Projectile_Does_Hitpoint_Damage', true),
+    blocked: blocked.filter(c => !/^wall$/i.test(c))
+  };
+}
+const weaponCache = new WeakMap();
+// Every weapon a soldier fires: its hardpoints' weapons, and (base game) the weapon on the unit itself.
+export function weaponsOf(t) {
+  let list = weaponCache.get(t);
+  if (list && list.v === db.typesVersion) return list.w;
+  const w = [];
+  for (const name of t.list('HardPoints')) {
+    const h = db.hardpoint(name);
+    const x =
+      h &&
+      weaponFrom({
+        id: h.name,
+        label: prettyHardpoint(h.name),
+        model: h.str('Model_To_Attach'),
+        bone: h.str('Attachment_Bone'),
+        projectile: h.str('Fire_Projectile_Type'),
+        range: h.num('Fire_Range_Distance', 0),
+        recharge: (h.num('Fire_Min_Recharge_Seconds', 0) + h.num('Fire_Max_Recharge_Seconds', h.num('Fire_Min_Recharge_Seconds', 0))) / 2,
+        pulses: h.num('Fire_Pulse_Count', 1),
+        blocked: split(h.str('Fire_Category_Restrictions'))
+      });
+    if (x) w.push(x);
+  }
+  const own = t.list('Projectile_Types')[0];
+  if (own && !w.length) {
+    const x = weaponFrom({
+      id: t.name,
+      label: clean(t.name),
+      projectile: own,
+      range: t.num('Targeting_Max_Attack_Distance', 0),
+      recharge: t.num('Projectile_Fire_Recharge_Seconds', 1),
+      pulses: t.num('Projectile_Fire_Pulse_Count', 1),
+      blocked: split(t.str('Fire_Category_Restrictions'))
+    });
+    if (x) w.push(x);
+  }
+  weaponCache.set(t, { v: db.typesVersion, w });
+  return w;
+}
+
+// Models a soldier shows besides its body: every hardpoint with a model (weapons and gear alike), for the 3D view.
+export function attachmentsOf(t) {
+  const out = [];
+  for (const name of t.list('HardPoints')) {
+    const h = db.hardpoint(name),
+      model = h?.str('Model_To_Attach'),
+      bone = h?.str('Attachment_Bone');
+    if (model && bone) out.push({ hp: h.name, model, bone });
+  }
+  return out;
+}
+
+const typeLabel = t => {
+  const id = t.str('Text_ID').split(/\s+/)[0],
+    s = id && db.t(id);
+  return s && s !== id ? s : clean(t.name);
+};
+const abilitiesOf = t =>
+  t
+    .sub('Unit_Abilities_Data')
+    .flatMap(b => b.all('Unit_Ability'))
+    .map(u => u.val('Type'))
+    .filter(Boolean);
+// What a soldier is, as numbers and words for the window.
+export function soldierInfo(t) {
+  const weapons = weaponsOf(t);
+  const main = weapons.find(w => w.direct) || weapons[0] || null,
+    extras = weapons.filter(w => w !== main);
+  return {
+    unit: t.name,
+    type: t,
+    label: typeLabel(t),
+    model: t.str('Land_Model_Name'),
+    scale: t.num('Scale_Factor', 1),
+    health: t.num('Tactical_Health', 0),
+    speed: t.num('Max_Speed', 0),
+    power: Math.max(1, t.num('AI_Combat_Power', 1)),
+    weapons,
+    main,
+    extras,
+    attachments: attachmentsOf(t),
+    armor: t.str('Armor_Type'),
+    shields: t.num('Shield_Points', 0),
+    abilities: abilitiesOf(t),
+    // everything the window can show about a soldier: two with the same signature are the same soldier to a player
+    sig: [
+      lookOf(t),
+      t.num('Tactical_Health', 0),
+      t.str('Armor_Type'),
+      t.str('Shield_Armor_Type'),
+      t.num('Shield_Points', 0),
+      t.num('Max_Speed', 0),
+      weapons
+        .map(w => [w.id, w.projectile, w.range, w.recharge].join('/'))
+        .sort()
+        .join(','),
+      abilitiesOf(t).map(up).sort().join(',')
+    ].join('|'),
+    // the one line shown beside the name: the weapons it carries
+    carries: weapons.map(w => w.label).join(' + ')
+  };
+}
+
+// ---------- what can be designed ----------
+export const isDesignablePlatoon = t => {
+  if (!t || !t.has('Company_Units') || t.bool('Is_Named_Hero') || t.bool('Cinematic_Object_Only') || t.str('Ship_Design_Id')) return false;
+  if (!t.bool('Build_Tab_Land_Units') || !(t.num('Build_Cost_Credits', 0) > 0) || t.num('Tech_Level', 0) > 5) return false;
+  if (t.bool('Build_Initially_Locked') && !t.bool('Build_Can_Be_Unlocked_By_Slicer')) return false;
+  if (t.num('Build_Limit_Current_Per_Player', -1) >= 0 || t.num('Build_Limit_Lifetime_Per_Player', -1) >= 0) return false;
+  const { roster } = rosterOf(t),
+    list = soldiersOf(roster);
+  return !!list.length && list.every(isSoldier);
+};
+const has = (list, t) => (list || []).some(n => up(n) === up(t.name));
+const ofFaction = (t, f) => t.list('Affiliation').some(a => up(a) === up(f));
+
+let gate = null;
+// The campaign's own build rules, set by the designer window while it is open: whether the faction could ever build a
+// platoon (its barracks). Unset (tests) it checks nothing more.
+export const setPlatoonGate = fn => {
+  gate = typeof fn === 'function' ? fn : null;
+};
+
+let designable = null;
+const designableAll = () => {
+  if (!designable || designable.v !== db.typesVersion)
+    designable = { v: db.typesVersion, list: [...db.types.values()].filter(isDesignablePlatoon) };
+  return designable.list;
+};
+// Platoons a player can design on now: the same research and lock rules as ship hulls.
+export function designablePlatoons(player) {
+  return designableAll().filter(
+    t =>
+      ofFaction(t, player.faction) &&
+      (!gate || gate(t)) &&
+      t.num('Tech_Level', 0) <= (player.tech ?? 99) &&
+      !has(player.lockedTypes, t) &&
+      !has(player.disabledTypes, t) &&
+      !(t.bool('Build_Initially_Locked') && !has(player.unlockedTypes, t))
+  );
+}
+
+// The soldier types a platoon's squads may be filled with: those of the platoon itself and those of the faction's other
+// platoons that share a model with them (one infantry family: a Clone trooper's rifle, carbine, grenadier, rocketeer
+// and officer types).
+function soldiersFor(base, platoons) {
+  const own = soldiersOf(rosterOf(base).roster),
+    looks = new Set(own.map(lookOf)),
+    out = new Map(own.map(t => [up(t.name), t]));
+  for (const c of platoons)
+    for (const s of soldiersOf(rosterOf(c).roster)) if (looks.has(lookOf(s)) && !out.has(up(s.name))) out.set(up(s.name), s);
+  return [...out.values()];
+}
+// What the window offers: the soldiers of the platoons the player can design on now. Soldiers identical in everything the
+// data shows (a heavy platoon's copy of the standard rifleman) are one entry: the platoon's own version when it has one,
+// otherwise the one the game values highest. `alts` lists every type that entry stands for, `from` the platoons that
+// field it.
+export function loadoutsFor(base, player) {
+  const platoons = designablePlatoons(player),
+    own = new Set(soldiersOf(rosterOf(base).roster).map(t => up(t.name)));
+  const used = new Map();
+  for (const c of [base, ...platoons])
+    for (const s of soldiersOf(rosterOf(c).roster)) used.set(up(s.name), [...new Set([...(used.get(up(s.name)) || []), typeLabel(c)])]);
+  const groups = new Map();
+  for (const t of soldiersFor(base, platoons)) {
+    const info = soldierInfo(t);
+    if (!groups.has(info.sig)) groups.set(info.sig, []);
+    groups.get(info.sig).push(info);
+  }
+  return [...groups.values()].map(list => {
+    const pick = list.find(l => own.has(up(l.unit))) || list.reduce((a, b) => (b.power > a.power ? b : a));
+    return { ...pick, alts: list.map(l => l.unit), from: [...new Set(list.flatMap(l => used.get(up(l.unit)) || []))] };
+  });
+}
+// What a design may use, whatever has been researched since: every platoon of its faction.
+const allowedFor = (base, owner) =>
+  new Set(
+    soldiersFor(
+      base,
+      designableAll().filter(c => ofFaction(c, owner))
+    ).map(t => up(t.name))
+  );
+
+// ---------- a design's squads ----------
+const flat = squads => squads.flatMap(s => s.flatMap(m => Array(Math.max(0, m.count | 0)).fill(m.unit)));
+export const memberCount = design => flat(design.squads || []).length;
+// A squad as saved is runs of one soldier type ({ unit, count }); the window edits it one slot at a time.
+export const expandSquads = design => (design.squads || []).map(s => flat([s]));
+export const compressSquad = names => {
+  const out = [];
+  for (const n of names) {
+    const last = out.at(-1);
+    if (last && up(last.unit) === up(n)) last.count++;
+    else out.push({ unit: n, count: 1 });
+  }
+  return out;
+};
+const runs = compressSquad;
+
+// Whether a platoon of this design exists or is queued anywhere in the galaxy: it can then be retired but not deleted.
+export function landInUse(g, design) {
+  const name = up(landTypeName(design)),
+    is = t => t && up(t.name) === name;
+  return (
+    (g.fleets || []).some(f => f.units.some(u => is(u.type) || is(u.carries))) ||
+    (g.planets || []).some(
+      p =>
+        (p.garrison || []).some(u => is(u.type) || is(u.carries)) ||
+        Object.values(p.production || {}).some(q => q.some(job => is(job.type)))
+    )
+  );
+}
+// The squads of a platoon's stock soldier list.
+export function stockSquads(base) {
+  const { roster } = rosterOf(base),
+    names = soldiersOf(roster).map(t => t.name),
+    size = squadSizeOf(roster),
+    out = [];
+  for (let i = 0; i < names.length; i += size) out.push(runs(names.slice(i, i + size)));
+  return out;
+}
+export const stockDesign = (base, owner) => ({ kind: 'land', id: '', owner, base: base.name, name: '', squads: stockSquads(base) });
+
+const sum = (names, f) => names.reduce((a, n) => a + (db.type(n) ? f(db.type(n)) : 0), 0);
+const powerOf = t => Math.max(1, t.num('AI_Combat_Power', 1));
+
+export function landStats(design) {
+  const base = db.type(design.base);
+  if (!base || !isDesignablePlatoon(base)) return { problems: ['Unknown platoon ' + design.base], valid: false };
+  const { roster, spawner } = rosterOf(base),
+    size = squadSizeOf(roster),
+    stock = soldiersOf(roster).map(t => t.name);
+  const problems = [],
+    squads = design.squads || [];
+  const stockSquadCount = Math.ceil(stock.length / size),
+    maxSquads = Math.max(stockSquadCount, Math.ceil(stockSquadCount * SQUAD_CAP - 1e-9));
+  if (!squads.length) problems.push('A platoon needs at least one squad');
+  if (squads.length > maxSquads) problems.push(`At most ${maxSquads} squads in this platoon`);
+  const allowed = design.owner ? allowedFor(base, design.owner) : null,
+    names = [];
+  squads.forEach((s, i) => {
+    const list = flat([s]);
+    if (!list.length) problems.push(`Squad ${i + 1} is empty`);
+    // the battle cuts the soldier list into squads of this size, so only the last squad may be short
+    else if (list.length > size) problems.push(`Squad ${i + 1} has ${list.length} soldiers, at most ${size}`);
+    else if (list.length < size && i < squads.length - 1)
+      problems.push(`Squad ${i + 1} must have ${size} soldiers (only the last squad may be short)`);
+    for (const m of s) {
+      const t = db.type(m.unit);
+      if (!t || !isSoldier(t)) problems.push(`${m.unit}: not a soldier`);
+      else if (allowed && !allowed.has(up(t.name))) problems.push(`${typeLabel(t)}: not a soldier of this platoon's family`);
+      if (!Number.isInteger(m.count) || m.count < 1) problems.push(`${m.unit}: count must be 1 or more`);
+    }
+    names.push(...list);
+  });
+  // price, time and population follow the soldiers' combat power against the stock platoon's
+  const stockPower = sum(stock, powerOf) || 1,
+    power = sum(names, powerOf),
+    ratio = power / stockPower;
+  const cost = Math.max(1, Math.round(base.num('Build_Cost_Credits', 0) * ratio)),
+    time = Math.max(1, Math.round(base.num('Build_Time_Seconds', 0) * ratio)),
+    stockPop = base.num('Population_Value', 1),
+    pop = Math.max(stockPop, Math.ceil((stockPop * names.length) / Math.max(1, stock.length) - 1e-6));
+  return {
+    base,
+    roster,
+    spawner,
+    size,
+    squads: squads.length,
+    stockSquads: stockSquadCount,
+    maxSquads,
+    count: names.length,
+    stockCount: stock.length,
+    names,
+    power,
+    stockPower,
+    ratio,
+    cost,
+    time,
+    pop,
+    stockPop,
+    problems,
+    valid: !problems.length
+  };
+}
+
+// ---------- types ----------
+export const landTypeName = design => `CUSTOM_${up(design.base)}_${up(design.id)}`;
+export const landTextId = design => `TEXT_${landTypeName(design)}`;
+const variantOf = (parent, name) => {
+  const v = new ObjType(parent.tag, name);
+  v.parent = parent;
+  setProp(v, 'Variant_Of_Existing_Type', parent.name);
+  setProp(v, 'Ship_Design_Id', '__DESIGN__');
+  return v;
+};
+
+// The platoon as game types: the company, and for a spawner platoon its spawner and the type the spawner makes.
+export function buildLandTypes(design) {
+  const s = landStats(design);
+  if (!s.valid) throw new Error(s.problems.join('; '));
+  const name = landTypeName(design),
+    text = landTextId(design),
+    types = [];
+  const mark = t => {
+    setProp(t, 'Ship_Design_Id', design.id); // counts as its platoon for buffs, locks and ability targets
+    types.push(t);
+    return t;
+  };
+  const company = mark(variantOf(s.base, name));
+  setProp(company, 'Build_Cost_Credits', s.cost);
+  setProp(company, 'Build_Time_Seconds', s.time);
+  if (s.pop !== s.stockPop) setProp(company, 'Population_Value', s.pop);
+  setProp(company, 'Text_ID', text);
+  if (design.owner) setProp(company, 'Affiliation', design.owner);
+  if (design.retired) setProp(company, 'Build_Tab_Land_Units', 'No');
+  const combined = Math.max(1, Math.round(s.base.num('AI_Combat_Power', 0) * s.ratio));
+  if (s.spawner) {
+    const spawner = mark(variantOf(s.spawner, name + '_SPAWNER')),
+      roster = mark(variantOf(s.roster, name + '_DUMMY'));
+    setProp(company, 'Company_Units', [spawner.name]);
+    setProp(spawner, 'Text_ID', text);
+    if (s.spawner.num('AI_Combat_Power', 0) > 0)
+      setProp(spawner, 'AI_Combat_Power', Math.max(1, Math.round(s.spawner.num('AI_Combat_Power', 0) * s.ratio)));
+    setProp(roster, 'Company_Units', s.names);
+    setProp(roster, 'Max_Squad_Size', s.size);
+    if (design.owner) setProp(spawner, 'Affiliation', design.owner);
+  } else {
+    setProp(company, 'Company_Units', s.names);
+    setProp(company, 'Max_Squad_Size', s.size);
+    if (s.base.num('AI_Combat_Power', 0) > 0) setProp(company, 'AI_Combat_Power', combined);
+  }
+  return { type: company, types, text: { [text]: design.name || name }, stats: s };
+}
+
+// Names a land design registers (for unregistering).
+export const landTypeNames = design => {
+  const n = landTypeName(design);
+  return [n, n + '_SPAWNER', n + '_DUMMY'];
+};

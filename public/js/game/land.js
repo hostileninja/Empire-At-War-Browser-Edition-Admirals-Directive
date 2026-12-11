@@ -703,6 +703,9 @@ class LandUnit {
     this.wear = undefined;
     this.gravity = undefined;
     this.rooted = undefined;
+    // Script holds: Suspend_Locomotor keeps the unit where it stands, Prevent_All_Fire keeps its weapons quiet.
+    this.suspended = undefined;
+    this.holdFire = undefined;
     this.bomber = undefined;
     this.setup = undefined;
     this.askedIdle = undefined;
@@ -914,6 +917,9 @@ export class LandSquad {
   }
   get order() {
     if (this.foe && this.foe.members.length) return { kind: 'attack', target: this.foe };
+    // a squad on guard has its orders even while it stands still: scripts (Has_Active_Orders), the free store and the
+    // computer player leave it at its post
+    if (this.post && !this.pending && !this.busy) return { kind: 'guard', x: this.post.x, y: this.post.y, target: this.post.follow || null };
     return this.pending || this.busy || this.members.some(u => u.path && u.path.length) ? { kind: 'move' } : IDLE_ORDER;
   }
   cats() {
@@ -1298,6 +1304,7 @@ export class LandWorld {
     return !!e && e.value >= w.energy;
   }
   burst(u, t, w, dt) {
+    if (u.holdFire) return;
     if (this.shooter && !this.shooter.ready(u, t, w)) return;
     const mag = !!this.shooter && !!u.direct;
     if (mag && w.left > 0 && w.left < w.pulses && w.cooldown <= 0) {
@@ -3643,7 +3650,14 @@ export class LandWorld {
         fighting = q.foe || q.members.some(u => u.target);
       if (q.foe && !q.foe.members.length) q.foe = null;
       if (q.post) {
-        if (q.foe && Math.hypot(lead.x - q.post.x, lead.y - q.post.y) > guard * 2) {
+        const follow = q.post.follow;
+        if (follow) {
+          if (!follow.members.length) q.post = { x: q.post.x, y: q.post.y };
+          else if (Math.hypot(follow.x - q.post.x, follow.y - q.post.y) > 60) q.post = { x: follow.x, y: follow.y, follow };
+        }
+        // a guard engages what comes within its type's Guard_Chase_Range of the spot it guards
+        const chase = lead.type.num('Guard_Chase_Range', guard);
+        if (q.foe && Math.hypot(lead.x - q.post.x, lead.y - q.post.y) > chase * 2) {
           q.foe = null;
           for (const u of q.members) u.target = null;
           this.order(q, q.post.x, q.post.y);
@@ -3653,7 +3667,7 @@ export class LandWorld {
           const e = this.nearestFoe(
             { x: q.post.x, y: q.post.y, side: q.side, type: lead.type, prioSet: lead.prioSet, antiAir: lead.antiAir ?? false },
             this.units,
-            guard
+            chase
           );
           if (e) {
             this.attack(q, e.squad);
@@ -7064,7 +7078,7 @@ export class LandWorld {
     if (u.turret && !u.weapon && u.guns) this.aimHead(u, dt);
     let go = 0;
     const L = D.lead;
-    if (u.rooted || u.setup) go = 0;
+    if (u.rooted || u.suspended || u.setup) go = 0;
     else if (u === L || !L || L.dead) {
       u.heading -= Math.max(-1, Math.min(1, D.turn)) * Math.min(u.turn || 2, 2.2) * dt;
       go = (D.throttle > 0 ? u.speed : D.throttle < 0 ? -u.speed * 0.5 : 0) * dt;
@@ -7830,7 +7844,7 @@ export class LandWorld {
     pt.x = box.x + c * lx - s * ly + (box.ox || 0);
     pt.y = box.y + s * lx + c * ly + (box.oy || 0);
     if (this.shooter && u.foot) this.shooter.fitSlot(u, pt, box.x + (box.ox || 0), box.y + (box.oy || 0));
-    if (u.rooted) {
+    if (u.rooted || u.suspended) {
       u.v = 0;
       return false;
     }
@@ -9563,12 +9577,12 @@ export class LandWorld {
         if (this.shooter) this.shooter.vehicleFeel(u, dt);
         continue;
       }
-      if (u.flies && !u.rooted && u.scriptZ === undefined) {
+      if (u.flies && !u.rooted && !u.suspended && u.scriptZ === undefined) {
         if (u.guns && u.side >= 0) this.fireGuns(u, dt);
         this.fly(u, dt);
         continue;
       }
-      if (u.rooted) u.path = [];
+      if (u.rooted || u.suspended) u.path = [];
       if (u.guns && u.side >= 0 && !(u.cloaked && !u.squad.foe)) this.fireGuns(u, dt);
       if (u.turret && !u.weapon && u.guns) this.aimHead(u, dt);
       const fx0 = u.x,

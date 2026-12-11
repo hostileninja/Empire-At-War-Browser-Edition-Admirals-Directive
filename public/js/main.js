@@ -1,3 +1,5 @@
+// first: the battle math must be the same on every computer (see detmath.js)
+import './detmath.js';
 import { tacticalIntro } from './game/tacticalintro.js';
 import { cheatsAllowed, applyBattlePopulation } from './game/cheats.js';
 import { TacticalMarker } from './game/tacticalobjects.js';
@@ -26,7 +28,7 @@ import { loadIcons, iconUrl } from './icons.js';
 import { Audio } from './audio.js';
 import { Renderer, loadBlobMaterials } from './game/render.js';
 import { loadTacticalCamera, loadTacticalCameraData } from './game/tacticalcameradata.js';
-import { World, Player, Team, modelsForType, buildListFor, isUpgradeType, resetEntityIds, isBuildPadType } from './game/sim.js';
+import { World, Player, Team, modelsForType, buildListFor, isUpgradeType, resetEntityIds, isBuildPadType, isSquadronType } from './game/sim.js';
 import { UnitPoses } from './game/unitposes.js';
 import { benchFleet } from './game/benchfleet.js';
 import { seedSim, simSeed } from './game/simrandom.js';
@@ -123,6 +125,7 @@ import { switchTarget } from './game/switchsides.js';
 import { restoreWindowSize } from './windowsize.js';
 import { EXTRA_FX_TIP, extraFxSetting, setExtraFx } from './game/extrafx.js';
 import { guardNativeUI } from './nativeui.js';
+import { stepCutsceneSkip } from './game/cutsceneskip.js';
 const AI_STEP_MS = 4,
   AI_STEP_WORK = 80;
 
@@ -1223,8 +1226,9 @@ class Game {
             if (!u.isSquad) {
               u.z = o.pos[2] + o.type.num('Layer_Z_Adjust', 0);
               u.syncObj();
-              u.mapIndex = mapIndex;
             }
+            // a squadron keeps its map index too, so a save and the battle thread still find it by its hint
+            u.mapIndex = mapIndex;
           }
           if (u && o.type.tag.toLowerCase() === 'starbase' && of[0].team && !of[0].team.station)
             of[0].team.station = of[0].team.firstStation = u;
@@ -1242,7 +1246,8 @@ class Game {
         w.addField(o.type, o.pos[0], o.pos[1], o.type.num('Scale_Factor', 1) * (o.scale || 1));
         this.addRadarField(w, o);
       }
-      if (!getModelData(o.type.str('Space_Model_Name'))) continue;
+      // a squadron has no model of its own (its fighters do), and the map's squadrons fight: Geonosis's X-wings
+      if (!isSquadronType(o.type) && !getModelData(o.type.str('Space_Model_Name'))) continue;
       // In_Background only says where an object draws: a tactical superweapon placed on the map (AotR's Endor Death
       // Star, far out behind the battle) is still a unit the mission's scripts find and fire
       const scenery =
@@ -1808,7 +1813,15 @@ class Game {
       mpBattleParent().mpBattles.returned(result);
       return;
     }
-    stageStart({ mode: 'galactic', players: [], teamFactions: [], campaign: cb.campaignName, restore: galaxy || cb.galaxy, result });
+    stageStart({
+      mode: 'galactic',
+      players: [],
+      teamFactions: [],
+      campaign: cb.campaignName,
+      ...(cb.difficulty ? { difficulty: cb.difficulty } : {}),
+      restore: galaxy || cb.galaxy,
+      result
+    });
   }
 
   tacticalCredits() {
@@ -2443,6 +2456,7 @@ class Game {
     const storyDelta = this.paused || this.tacticalMovies?.pausesMode ? 0 : real * this.speed;
     this.scripts?.updateStory(storyDelta);
     this.tacticalCinematics?.update(storyDelta);
+    stepCutsceneSkip(this);
     this.tacticalMovies?.update(real, !!this.paused || (!!this.menus?.open && !this.setup.attract));
     this.movies?.update(real);
     this.tacticalStory?.update();
@@ -3288,6 +3302,7 @@ async function boot() {
     ['optSpaceTickets', 'swr-space-tickets', 'spaceShooterTickets', 1200, 100, 4000, 1, {}, 'With Battlefront mode in space on: each side starts with this many tickets. Every fighter or bomber sent in to replace a lost one costs one, a corvette 3, a frigate 6, a capital ship 12 and a super capital 25. A side out of tickets with no fighters or warships left loses; destroying a station still wins as usual.'],
     ['optShooterCap', 'swr-shooter-cap', 'shooterCap', 50, 10, 200, 1, {}, 'With Battlefront mode on: the most soldiers each side has on the field at once. Fallen soldiers respawn until a side is back at this number. Vehicles and units from buildings are not counted.'],
     ['optShooterTickets', 'swr-shooter-tickets', 'shooterTickets', 150, 50, 500, 1, { 0: 150, 1: 150 }, 'With Battlefront mode on: each side starts with this many reinforcement tickets. Every soldier lost costs one, every vehicle two, and a side holding more than half the points drains the others by one every 5 s. A side out of tickets loses.'],
+    ['optShooterSkyShips', 'swr-shooter-sky-ships', 'shooterSkyShips', 3, 0, 8, 1, {}, 'With Battlefront mode on, in skirmish land battles: how many ships of each type every side flies in the sky (fighter squadrons, frigates, capital ships). Fighters go up to the full number; warships stay within the room the sky battle has, at most one capital ship. All the way left is an empty sky, with no strafing runs. Galactic conquest battles never have ships in the sky. In multiplayer every player gets the host setting.'],
     ['optShooterConquest', 'swr-shooter-conquest', 'shooterConquest', 20, 10, 50, 10, {}, 'With Battlefront mode on, in conquest land battles: each infantry company a side sends is worth its soldier count times this many tickets. Vehicles are worth one each and do not respawn.'],
     ['optShooterFocus', 'swr-shooter-focus', 'shooterFocus', 100, 0, 100, 100, { 0: 0, 1: 100 }, 'With Battlefront mode on: how much the edges of the view soften while you aim down the sights. All the way left is off.'],
     ['optAutosave', 'swr-autosave-minutes', 'autosaveMinutes', 0, 0, 60, 1, {}, 'In galactic conquest: saves the game after this many minutes of unpaused play on the galaxy map, and the advisor says so. In multiplayer only the host saves, with its own setting, and every player sees the notice. All the way left is off.'],
@@ -3532,11 +3547,11 @@ async function boot() {
       showMessage('Could not join: ' + e.message);
       return;
     }
-    const { dataFingerprint } = await import('./game/multiplayer.js');
+    const { dataFingerprint, browserMath } = await import('./game/multiplayer.js');
     const setup = await new Promise(res => {
       // asked again until the host has let this page in
       const ask = () => {
-        S.send(0, { k: 'hello', name: mpName(), data: dataFingerprint() });
+        S.send(0, { k: 'hello', name: mpName(), data: dataFingerprint(), math: browserMath() });
         S.send(0, { k: 'sh-hello' });
       };
       const again = setInterval(ask, 1000);

@@ -1,4 +1,4 @@
-import { hintedObjects } from './tacticalobjects.js';
+import { hintedObjects, shipPassengers } from './tacticalobjects.js';
 import { loadFengari, LuaVM, LuaRef, Multi, engineLacksMethod } from '../lua.js';
 import { db, typeHasProperty } from '../gamedata.js';
 import { tacticalCost } from './tacticalrules.js';
@@ -33,6 +33,7 @@ const scriptMarkers = w => {
   const out = [];
   for (const list of w.mapObjects?.values() || []) for (const o of list) if (o?.mapMarker && !o.dead) out.push(o);
   for (const o of w.upgradeObjects || []) if (!o.dead) out.push(o);
+  for (const o of shipPassengers(w)) out.push(o);
   return out;
 };
 const body = e => (e && !e.isSquad && e.members ? e.members[0] : lead(e));
@@ -108,7 +109,9 @@ export class ScriptHost {
         if (!x || x.dead || !p || x.player.team === p.team) return;
         orderAttack(us, x, hp || null, through | 0);
       },
-      guard: (us, t, through) => orderGuard(us, t, undefined, undefined, through | 0),
+      // a guarded object is followed; without one the units hold the given spot
+      guard: (us, t, through, spot) =>
+        t ? orderGuard(us, t, undefined, undefined, through | 0) : spot ? orderGuard(us, null, spot.x, spot.y, through | 0) : 0,
       stop: us => orderStop(us),
       ability: (e, kind, on, target) => useAbility(this.world, e, kind, on, target),
       build: (e, type, check) => !!(this.world.scriptBuild && this.world.scriptBuild(e, type, check)),
@@ -319,7 +322,7 @@ export class ScriptHost {
       return {
         foe: q.foe && q.foe.members && q.foe.members.length ? q.foe : null,
         march: q.march ? { x: q.march.x, y: q.march.y } : null,
-        post: q.post ? { x: q.post.x, y: q.post.y } : null,
+        post: q.post ? { ...q.post } : null,
         leash: q.leash || null,
         legs: q.legs ? q.legs.map(l => ({ x: l.x, y: l.y })) : null,
         dest: pts.length ? { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length } : null
@@ -746,6 +749,12 @@ export class ScriptHost {
     const w = this.world,
       self = this;
     const members = () => (self.land && e.members && !e.mapMarker ? e.members.filter(u => !u.dead) : e.isSquad ? e.fighters : [e]);
+    // A squad Spawn_Unit just made may still be forming with no members yet; the engine spawns it whole, so a
+    // flag set right away has to wait for the members and then reach all of them.
+    const whenFormed = go => {
+      if (self.land && e.forming && !e.members?.length) (e.scriptQueue ||= []).push(go);
+      else return go();
+    };
     const place = (x, y, heading, z) => {
       const dx = x - e.x,
         dy = y - e.y;
@@ -1038,11 +1047,19 @@ export class ScriptHost {
         self.cmd.attack([e], t);
         return self.plans.block(() => gone(e) || gone(t));
       },
+      // Guard_Target takes an object, which the unit follows, or a position (Get_Position, a marker's spot), which it holds:
+      // story scripts post their defenders with unit.Guard_Target(unit.Get_Position())
       Guard_Target: o => {
-        const t = self.of(o);
-        if (!t || gone(t)) return undefined;
-        self.cmd.guard([e], t);
-        return self.plans.block(() => gone(e) || gone(t));
+        const guarded = self.of(o);
+        if (guarded) {
+          if (gone(guarded)) return undefined;
+          self.cmd.guard([e], guarded);
+          return self.plans.block(() => gone(e) || gone(guarded));
+        }
+        const spot = self.at(o);
+        if (!spot) return undefined;
+        self.cmd.guard([e], null, 0, { x: spot.x, y: spot.y });
+        return self.plans.block(() => gone(e));
       },
       Divert: (o, threat) => {
         const p = self.at(o);
@@ -1112,29 +1129,35 @@ export class ScriptHost {
         return !!(self.cmd.build && self.cmd.build(e, t, check === true));
       },
       Stop: () => self.cmd.stop([e]),
-      Hide: on => {
-        if (self.cmd.hide) return self.cmd.hide(e, on !== false);
-        for (const u of members()) u.scriptHidden = on !== false;
-      },
-      Make_Invulnerable: on => {
-        if (self.cmd.invulnerable) return self.cmd.invulnerable(e, on !== false);
-        for (const u of members()) u.invulnerable = on !== false;
-      },
-      Set_Cannot_Be_Killed: on => {
-        for (const u of members()) u.cannotDie = on !== false;
-      },
-      Prevent_All_Fire: on => {
-        for (const u of members()) u.holdFire = on !== false;
-      },
+      Hide: on =>
+        whenFormed(() => {
+          if (self.cmd.hide) return self.cmd.hide(e, on !== false);
+          for (const u of members()) u.scriptHidden = on !== false;
+        }),
+      Make_Invulnerable: on =>
+        whenFormed(() => {
+          if (self.cmd.invulnerable) return self.cmd.invulnerable(e, on !== false);
+          for (const u of members()) u.invulnerable = on !== false;
+        }),
+      Set_Cannot_Be_Killed: on =>
+        whenFormed(() => {
+          for (const u of members()) u.cannotDie = on !== false;
+        }),
+      Prevent_All_Fire: on =>
+        whenFormed(() => {
+          for (const u of members()) u.holdFire = on !== false;
+        }),
       Prevent_AI_Usage: on => {
         e.noAI = e.scriptNoAI = on !== false;
       },
-      Suspend_Locomotor: on => {
-        for (const u of members()) u.suspended = on !== false;
-      },
-      Set_Garrison_Spawn: on => {
-        for (const u of members()) u.noGarrison = on === false;
-      },
+      Suspend_Locomotor: on =>
+        whenFormed(() => {
+          for (const u of members()) u.suspended = on !== false;
+        }),
+      Set_Garrison_Spawn: on =>
+        whenFormed(() => {
+          for (const u of members()) u.noGarrison = on === false;
+        }),
       Is_Selectable: () => e.selectable !== false,
       Is_In_Nebula: () => members().some(u => u.inNebula),
       Is_In_Asteroid_Field: () => members().some(u => u.inAsteroids),
@@ -1682,9 +1705,13 @@ export class ScriptHost {
       return typeof value === 'number' ? value : undefined;
     });
     vm.global('Find_Object_Type', n => this.type(typeOf(n)));
+    // On land each soldier of a squad is an object of its own type in the original: a script that looks for the
+    // soldier's type (Geonosis's GEONOSIAN, Fondor's CIVILIAN_INDEPENDENT_AI) gets one entry for each live soldier,
+    // so its counts and caps match. The entry is the soldier's squad, the object scripts here act on.
+    const soldiersOfType = (e, t) => (this.land && e.members && !ofType(e, t) ? e.members.filter(u => !u.dead && u.type === t).length : 0);
     vm.global('Find_First_Object', n => {
       const t = typeOf(n);
-      return t ? this.wrap(objects().find(e => ofType(e, t))) : undefined;
+      return t ? this.wrap(objects().find(e => ofType(e, t) || soldiersOfType(e, t) > 0)) : undefined;
     });
     vm.global('Find_All_Objects_Of_Type', (a, b) => {
       const p = playerOf(a),
@@ -1696,14 +1723,16 @@ export class ScriptHost {
           .filter(e => lead(e) && hasProp(e.scriptType || lead(e).type, a) && (!of || this.owner(e) === of))
           .map(e => this.wrap(e));
       }
+      if (t) {
+        const out = [];
+        for (const e of objects()) {
+          if (ofType(e, t)) out.push(this.wrap(e));
+          else for (let n = soldiersOfType(e, t); n > 0; n--) out.push(this.wrap(e));
+        }
+        return out;
+      }
       return objects()
-        .filter(e =>
-          t
-            ? ofType(e, t)
-            : p
-              ? this.owner(e) === p && (!cat?.length || (lead(e) && cat.some(c => lead(e).type.categories().has(c))))
-              : false
-        )
+        .filter(e => (p ? this.owner(e) === p && (!cat?.length || (lead(e) && cat.some(c => lead(e).type.categories().has(c)))) : false))
         .map(e => this.wrap(e));
     });
     const lua = vm.lua;
@@ -1785,7 +1814,17 @@ export class ScriptHost {
         vm.push(undefined, L);
         return 1;
       }
-      return whenArt(L, t, () => this.wrap(w.spawn(t, p, at.x, at.y, 0, { hyperspace: true })));
+      // The engine hands back a blocking status, not the unit: IsFinished() turns true once the unit has come in
+      // (out of hyperspace, or formed up on land) and Result() is the table of what arrived. PGSpawnUnits'
+      // ReinforceList and BlockOnCommand wait on it, and only then run the mission's callback.
+      return whenArt(L, t, () => {
+        const e = w.spawn(t, p, at.x, at.y, 0, { hyperspace: true });
+        const arrived = () =>
+          !e ||
+          gone(e) ||
+          !(e.forming || e.arriving || (e.isSquad ? e.fighters : e.members || [e]).some(u => u && u.hyper && typeof u.hyper === 'object'));
+        return this.plans.block(arrived, () => (e && !gone(e) ? [this.wrap(e)] : undefined));
+      });
     };
     createObject.__raw = reinforceUnit.__raw = true;
     vm.global('Create_Generic_Object', createObject);
@@ -2272,9 +2311,9 @@ export class ScriptHost {
         return cmd.attack(us, t, hp, through);
       };
     if (cmd.guard)
-      out.guard = (us, t, through) => {
-        if (D.on) log('guard', us, 'guard ' + nameOf(t));
-        return cmd.guard(us, t, through);
+      out.guard = (us, t, through, spot) => {
+        if (D.on) log('guard', us, 'guard ' + (t ? nameOf(t) : targetOf(spot)));
+        return cmd.guard(us, t, through, spot);
       };
     if (cmd.stop)
       out.stop = us => {
@@ -2338,7 +2377,7 @@ export class ScriptHost {
             this.errors.set(name + '.On_Unit_Service', r.error);
             break;
           }
-          if (e.order && e.order !== before) {
+          if (this.freeStoreOrdered(e, before)) {
             e.order.fs = true;
             e.fsKind = e.order.kind;
           }
@@ -2352,6 +2391,14 @@ export class ScriptHost {
       return;
     }
     this.add(inst);
+  }
+
+  // Whether On_Unit_Service gave the unit its orders. A land squad's order is worked out afresh on every read, so
+  // there it is the step from idle to busy; a unit that kept its own orders (a guard post) stays out of the free store.
+  freeStoreOrdered(e, before) {
+    if (!e.order) return false;
+    if (!this.land) return e.order !== before;
+    return (!before || before.kind === 'idle') && e.order.kind !== 'idle';
   }
 
   freeStoreWrap(inst) {

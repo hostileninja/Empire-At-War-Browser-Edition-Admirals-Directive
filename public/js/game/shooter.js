@@ -27,7 +27,7 @@ import { thiefOut } from './landabilities.js';
 import { SoldierRig, ROLL_TIME, rollTravel } from './soldierrig.js';
 import { Ragdolls, RAG } from './ragdoll.js';
 import { DigMesh, craterFor } from './terraindig.js';
-import { SkyWar } from './skywar.js';
+import { SkyWar, skyShipsPerType, noSkyShipsInConquest } from './skywar.js';
 import { battlefrontResolveAllowed, resolveLandSkirmish, refusalText } from './battlefrontresolve.js';
 import { LaserBatch } from './laser.js';
 import { groundKind } from './landdecals.js';
@@ -627,6 +627,8 @@ export class Shooter {
     const tk = new URLSearchParams(location.search).get('tickets');
     this.ticketStart = Math.max(1, parseInt(tk, 10) || (+globalThis.shooterTickets >= 50 ? Math.round(+globalThis.shooterTickets) : TICKETS.start));
     this.tickets = game.setup.benchmark ? null : game.factions.map(() => this.ticketStart);
+    // the host's sky (Tweaks, Sky ships per type) goes out with the setup, so every screen flies the same one
+    if (game.setup.shooterNet && game.setup.shooterNet.role !== 'client' && game.setup.skyShips === undefined) game.setup.skyShips = skyShipsPerType(game);
     this.conquest = game.setup.campaign ? { ready: false, pools: new Map(), byUnit: new WeakMap(), crewed: new WeakSet() } : null;
     this.bleedAt = 0;
     this.ticketEl = null;
@@ -5309,7 +5311,8 @@ export class Shooter {
           if (t && k && !out.has('gid:' + gid + '>' + uname)) out.set('gid:' + gid + '>' + uname, { company: t, unit: k, units: [k], foot: true, cost: 0, gid, spare });
         }
       else for (const c of this.conquestClasses(side)) out.set('gid:' + c.gid + '>' + c.unit.name, c);
-      for (const q of w.squads) {
+      // Field heroes are cards for the player to take, never something a bot respawns as (the bots' list asks for vehicles).
+      for (const q of vehicles ? [] : w.squads) {
         const m = q.members[0];
         if (q.side !== side || q.members.length !== 1 || !this.fieldHero(q)) continue;
         out.set('hero:' + m.type.name, { company: q.type, unit: m.type, cost: 0, hero: q });
@@ -5517,7 +5520,8 @@ export class Shooter {
     }
     const opts = this.options[s] || [],
       feet = opts.filter(c => c.foot && !c.hero && (!c.gid || c.spare > 0)),
-      cars = opts.filter(c => !c.foot),
+      // A hero card is no vehicle: a bot taking one would spawn a copy of the hero.
+      cars = opts.filter(c => !c.foot && !c.hero && !c.heroSpawn),
       pts = this.points(s);
     this.noFootClass[s] = !feet.length;
     if (!feet.length || !pts.length) return false;
@@ -8650,7 +8654,8 @@ export class Shooter {
       }
     }
     this.digs?.flush();
-    if (!this.sky && this.cfg.sky !== false && t > 1 && this.game.scene && !this.ended) this.sky = new SkyWar(this);
+    // no ambient sky ships in a galactic conquest battle, nor with the Tweaks setting at 0 (see skyShipsPerType)
+    if (!this.sky && this.cfg.sky !== false && t > 1 && this.game.scene && !this.ended && !noSkyShipsInConquest(this.game) && skyShipsPerType(this.game) > 0) this.sky = new SkyWar(this);
     this.sky?.step(dt, this.game.camera);
     this.musicStep(dt);
   }

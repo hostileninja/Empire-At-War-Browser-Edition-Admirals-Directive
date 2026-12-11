@@ -2,6 +2,7 @@ import { retreatDestination } from './fleetretreat.js';
 import { db, autoColors } from '../gamedata.js';
 import { snapshotGalaxy, enteredOrbit } from './galaxy.js';
 import { carriedCompany, companySpaceForm } from './invasion.js';
+import { ridesFlagship } from './campaignbattle.js';
 import { destroyPlanet } from './planetdestruction.js';
 import { StoryFlags } from './storyflags.js';
 import { adjustCredits } from './galacticeconomy.js';
@@ -79,22 +80,26 @@ export function linkedTacticalSetup(game, request) {
     return {
       gid,
       type: (form || (space ? record.type : company || record.type)).name,
-      ...(form ? { company: company.name } : {}),
+      // a hero who rides the ship (Tyber Zann in his shuttle) comes along as its passenger, as in a galactic battle
+      ...(form || (space && company && ridesFlagship(company)) ? { company: company.name } : {}),
       markerId: record.markerId ?? -1,
       pathfinder: !!record.pathfinder
     };
   };
   const units = (owner, defender = false) => {
     if (!request.sandbox || !humanSide(owner)) return [];
-    if (!space && defender)
-      return p.garrison.flatMap((u, i) => (u.owner === owner && !u.dead ? [add('g:' + i, u, owner, 'garrison')] : []));
-    return g.fleets.flatMap((f, fi) =>
+    const garrison = () => p.garrison.flatMap((u, i) => (u.owner === owner && !u.dead ? [add('g:' + i, u, owner, 'garrison')] : []));
+    if (!space && defender) return garrison();
+    // An empty planet is taken the moment the troops land, before the story's STORY_LAND_ON starts its battle
+    // (the Empire's Kashyyyk): the troops are on the ground by then and fight for the attacker.
+    const landed = !space && p.owner === owner ? garrison() : [];
+    return landed.concat(g.fleets.flatMap((f, fi) =>
       f.planet === p.index && !f.leg
         ? f.units.flatMap((u, ui) =>
             !u.dead && shipOwner(u, f) === owner && (space || carriedCompany(u)) ? [add(fi + ':' + ui, u, owner, 'fleet')] : []
           )
         : []
-    );
+    ));
   };
   const attacker = { team: 0, side: side(owners[0]), units: units(owners[0]) },
     defender = {
@@ -109,10 +114,15 @@ export function linkedTacticalSetup(game, request) {
   // The story battle's hero (LINK_TACTICAL parameter 6) fights for the attacker in a sandbox battle: the original hands
   // it to the attacker's forces, and mission scripts find it without spawning it (AotR's Endor: Rogue Squadron for the
   // Rebels, the E_TIE_Defender_S scout for the Empire). One already in the attacking fleet is not doubled.
+  // A hero company flies as its own ship in space (Boba_Fett_Team is Slave_I there), so that ship counts as the hero too.
+  const heroType = db.type(request.hero || ''),
+    heroShip = space && heroType ? companySpaceForm(heroType) : null;
   if (
     request.sandbox &&
     request.hero &&
-    !attacker.units.some(u => key(u.type) === key(request.hero) || key(u.company) === key(request.hero))
+    !attacker.units.some(
+      u => key(u.type) === key(request.hero) || key(u.company) === key(request.hero) || (heroShip && key(u.type) === key(heroShip.name))
+    )
   )
     attacker.units.push({ gid: 'hero', type: request.hero, markerId: -1, pathfinder: false });
   const defending = owners[1];
@@ -150,6 +160,7 @@ export function linkedTacticalSetup(game, request) {
       planet: p.index,
       planetType: p.type.name,
       campaignName: g.campaign.name,
+      difficulty: game.setup.difficulty,
       galaxy: snapshotGalaxy(g),
       sides: owners,
       storyPlots,

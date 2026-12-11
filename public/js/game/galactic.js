@@ -588,6 +588,7 @@ export class GalacticGame {
       this.applyResult(this.setup.result);
       this.galacticBattleChanged();
       this.ai?.invalidate();
+      this.battleEndClosed();
     }
     await this.scriptUI?.ready();
 
@@ -731,6 +732,16 @@ export class GalacticGame {
   }
   returnLinkedTactical(result) {
     return returnLinkedMission(this, result);
+  }
+  // Closing a tactical battle's end dialog tells the galactic story too, as the original does: Act I plots wait on
+  // this generic event before their between-mission dialogue (the Empire's Fondor and Geonosis briefings). Their
+  // prerequisite is often the win flag the battle just set, which the original's story has already read while the
+  // dialog was up, so the flags are read first.
+  battleEndClosed() {
+    const story = this.story;
+    if (!story) return;
+    story.pollEvents?.(true);
+    story.generic('battle_end_closed');
   }
   abortLinkedTactical(error) {
     abortLinkedMission(this, error);
@@ -3380,6 +3391,8 @@ export class GalacticGame {
         planet: b.p,
         planetType: pl.type.name,
         campaignName: g.campaign.name,
+        // the galaxy is rebuilt from this record after the battle, so it keeps the chosen difficulty
+        difficulty: this.setup.difficulty,
         galaxy: snap,
         storyPlots,
         autoResolve: this.autoResolveFor(b),
@@ -3687,6 +3700,8 @@ export class GalacticGame {
         planet: b.p,
         planetType: pl.type.name,
         campaignName: g.campaign.name,
+        // the galaxy is rebuilt from this record after the battle, so it keeps the chosen difficulty
+        difficulty: this.setup.difficulty,
         galaxy: snap,
         storyPlots,
         galacticPerceptions: this.galacticPerceptions(b),

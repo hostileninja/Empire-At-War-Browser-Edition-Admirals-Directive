@@ -237,6 +237,14 @@ export function buildableByFaction(type, owner) {
     })
   );
 }
+// The designer's hull gate for a faction, from the hulls it lists. A faction that can own the shipyards of none of its
+// hulls that need one (Awakening of the Rebellion's Warlords list Imperial hulls that want an Empire-only yard) gets them
+// some other way, by capture or script, which the data does not show: gating it would remove every one of them. So the
+// gate applies only to a faction that can build at least one of them, as Thrawn's Revenge's Empire of the Hand can.
+export function yardGate(owner, hulls) {
+  const needing = hulls.filter(t => structureRequirements(t).length);
+  return needing.some(t => buildableByFaction(t, owner)) ? t => buildableByFaction(t, owner) : () => true;
+}
 function hasOrbiting(g, p, owner, type) {
   const needed = requirements(type, 'Required_Orbiting_Units');
   if (!needed.length) return true;

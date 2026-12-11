@@ -10,7 +10,7 @@ import * as sd from './shipdesign.js';
 import * as sr from './shipresearch.js';
 import { encodeDesign, decodeDesign, codeBlock } from './shipcode.js';
 import { refitCandidates, queueRefit, REFIT_LABOR_SHARE } from './shiprefit.js';
-import { payAsYouGo, buildableByFaction } from './galacticproduction.js';
+import { payAsYouGo, yardGate } from './galacticproduction.js';
 import { fleetRoster } from './shiproster.js';
 import { numberShips, renameShip, isShip, MAX_NAME } from './shipnames.js';
 import { rankName, stars, progress, earnsXp, RANK_BONUS, SURVIVE_XP } from './shipxp.js';
@@ -151,7 +151,8 @@ export class ShipBuilderPanel {
     this.open = true;
     pauseGalactic(this.game, true);
     this.build();
-    sd.setHullGate(t => buildableByFaction(t, this.player.faction)); // no hull the faction's shipyards can never build
+    const mine = [...db.types.values()].filter(t => sd.isDesignableHull(t) && t.list('Affiliation').some(f => up(f) === up(this.player.faction)));
+    sd.setHullGate(yardGate(this.player.faction, mine)); // no hull the faction's shipyards can never build
     const hulls = sd.designableHulls(this.player);
     this.hulls = hulls;
     this.renderLeft();
@@ -834,7 +835,8 @@ export class ShipBuilderPanel {
     const size = hs.size;
     const list = this.design.hangar ?? hs.list.map(e => ({ ...e }));
     const name = t => (db.type(t) ? label(db.type(t)) : t);
-    const cost = t => db.type(t)?.num('Build_Cost_Credits', 0) || 0;
+    const cost = t => (db.type(t) ? Math.round(sd.squadronCost(db.type(t))) : 0);
+    const craft = t => (db.type(t) ? sd.squadronCraft(db.type(t)) : 0);
     const commit = next => {
       this.design.hangar = next;
       this.refresh();
@@ -958,7 +960,7 @@ export class ShipBuilderPanel {
       const dup = n => this.squadrons.filter(t => name(t.name) === name(n)).length > 1;
       sel.innerHTML = opts
         .map(
-          t => `<option value="${esc(t.name)}">${esc(name(t.name))}${dup(t.name) ? ` (${esc(t.name)})` : ''} · ${cost(t.name)} cr</option>`
+          t => `<option value="${esc(t.name)}">${esc(name(t.name))}${dup(t.name) ? ` (${esc(t.name)})` : ''} · ${craft(t.name)} craft · ${cost(t.name)} cr</option>`
         )
         .join('');
       sel.value = opts.find(t => up(t.name) === up(e.type))?.name || e.type;

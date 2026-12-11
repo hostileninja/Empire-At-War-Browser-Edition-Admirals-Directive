@@ -272,52 +272,85 @@ export function hullHangar(hull) {
   };
 }
 
+// A squadron is a type that flies a list of craft. Its Tech_Level is not part of the test: Thrawn's Revenge sets it to 99
+// on nearly every fighter (its carriers decide which fighters a tech level flies, in the spawn tiers), so a tech cap here
+// hid them all and made every stock carrier look like it had no hangar. What a player may field is availableSquadrons.
+// Nor is its price: a mod's carrier-only fighters (the CIS Vulture, Tri-Fighter and Hyena droids in the Providence's
+// hangar) list no Build_Cost_Credits at all, and with a cost test the Providence read as having no hangar.
 export const isSquadron = t =>
-  !!t &&
-  t.list('Squadron_Units').length > 0 &&
-  t.num('Build_Cost_Credits', 0) > 0 &&
-  !t.bool('Is_Named_Hero') &&
-  !t.bool('Cinematic_Object_Only') &&
-  t.num('Tech_Level', 0) <= 5;
+  !!t && t.list('Squadron_Units').length > 0 && !t.bool('Is_Named_Hero') && !t.bool('Cinematic_Object_Only');
 
-// Squadrons some stock ship or station of a faction carries. Several of them (the Empire's TIE Fighter and Bomber in
-// Forces of Corruption) can't be built at a shipyard at all, only flown off carriers, so a hangar may still hold them.
+// Squadron sizes. Thrawn's Revenge makes each fighter in three sizes: X_Wing_Squadron_Half (6 craft), X_Wing_Squadron
+// (12) and X_Wing_Squadron_Double (24), all listing the same Build_Cost_Credits, and all take one berth. So the price of
+// a squadron is its listed cost scaled by its craft against the standard squadron of its family (the name without
+// _Half / _Double); a type with no such sibling is the standard one itself.
+export const squadronCraft = t => t.list('Squadron_Units').length;
+// A squadron that lists no price (carrier-only) is worth the median priced squadron, so adding one to a design is not free.
+let medianPrice = null;
+const unpricedCost = () => {
+  if (medianPrice?.types !== db.types || medianPrice.size !== db.types.size) {
+    const prices = [...db.types.values()]
+      .filter(t => isSquadron(t) && t.num('Build_Cost_Credits', 0) > 0)
+      .map(squadronCost)
+      .sort((x, y) => x - y);
+    medianPrice = { types: db.types, size: db.types.size, price: prices[prices.length >> 1] || 0 };
+  }
+  return medianPrice.price;
+};
+export function squadronCost(t) {
+  const cost = t.num('Build_Cost_Credits', 0);
+  if (cost <= 0) return unpricedCost();
+  const base = db.type(t.name.replace(/_(Half|Double)$/i, ''));
+  return base && base !== t && isSquadron(base) && base.num('Build_Cost_Credits', 0) > 0 ? (cost * squadronCraft(t)) / squadronCraft(base) : cost;
+}
+
+// The squadrons a faction's stock ships and stations fly at a tech level: each carrier flies the highest spawn tier at or
+// below that level that lists any (the same rule the battle uses, spawnList). Several of them (the Empire's TIE Fighter
+// and Bomber in Forces of Corruption) can't be built at a shipyard at all, only flown off carriers, so a hangar may
+// still hold them (a named hero's own wing is not the faction's); in Thrawn's Revenge this is the only way to tell which of its tech-99 fighters a tier unlocks.
 const carriedBy = new Map();
-function carriedSquadrons(faction) {
-  const k = up(faction);
+function carriedSquadrons(faction, tech) {
+  const tier = Math.max(0, Math.min(SPAWN_TIERS - 1, Math.floor(Number.isFinite(tech) ? tech : SPAWN_TIERS - 1))),
+    k = up(faction) + '|' + tier;
   if (!carriedBy.has(k)) {
     const out = new Set();
     for (const t of db.types.values()) {
-      if (t.str('Ship_Design_Id') || t.bool('Cinematic_Object_Only') || !t.list('Affiliation').some(a => up(a) === k)) continue;
-      for (let n = 0; n < SPAWN_TIERS; n++)
-        for (const p of ['Starting_Spawned_Units_Tech_', 'Reserve_Spawned_Units_Tech_'])
-          for (const row of t.tuples(p + n)) for (let i = 0; i < row.length; i += 2) out.add(up(row[i]));
+      if (t.str('Ship_Design_Id') || t.bool('Cinematic_Object_Only') || t.bool('Is_Named_Hero') || !t.list('Affiliation').some(a => up(a) === up(faction))) continue;
+      for (const p of ['Starting_Spawned_Units_Tech_', 'Reserve_Spawned_Units_Tech_'])
+        for (let n = tier; n >= 0; n--) {
+          const rows = t.tuples(p + n);
+          if (!rows.length) continue;
+          for (const row of rows) for (let i = 0; i < row.length; i += 2) out.add(up(row[i]));
+          break;
+        }
     }
     carriedBy.set(k, out);
   }
   return carriedBy.get(k);
 }
 
-// Squadrons a player can put in a hangar: their faction's, at or below their tech level, that they can either build
-// or that their stock carriers already fly.
+// Squadrons a player can put in a hangar: their faction's that they can either build (at or below their tech level) or
+// that their stock carriers fly at it. A squadron above tech level 5 (Thrawn's Revenge's 99) is gated by the carriers alone,
+// and so is one with no price (it cannot be built). An unpriced Neutral squadron the faction's own carriers fly counts as
+// its own (the CIS Providence flies Neutral droids).
 export function availableSquadrons(player) {
   const has = (list, t) => (list || []).some(n => up(n) === up(t.name));
-  const carried = carriedSquadrons(player.faction);
+  const carried = carriedSquadrons(player.faction, player.tech);
   return [...db.types.values()]
-    .filter(
-      t =>
-        isSquadron(t) &&
-        t.list('Affiliation').some(a => up(a) === up(player.faction)) &&
-        t.num('Tech_Level', 0) <= (player.tech ?? 99) &&
-        !has(player.lockedTypes, t) &&
-        !has(player.disabledTypes, t) && // not yet researched (mods grey these out)
-        (carried.has(up(t.name)) || !(t.bool('Build_Initially_Locked') && !has(player.unlockedTypes, t)))
-    )
-    .sort((a, b) => a.num('Build_Cost_Credits', 0) - b.num('Build_Cost_Credits', 0));
+    .filter(t => {
+      if (!isSquadron(t)) return false;
+      const flown = carried.has(up(t.name)),
+        aff = t.list('Affiliation').map(up);
+      if (!aff.includes(up(player.faction)) && !(flown && aff.includes('NEUTRAL') && t.num('Build_Cost_Credits', 0) <= 0)) return false;
+      if (has(player.lockedTypes, t) || has(player.disabledTypes, t)) return false; // disabled: not yet researched (mods grey these out)
+      if (t.num('Tech_Level', 0) > 5 || t.num('Build_Cost_Credits', 0) <= 0) return flown;
+      return t.num('Tech_Level', 0) <= (player.tech ?? 99) && (flown || !(t.bool('Build_Initially_Locked') && !has(player.unlockedTypes, t)));
+    })
+    .sort((a, b) => squadronCost(a) - squadronCost(b));
 }
 
 const hangarValue = list =>
-  (list || []).reduce((a, e) => a + (e.start + Math.max(0, e.reserve)) * (db.type(e.type)?.num('Build_Cost_Credits', 0) || 0), 0) *
+  (list || []).reduce((a, e) => a + (e.start + Math.max(0, e.reserve)) * (db.type(e.type) ? squadronCost(db.type(e.type)) : 0), 0) *
   HANGAR_COST_SHARE;
 
 // Hangar size is part of the design: `hangarSize: { launch, capacity }` — bays (squadrons in space at once) and

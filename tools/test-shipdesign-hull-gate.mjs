@@ -19,7 +19,7 @@ globalThis.fetch = async input => {
 };
 const { db, loadGameData } = await import('../public/js/gamedata.js');
 await loadGameData();
-const { buildableByFaction } = await import('../public/js/game/galacticproduction.js');
+const { buildableByFaction, structureRequirements, yardGate } = await import('../public/js/game/galacticproduction.js');
 const sd = await import('../public/js/game/shipdesign.js');
 
 // A player who has researched everything, so only the faction's own rules narrow the list.
@@ -51,6 +51,16 @@ for (const f of db.factions.values()) {
   narrowed += all.length - kept.length;
 }
 
+// The panel's gate (yardGate) is never total: a faction that can own none of the yards its hulls want (Awakening of the
+// Rebellion's Warlords: Imperial hulls, Empire-only yard) gets them some other way, so it keeps all of them.
+for (const f of db.factions.values()) {
+  const mine = ships(everything(f.name), false),
+    needing = mine.filter(t => structureRequirements(t).length),
+    gate = yardGate(f.name, mine);
+  if (needing.length) assert.ok(needing.some(gate), `${f.name}: the gate leaves it some hull that needs a shipyard`);
+  assert.ok(mine.filter(gate).every(t => !needing.includes(t) || buildableByFaction(t, f.name) || !needing.some(n => buildableByFaction(n, f.name))), `${f.name}: yardGate only narrows a faction that builds some of its hulls`);
+}
+
 if (db.type('Imperial_I_Star_Destroyer') && db.faction('EmpireoftheHand')) {
   // Thrawn's Revenge: the Empire of the Hand's list names the Imperial I, but no shipyard it can own builds it.
   const hand = everything('EmpireoftheHand'),
@@ -63,6 +73,7 @@ if (db.type('Imperial_I_Star_Destroyer') && db.faction('EmpireoftheHand')) {
   assert.ok(narrowed > 0, 'the gate removed hulls on Thrawn\'s Revenge');
   console.log('ship designer hull gate ok on Thrawn\'s Revenge:', narrowed, 'hull entries removed across factions');
 } else {
-  assert.equal(narrowed, 0, 'the base game has no such hulls: the gate removes nothing');
+  // Only the base game is known to list no hull its faction cannot build; other mods (Awakening of the Rebellion) do.
+  if (!modPath) assert.equal(narrowed, 0, 'the base game has no such hulls: the gate removes nothing');
   console.log('ship designer hull gate ok on the base game (nothing removed). Set SWR_TEST_MOD to Thrawn\'s Revenge for the mod check.');
 }

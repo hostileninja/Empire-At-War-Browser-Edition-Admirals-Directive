@@ -101,9 +101,21 @@ freed like before. A true "plated over" look would need new art (the models have
   active, and the totals stay within launch and capacity.
 - Offered squadrons: the faction's, at or below the player's tech level, that the player can build **or** that a stock
   ship or station of the faction carries. The Empire's TIE Fighter and Bomber can't be built at a shipyard in Forces of
-  Corruption, only flown from carriers.
-- Price: ± 25% (`HANGAR_COST_SHARE`) of each squadron's build cost × count, relative to the stock complement. A stock
-  hangar keeps the stock price.
+  Corruption, only flown from carriers. A squadron whose `Tech_Level` is above 5 (Thrawn's Revenge sets 99 on nearly every
+  fighter) has no tech gate of its own: it is offered when a stock carrier of the faction flies it at the player's tech
+  tier (the highest spawn tier at or below it that lists anything, as `spawnList` picks). Hull stock hangars read the same
+  way, so a Thrawn's Revenge Nebulon has its real 2 bays / 4 berths.
+- Unpriced squadrons: a mod's carrier-only fighters (the CIS droids on the Providence in the AOTR CIS mod) list no
+  `Build_Cost_Credits`. They still count as squadrons (a price test used to file them as "garrison ships" and the hull
+  showed no hangar), they are offered when the faction's own carriers fly them even though their `Affiliation` is Neutral,
+  and they are priced at the median priced squadron so adding one is not free. A named hero's own wing is not counted as
+  the faction's.
+- Sizes: Thrawn's Revenge makes each fighter `_Half` (6 craft), standard (12) and `_Double` (24), all with the same listed
+  `Build_Cost_Credits` and each taking **one berth**. `squadronCost` scales the cost by craft against the standard
+  squadron of the family (Half ×0.5, Double ×2), and the squadron picker shows the craft count. Berth tonnage is not
+  scaled: a Double fills a berth with four times a Half's fighters for the same 4 t.
+- Price: ± 25% (`HANGAR_COST_SHARE`) of each squadron's cost (`squadronCost`) × count, relative to the stock complement. A
+  stock hangar keeps the stock price.
 - Built type: tier 0 gets the design's rows, and tiers 1–5 are blanked, so the stock complement never comes back with
   tech. The sim (`spawnList`), model preloading and auto-resolve/galactic strength (`startingSpawns`) all read these
   fields, so nothing else needed changing.
@@ -138,6 +150,11 @@ one the faction may own (a name the data does not define, or a structure that na
 the build list). The panel gives it to `setHullGate` when it opens, and `designableHulls` applies it to ships. The weapon
 palette, abilities and design codes all read `designableHulls`, so they follow. It needs no game state: it does not
 hide hulls for lack of a shipyard level or planet the player has not got yet, only hulls the faction can never build.
+The panel builds its gate with `yardGate(faction, hulls)`, which applies `buildableByFaction` only to a faction that can
+build at least one of its yard-requiring hulls. A faction that can build none (the Warlords in the AOTR CIS mod: Imperial
+hulls that need an Empire-only yard) evidently gets them by capture or script, which the data does not show, so it is not
+gated and keeps them all.
+
 Stations are not gated. In the base game it removes nothing. Tested in `tools/test-shipdesign-hull-gate.mjs` (set
 `SWR_TEST_MOD` to the Thrawn's Revenge folder for the mod check).
 

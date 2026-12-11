@@ -77,7 +77,61 @@ const skipped = () => {
   }
 };
 
+// The strip below is hidden on the launcher page (index.html: the site's own download is not on offer), so in the app every
+// update message is a dialog over the launcher instead. An update is the one thing a player must not miss: it opens by
+// itself when the app starts and a newer release is out, and again for anything the player asks ("Check for updates").
+const DIALOG_STYLE = `
+.upd-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(1,3,7,.82)}
+.upd-card{box-sizing:border-box;width:min(540px,100%);max-height:90vh;overflow:auto;padding:26px 28px 22px;background:var(--bg,#010307);color:var(--bone,#e6dfcc);border:1px solid var(--line-hi,rgba(230,223,204,.3));border-top:3px solid var(--imp,#30d5c8);box-shadow:0 20px 70px rgba(0,0,0,.7)}
+.upd-badge{font:700 11px/1.3 var(--disp,sans-serif);letter-spacing:.3em;text-transform:uppercase;color:var(--imp,#30d5c8)}
+.upd-what{margin-top:8px;font:600 20px/1.25 var(--disp,sans-serif);letter-spacing:.06em;text-transform:uppercase}
+.upd-state{margin-top:10px;font-size:15px;line-height:1.5}
+.upd-note{margin-top:6px;font-size:12px;color:var(--bone-3,#9a9484)}
+.upd-notes{max-height:min(34vh,16em);overflow:auto;margin:12px 0 0;padding:10px 12px;white-space:pre-wrap;font:12px/1.5 var(--mono,monospace);color:var(--bone-2,#c9c2ae);background:var(--well,rgba(230,223,204,.035));border:1px solid var(--line,rgba(230,223,204,.14))}
+.upd-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:20px}
+.upd-acts button.primary{border-color:var(--imp,#30d5c8);color:var(--imp,#30d5c8)}
+`;
+let dialogBox = null;
+function dialog({ badge, what, state, note = '', notes = '', acts = [] }) {
+  if (!dialogBox) {
+    if (!document.getElementById('upd-style')) {
+      const css = el('style');
+      css.id = 'upd-style';
+      css.textContent = DIALOG_STYLE;
+      document.head.append(css);
+    }
+    const overlay = el('div', 'upd-overlay'),
+      card = el('div', 'upd-card');
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'upd-what');
+    overlay.setAttribute('aria-live', 'polite');
+    const what = el('div', 'upd-what');
+    what.id = 'upd-what';
+    card.append(el('div', 'upd-badge'), what, el('div', 'upd-state'), el('div', 'upd-note'), el('pre', 'upd-notes'), el('div', 'upd-acts'));
+    overlay.append(card);
+    // Escape is "not now", but only while there is a way out: nobody closes an install halfway
+    overlay.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && overlay.querySelector('.upd-acts').children.length) hide();
+    });
+    document.body.append(overlay);
+    dialogBox = overlay;
+  }
+  const q = c => dialogBox.querySelector('.' + c);
+  q('upd-badge').textContent = badge;
+  q('upd-what').textContent = what;
+  q('upd-state').textContent = state;
+  q('upd-note').textContent = note;
+  q('upd-note').hidden = !note;
+  q('upd-notes').textContent = notes;
+  q('upd-notes').hidden = !notes;
+  q('upd-acts').replaceChildren(...acts);
+  const first = q('upd-acts').querySelector('button');
+  if (first) first.focus();
+}
+
 function strip({ badge, what, state, note = '', notes = '', acts = [] }) {
+  if (inApp()) return dialog({ badge, what, state, note, notes, acts });
   $('desktop').classList.remove('hidden');
   $('deskBadge').textContent = badge;
   $('deskWhat').textContent = what;
@@ -87,7 +141,12 @@ function strip({ badge, what, state, note = '', notes = '', acts = [] }) {
   $('deskNotes').classList.toggle('hidden', !notes);
   $('deskActs').replaceChildren(...acts);
 }
-const hide = () => $('desktop').classList.add('hidden');
+const hide = () => {
+  if (dialogBox) {
+    dialogBox.remove();
+    dialogBox = null;
+  } else $('desktop').classList.add('hidden');
+};
 
 export function desktopStrip() {
   return inApp() ? inTheApp() : onTheSite();
@@ -186,12 +245,12 @@ async function look(asked) {
   strip({
     badge: 'Update',
     what: 'An update is ready',
-    state: `Version ${u.version} is out - you have ${u.current}. Install it now, or go on with this one.`,
+    state: `Version ${u.version} is out and you have ${u.current}. Update now? The app closes, installs it and starts again by itself.`,
     note: u.date ? 'Released ' + new Date(u.date.replace(/ \+00:00:00$/, 'Z')).toLocaleDateString() : '',
     notes: u.notes || '',
     acts: [
-      button('Install and restart', install),
-      button('Not now', hide, '', 'Asked again the next time the app starts'),
+      button('Update now', install, 'primary'),
+      button('Later', hide, '', 'Asked again the next time the app starts'),
       button(
         'Skip this version',
         () => {

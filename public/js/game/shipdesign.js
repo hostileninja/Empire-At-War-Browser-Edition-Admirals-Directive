@@ -252,9 +252,17 @@ export function hullHangar(hull) {
   const start = spawnPairs(hull, 'Starting_Spawned_Units_Tech_'),
     reserve = spawnPairs(hull, 'Reserve_Spawned_Units_Tech_');
   if (!start.length) return null;
-  const all = start
-    .filter(([n]) => db.type(n))
-    .map(([n, s]) => ({ type: db.type(n).name, start: s, reserve: reserve.find(r => up(r[0]) === up(n))?.[1] || 0 }));
+  // a squadron listed twice (Thrawn's Revenge's Foreas carrier) is one entry: the battle gives each row the same reserve
+  const rows = new Map();
+  for (const [n, s] of start) {
+    const t = db.type(n);
+    if (!t) continue;
+    const e = rows.get(t.name) || { type: t.name, start: 0, reserve: 0 };
+    e.start += s;
+    e.reserve += reserve.find(r => up(r[0]) === up(n))?.[1] || 0;
+    rows.set(t.name, e);
+  }
+  const all = [...rows.values()];
   // Ships in a garrison (a station's Tartans and Acclamators) are not hangar squadrons: kept as they are, outside the
   // bays and berths.
   const fixed = all.filter(e => !isSquadron(db.type(e.type)));
@@ -349,6 +357,15 @@ export function availableSquadrons(player) {
     .sort((a, b) => squadronCost(a) - squadronCost(b));
 }
 
+// Whether a design may carry a squadron: its owner's; one its own hull already flies (the stock loadout must always be
+// valid: Dark Times arms many carriers with fighters affiliated to Neutral or to another faction, the CIS Providence's
+// Vulture droids among them); or an unpriced Neutral one the owner's carriers fly, which availableSquadrons offers.
+function mayCarry(owner, stock, t) {
+  const aff = t.list('Affiliation').map(up);
+  if (aff.includes(up(owner)) || stock?.stock.some(e => up(e.type) === up(t.name))) return true;
+  return aff.includes('NEUTRAL') && t.num('Build_Cost_Credits', 0) <= 0 && carriedSquadrons(owner).has(up(t.name));
+}
+
 const hangarValue = list =>
   (list || []).reduce((a, e) => a + (e.start + Math.max(0, e.reserve)) * (db.type(e.type) ? squadronCost(db.type(e.type)) : 0), 0) *
   HANGAR_COST_SHARE;
@@ -430,7 +447,8 @@ export function hangarStats(design, hull) {
   if (size.capacity > lim.capacity) problems.push(`Hangar: at most ${lim.capacity} berths on this hull`);
   if (size.launch > size.capacity) problems.push('Hangar: more bays than berths');
   if (size.capacity > 0 && size.launch === 0) problems.push('Hangar: berths need at least one bay to launch from');
-  const bays = lim.stockBay || (design.mounts || []).some(m => isBay(db.hardpoint(m.component)));
+  // a hull that flies fighters as it is needs no bay added, hardpoint or not (some mods' carriers have none)
+  const bays = lim.stockBay || !!h?.stock.length || (design.mounts || []).some(m => isBay(db.hardpoint(m.component)));
   if (size.launch > 0 && !bays) problems.push('Hangar: place a hangar bay on the hull for the fighters to launch from');
   if (!Number.isInteger(wings) || wings < 0) problems.push('Hangar: bad boarding craft count');
   else if (wings && (h?.unlimited || !size.launch)) problems.push('Hangar: boarding craft need a ship’s hangar');
@@ -441,7 +459,7 @@ export function hangarStats(design, hull) {
     const t = db.type(e.type);
     const bad = why => problems.push(`Hangar ${i + 1}: ${why}`);
     if (!isSquadron(t)) return bad(`${e.type} is not a squadron`);
-    if (design.owner && !t.list('Affiliation').some(a => up(a) === up(design.owner))) return bad(`${design.owner} does not fly ${t.name}`);
+    if (design.owner && !mayCarry(design.owner, h, t)) return bad(`${design.owner} does not fly ${t.name}`);
     if (!Number.isInteger(e.start) || !Number.isInteger(e.reserve) || e.start < 0 || (e.reserve < 0 && !(h?.unlimited && e.reserve === -1)))
       return bad('bad count');
     if (e.start < 1) return bad('needs at least one active squadron (reserves only replace active ones)');

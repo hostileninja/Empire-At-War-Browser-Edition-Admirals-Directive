@@ -1422,6 +1422,8 @@ export class LandGame {
           prop.prop = { grp, inst, file, entry: (this.propAnims || []).find(p => p.grp === grp) || null };
           this.world.mapObjects.set(mapIndex, [prop]);
         }
+        // only the map's own props: a bridge's deck over untextured ground is walkable
+        if (mapIndex >= 0) this.world.floorProp(o, inst.model);
         if (beh(o.type).has('LAND_OBSTACLE') || beh(o.type).has('WALL')) {
           const cells = [],
             c = this.world.blockObstacle(o, await loadALO(file).catch(() => null), cells);
@@ -1555,7 +1557,9 @@ export class LandGame {
                   ...en(st.structure)
                 }
               : null,
-          building: st.building ? { uc: st.building.uc.name, side: st.building.side, left: r1(st.building.left) } : null
+          building: st.building
+            ? { uc: st.building.uc.name, side: st.building.side, left: r1(st.building.left), hp: st.building.unit ? r1(st.building.unit.health) : st.building.hp }
+            : null
         })),
         squads: live.map(q => ({
           type: q.type.name,
@@ -1865,7 +1869,7 @@ export class LandGame {
         }
         if (sv.building) {
           const uc = db.type(sv.building.uc);
-          if (uc) st.building = { uc, type: uc, side: sv.building.side, left: sv.building.left, total: timeOf(uc) };
+          if (uc) st.building = { uc, type: uc, side: sv.building.side, left: sv.building.left, total: timeOf(uc), hp: sv.building.hp };
         }
       })
     );

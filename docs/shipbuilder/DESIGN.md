@@ -99,6 +99,9 @@ freed like before. A true "plated over" look would need new art (the models have
   sets the limits: **launch** = total active squadrons (ISD 3), **capacity** = active + reserve (ISD 15).
 - A design may set `hangar: [{ type, start, reserve }]` (omitted = stock). Each type appears once, needs at least 1
   active, and the totals stay within launch and capacity.
+- A hull's own loadout is always valid (`mayCarry`): its stock squadrons may stay or be put back whatever their
+  `Affiliation` (Dark Times lists many as Neutral or another faction's), a squadron listed twice counts as one entry,
+  and a hull that already flies fighters needs no bay added, fighter-bay hardpoint or not.
 - Offered squadrons: the faction's, at or below the player's tech level, that the player can build **or** that a stock
   ship or station of the faction carries. The Empire's TIE Fighter and Bomber can't be built at a shipyard in Forces of
   Corruption, only flown from carriers. A squadron whose `Tech_Level` is above 5 (Thrawn's Revenge sets 99 on nearly every

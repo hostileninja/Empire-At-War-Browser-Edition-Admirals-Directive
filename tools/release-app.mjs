@@ -77,7 +77,8 @@ const newer = (a, b) => {
 };
 const notesOf = version => {
   const hit = git('log', '-1', '--format=%H', `--grep=^Release ${version.replace(/\./g, '\\.')}$`);
-  return hit ? { commit: hit, notes: git('log', '-1', '--format=%b', hit) } : null;
+  // the commit body is what players read, so git's own trailer lines stay out of it
+  return hit ? { commit: hit, notes: git('log', '-1', '--format=%b', hit).replace(/^Co-Authored-By:.*$/gim, '').trim() } : null;
 };
 const onGitHub = tag => !!git('ls-remote', '--tags', 'origin', 'refs/tags/' + tag);
 

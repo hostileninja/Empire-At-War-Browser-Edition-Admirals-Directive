@@ -1,12 +1,13 @@
 // The hangar's squadron list on a mod that sets Tech_Level 99 on its fighters (Thrawn's Revenge): its carriers, not the
 // squadron's own tech level, say which fighters a tech tier flies, and each fighter comes in Half (6 craft), standard (12)
 // and Double (24) sizes that list one Build_Cost_Credits. Base game: the list is still the faction's, cheapest first.
-// With SWR_TEST_MOD pointing at Thrawn's Revenge it also checks the New Republic (REBEL) hangar.
+// With SWR_TEST_MOD pointing at Thrawn's Revenge it also checks the New Republic (REBEL) hangar. A submod is given
+// after its base mod, separated by a semicolon (Awakening of the Rebellion;Dark Times).
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { openGame } from './megfs.mjs';
 const modPath = process.env.SWR_TEST_MOD;
-const archive = openGame(fileURLToPath(new URL('../../Star Wars Empire at War', import.meta.url)), modPath ? [modPath] : []);
+const archive = openGame(fileURLToPath(new URL('../../Star Wars Empire at War', import.meta.url)), modPath ? modPath.split(';') : []);
 globalThis.fetch = async input => {
   const path = String(input);
   if (path.startsWith('api/find?q=')) {
@@ -36,6 +37,35 @@ for (const t of db.types.values()) {
     assert.ok(!db.type(e.type).list('Squadron_Units').length || db.type(e.type).bool('Is_Named_Hero'), `${t.name}: ${e.type} is a squadron, not a garrison ship`);
 }
 for (const t of db.types.values()) if (sd.isSquadron(t)) assert.ok(sd.squadronCost(t) > 0 || ![...db.types.values()].some(x => sd.isSquadron(x) && x.num('Build_Cost_Credits', 0) > 0), `${t.name} has a price`);
+
+// Any game: a hull's own loadout is always a valid design for every faction that flies the hull. Dark Times arms its
+// carriers with Neutral and other factions' fighters (the CIS Providence's Vulture droids), which were then rejected.
+const stockHangarProblems = (faction, hull) =>
+  sd.designStats({ owner: faction, hull: hull.name, slots: {}, mounts: [] }).problems.filter(p => p.startsWith('Hangar'));
+let checked = 0;
+for (const f of db.factions.values())
+  for (const t of db.types.values()) {
+    if (!t.list('Affiliation').includes(f.name) || !sd.isDesignableHull(t) || !sd.hullHangar(t)?.stock.length) continue;
+    assert.deepEqual(stockHangarProblems(f.name, t), [], `${f.name} ${t.name}: its own hangar`);
+    checked++;
+  }
+assert.ok(checked > 0, 'some carriers were checked');
+
+// The same on any data: the Star Destroyer's own fighters, made Neutral, are still its own.
+if (!modPath) {
+  const isd = db.type('Star_Destroyer'),
+    own = sd.hullHangar(isd).stock.map(e => db.type(e.type));
+  const was = own.map(t => t.props.get('affiliation'));
+  own.forEach(t => t.props.set('affiliation', ['Neutral']));
+  assert.deepEqual(stockHangarProblems('Empire', isd), [], 'a stock squadron of another affiliation is allowed on its hull');
+  // a Rebel hull has no claim to them: it never flew them, and no Rebel carrier does
+  const other = db.type('Calamari_Cruiser');
+  if (other) {
+    const design = { owner: 'Rebel', hull: other.name, slots: {}, mounts: [], hangarSize: { launch: 1, capacity: 1 }, hangar: [{ type: own[0].name, start: 1, reserve: 0 }] };
+    assert.ok(sd.designStats(design).problems.some(p => /does not fly/.test(p)), 'another side may not borrow them');
+  }
+  own.forEach((t, i) => (was[i] ? t.props.set('affiliation', was[i]) : t.props.delete('affiliation')));
+}
 
 if (db.type('X_Wing_Squadron_Half') && db.type('X_Wing_Squadron_Double')) {
   const half = db.type('X_Wing_Squadron_Half'),

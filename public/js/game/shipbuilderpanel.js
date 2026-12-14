@@ -572,7 +572,9 @@ export class ShipBuilderPanel {
     this.hull = hull;
     this.slots = sd.hullSlots(hull);
     this.catalog = sd.componentCatalog(this.player.faction, this.player); // only weapons from hulls researched so far
-    this.squadrons = sd.availableSquadrons(this.player);
+    // what the player can field, and always what the hull itself flies, so a removed stock squadron can be put back
+    const own = (sd.hullHangar(hull)?.stock || []).map(e => db.type(e.type));
+    this.squadrons = [...new Set([...sd.availableSquadrons(this.player), ...own])];
     this.stockStats = sd.designStats({ id: 'stock', hull: hull.name, slots: {} });
     this.selected = null;
     this.armed = null;
@@ -917,7 +919,7 @@ export class ShipBuilderPanel {
     );
     box.append(presets);
     if (!size.launch) return;
-    const hasBay = lim.stockBay || this.design.mounts.some(m => sd.isBay(db.hardpoint(m.component)));
+    const hasBay = lim.stockBay || !!H?.stock.length || this.design.mounts.some(m => sd.isBay(db.hardpoint(m.component)));
     const status = document.createElement('div');
     status.style.cssText = 'color:var(--dim);margin:6px 0 4px';
     status.innerHTML =

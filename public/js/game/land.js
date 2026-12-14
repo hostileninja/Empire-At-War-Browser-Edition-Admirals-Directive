@@ -56,6 +56,8 @@ const ROPE_SLIDE = 3.9 * LOGIC_FPS;
 export const landSpeedFactor = () => db.constants.num('Object_Max_Speed_Multiplier_Land', 1);
 const SLICE_MS = 1.5;
 const SHAPE = { head: 18, waist: 8, foot: 1, step: 10 };
+// how far above and below the ground a prop's surface may lie and still be a floor units stand on
+const FLOOR = { above: 18, below: 40 };
 const FOE_CELL = 128,
   FOE_PAD = 24,
   CLUTTER_CELL = 128,
@@ -1204,6 +1206,9 @@ export class LandWorld {
       this.wet[i] = k & TERRAIN.WATER || (T.water && T.water.on && T.heights[i] < T.water.level) ? 1 : 0;
     }
     this.baseKind = this.kind.slice();
+    // untextured ground the map still paints passable: a hole, unless a prop lays a floor over it (floorProp)
+    this.holes = new Set();
+    if (p) for (let i = 0; i < n * n; i++) if (!T.layers[T.layerIndex[i]]?.texture && !(p[i] & TERRAIN.IMPASSABLE)) this.holes.add(i);
     this.occ = new Map();
     this.moveTries = new Set();
     this.paths = new LandPaths(this);
@@ -1946,6 +1951,55 @@ export class LandWorld {
           gy = (H[Math.max(0, iy - 1) * n + ix] - H[Math.min(n - 1, iy + 1) * n + ix]) / (2 * CELL);
         if (1 / Math.sqrt(gx * gx + gy * gy + 1) >= flat) cells.add(i);
       }
+  }
+
+  // Ground with no texture is a hole and impassable, except where a map prop makes a floor there: a bridge (Nevarro's
+  // over its lava) stands over such ground, which the map's passability paints walkable. Opens those cells.
+  floorProp(o, model) {
+    if (!this.holes?.size || !model) return 0;
+    const mesh = collisionOf(model) || shapeOf(model);
+    if (!mesh) return 0;
+    const n = this.n,
+      T = this.terrain,
+      obj = placeRotation(new THREE.Object3D(), o.rot || [0, 0, 0]);
+    obj.position.set(o.pos[0], o.pos[1], o.pos[2] || 0);
+    obj.scale.setScalar(o.type.num('Scale_Factor', 1) * (o.scale || 1));
+    obj.updateMatrix();
+    const inv = obj.matrix.clone().invert(),
+      b = mesh.box,
+      v = new THREE.Vector3(),
+      e = new THREE.Vector3();
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      v.set(b[i & 1 ? 3 : 0], b[i & 2 ? 4 : 1], b[i & 4 ? 5 : 2]).applyMatrix4(obj.matrix);
+      x0 = Math.min(x0, v.x);
+      y0 = Math.min(y0, v.y);
+      x1 = Math.max(x1, v.x);
+      y1 = Math.max(y1, v.y);
+    }
+    const opened = [];
+    for (let iy = Math.max(0, Math.floor(y0 / CELL)); iy <= Math.min(n - 1, Math.ceil(y1 / CELL)); iy++)
+      for (let ix = Math.max(0, Math.floor(x0 / CELL)); ix <= Math.min(n - 1, Math.ceil(x1 / CELL)); ix++) {
+        const k = iy * n + ix;
+        if (!this.holes.has(k)) continue;
+        const g = T.heights[k];
+        v.set(ix * CELL, iy * CELL, g + FLOOR.above).applyMatrix4(inv);
+        e.set(ix * CELL, iy * CELL, g - FLOOR.below)
+          .applyMatrix4(inv)
+          .sub(v);
+        if (meshHit(mesh, v.x, v.y, v.z, e.x, e.y, e.z) < 0) continue;
+        const painted = T.passability[k];
+        this.baseKind[k] = painted & ~TERRAIN.CLEAR || painted;
+        this.wet[k] = painted & TERRAIN.WATER ? 1 : 0;
+        this.holes.delete(k);
+        this.reKind(k);
+        opened.push(k);
+      }
+    if (opened.length) this.groundChanged(opened);
+    return opened.length;
   }
 
   blockObstacle(o, model, cells = null, boxModel = null) {
@@ -2997,7 +3051,105 @@ export class LandWorld {
     return null;
   }
 
+  // While a build pad raises a structure, the unfinished one stands there and can be shot: the data gives each its own
+  // health and armor (TACTICAL_UNDER_CONSTRUCTION). Shot down, the build is lost and so is what it cost. It is not the
+  // pad's structure (site: null): it counts as no base building, earns nothing and cannot be sold.
+  async raiseScaffold(site, job) {
+    const type = job.uc,
+      file = type.str('Land_Model_Name');
+    if (!file || !/\bTACTICAL_UNDER_CONSTRUCTION\b/i.test(type.str('Behavior') + ' ' + type.str('LandBehavior'))) return;
+    // a spawn turn: the lockstep holds the next tick until it stands, so it appears on the same tick everywhere
+    const turn = this.spawnTurn();
+    try {
+      const [inst, clip] = await Promise.all([
+        loadModel(file, { teamColor: this.teamColorFor(job.side, type), alts: true }).catch(() => null),
+        animOf(type, 'BUILD')
+      ]);
+      await turn.ready;
+      if (inst && site.building === job && !job.done) this.standScaffold(site, job, inst, clip);
+    } finally {
+      turn.done();
+    }
+  }
+
+  standScaffold(site, job, inst, clip) {
+    const type = job.uc;
+    const holder = new THREE.Group();
+    holder.add(inst.root);
+    const z = site.mdu || site.wall ? site.z : heightAt(this.terrain, site.x, site.y);
+    holder.position.set(site.x, site.y, z);
+    placeRotation(holder, site.rot);
+    holder.scale.setScalar(type.num('Scale_Factor', 1) * site.scale);
+    holder.userData.casts = true;
+    this.scene.add(holder);
+    const squad = new LandSquad(this, type, job.side, { structure: true }),
+      health = landHealth(type, 250);
+    const u = landUnit({
+      type,
+      squad,
+      off: { x: 0, y: 0 },
+      holder,
+      inst,
+      x: site.x,
+      y: site.y,
+      z,
+      heading: site.rot[2] * DEG,
+      speed: 0,
+      turn: 0,
+      path: [],
+      anims: {},
+      anim: null,
+      animKind: '',
+      side: job.side,
+      dead: false,
+      gone: false,
+      target: null,
+      structure: true,
+      site: null,
+      scaffold: { site, job },
+      maxHealth: health,
+      health: Math.min(health, job.hp ?? health),
+      maxShield: 0,
+      shield: 0,
+      armor: type.str('Armor_Type'),
+      aimZ: type.num('Ranged_Target_Z_Adjust', 6),
+      range: 0,
+      weapon: null,
+      turret: null,
+      kind: 'STRUCTURE',
+      hitRadius: Math.max(20, type.num('Select_Box_Scale', 90) * 0.3),
+      captures: false,
+      inaccuracy: [],
+      builds: [],
+      queue: [],
+      income: null,
+      isBase: false,
+      heals: []
+    });
+    squad.members.push(u);
+    this.units.push(u);
+    this.squads.push(squad);
+    job.unit = u;
+    // posed before its first drawing, which would otherwise hide for good the girders the build animation shows
+    if (clip) (job.pose = new AnimState(inst, clip)).seek(1 - job.left / job.total);
+  }
+
+  // Takes a job's unfinished structure away: it is finished or called off.
+  dropScaffold(job) {
+    const u = job?.unit;
+    if (!u || u.dead) return;
+    job.unit = job.pose = null;
+    u.dead = true;
+    u.gone = true;
+    u.target = null;
+    u.died = -1e9;
+    u.health = 0;
+    this.scene.remove(u.holder);
+    u.squad.members = [];
+  }
+
   async finishSite(site, uc, side = site.side) {
+    this.dropScaffold(site.building);
     const type = db.type(uc.str('Tactical_Buildable_Constructed')) || uc;
     const file = type.str('Land_Model_Name'),
       inst = file && (await loadModel(file, { teamColor: this.teamColorFor(side, type), alts: true }).catch(() => null));
@@ -3313,6 +3465,7 @@ export class LandWorld {
   cancelSite(site) {
     const b = site && site.building;
     if (!b || b.done) return;
+    this.dropScaffold(b);
     site.building = null;
     this.credits[b.side] += costOf(b.uc, this.factions[b.side]);
   }
@@ -4056,12 +4209,20 @@ export class LandWorld {
       if (site.padHolder) site.padHolder.visible = !site.structure;
       const b = site.building;
       if (b && !site.base && !this.ally(site.point.side, b.side)) {
+        this.dropScaffold(b);
         site.building = null;
         continue;
       }
-      if (b && !b.done && (b.left -= dt) <= 0) {
-        b.done = true;
-        this.finishSite(site, b.uc, b.side);
+      if (b && !b.done) {
+        if (!b.raised) {
+          b.raised = true;
+          this.raiseScaffold(site, b);
+        }
+        b.pose?.seek(1 - b.left / b.total);
+        if ((b.left -= dt) <= 0) {
+          b.done = true;
+          this.finishSite(site, b.uc, b.side);
+        }
       }
     }
   }
@@ -5960,6 +6121,12 @@ export class LandWorld {
         if (u.site) {
           u.site.structure = null;
           u.site.readyAt = this.time + (u.site.pad ? u.site.pad.num('Minimum_Time_Before_Pad_Can_Build_Again', 0) : 0);
+        }
+        // an unfinished structure shot down: its pad's build is lost, with no refund
+        const lost = u.scaffold;
+        if (lost && lost.site.building === lost.job) {
+          lost.site.building = null;
+          lost.site.readyAt = this.time + (lost.site.pad ? lost.site.pad.num('Minimum_Time_Before_Pad_Can_Build_Again', 0) : 0);
         }
         this.unstamp(u);
         if (u.holds && u.holds.length) ungarrison(this, u);

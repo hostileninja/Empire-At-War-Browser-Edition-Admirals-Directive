@@ -18,6 +18,7 @@ import { takeRank } from './shipxp.js';
 import { takeUnitName, unitNameField } from './unitnames.js';
 import { reinforcePop } from './sim.js';
 import { isTacticalSuperweapon } from './tacticalsuperweapon.js';
+import { battleGid } from './battleunits.js';
 
 // Fleets this many seconds of galaxy travel away (or closer) can join a battle that is fought out.
 export const JOIN_WINDOW = 30;
@@ -73,6 +74,7 @@ export function inboundField(game, b) {
         company = carriedCompany(u);
       return {
         gid: index + ':' + ui,
+        nid: u.nid, // the result finds the ship by this (battleunits.js)
         type: type.name,
         ...(type === u.type ? conditionField(u) : {}),
         ...unitNameField(u),
@@ -173,18 +175,19 @@ function intoOrbit(g, f, p) {
 }
 
 // The galaxy takes the battle result: the fleets that showed up are now in orbit. Run before the result's losses are
-// applied, while battle ids ("fleet:unit") still match the fleets. Returns the fleets moved.
-export function landArrived(game, r) {
+// applied. `gids` (battleunits.js) finds the ships by unit id; without it, ids are places ("fleet:unit").
+// Returns the fleets moved.
+export function landArrived(game, r, gids = null) {
   const g = game.galaxy,
     moved = [];
   if (r?.mode === 'land' || !g.planets[r?.planet]) return moved;
-  for (const gid of r.arrived || []) {
-    const f = g.fleets[Number(String(gid).split(':')[0])];
-    if (!f?.leg || f.dest !== r.planet || moved.includes(f)) continue;
+  const arrived = new Set(r.arrived || []);
+  g.fleets.forEach((f, fi) => {
+    if (!f.leg || f.dest !== r.planet || !f.units.some((u, ui) => arrived.has(battleGid(gids, u, fi + ':' + ui)))) return;
     intoOrbit(g, f, r.planet);
     moved.push(f);
     game.story?.fleetEntered?.(f, g.planets[r.planet]);
-  }
+  });
   return moved;
 }
 

@@ -115,6 +115,17 @@ const fleetAt = (p, owner = empire) => {
   assert.equal(rec.cond, undefined, 'a full-strength survivor loses its record');
   f.units.splice(f.units.indexOf(rec), 1);
 }
+// the ship is found by unit id when fleets have shifted since the battle began: the roster's gid is no longer its place
+{
+  const { rec, f } = fleetAt(home);
+  const { rec: bystander } = fleetAt(other);
+  const stale = g.fleets.findIndex(x => x.units.includes(bystander)) + ':0';
+  C.applyBattleConditions(g, { condition: { [stale]: { hull: 0.4, hp: [1, 1] } } }, null, new Map([[rec, stale]]));
+  assert.deepEqual(rec.cond, { hull: 0.4, hp: [1, 1] }, 'the ship that fought is damaged');
+  assert.equal(bystander.cond, undefined, 'not whatever now stands in its old place');
+  f.units.splice(f.units.indexOf(rec), 1);
+  for (const x of g.fleets) if (x.units.includes(bystander)) x.units.splice(x.units.indexOf(bystander), 1);
+}
 // repair rates: own planet 5%, station 10% + 5%/level, nothing at an enemy planet or in deep space
 {
   const set = (p, level) => {

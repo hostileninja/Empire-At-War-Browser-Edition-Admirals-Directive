@@ -15,7 +15,7 @@ import { parseXML } from '../xml.js';
 import { gfx, pixelRatio, shadowSize, shadowReach, gammaOn } from '../gfx.js';
 import { Instances, mulInto } from './instances.js';
 import { fitShadowToView } from './shadowfit.js';
-import { ShotModels } from './shotmodels.js';
+import { ShotModels, shotEffectFrame, startShotIdle } from './shotmodels.js';
 import { LaserBatch } from './laser.js';
 import { TractorBeams } from './tractorbeam.js';
 import { SuperLaserBeams } from './superlaserbeam.js';
@@ -25,7 +25,6 @@ import { releaseRenderer } from '../rendererrelease.js';
 
 const DEG = Math.PI / 180;
 const NO_FX = [];
-const SHOT_FX_SCALE = false;
 const NO_INSTANCING = typeof location !== 'undefined' && new URLSearchParams(location.search).get('instancing') === '0';
 const boneShown = (b, root) => {
   for (; b && b !== root; b = b.parent) if (!b.visible) return false;
@@ -489,12 +488,18 @@ class RingBatch {
   }
 }
 const _beamFrom = new THREE.Vector3();
+export function beamOrigin(unit, bone, position) {
+  bone.getWorldPosition(position);
+  // Flattened ships keep the animated skeleton separate from the object that positions the meshes.
+  return unit.model.flat ? unit.obj.localToWorld(position) : position;
+}
+
 // Beam_Texture_Name and Num_Anim_Frames of the unit's Super_Laser_Ability, read once per ability.
 function superLaserLook(unit) {
   const def = unit.abilityState?.('SUPER_LASER')?.def;
-  if (!def) return { texture: 'tractor_beam01.tga', frames: 1 };
+  if (!def) return null;
   return (def.beamLook ??= {
-    texture: def.spec?.val('Beam_Texture_Name').trim() || 'tractor_beam01.tga',
+    texture: def.spec?.val('Beam_Texture_Name').trim(),
     frames: def.spec?.num('Num_Anim_Frames', 1) || 1
   });
 }
@@ -1281,7 +1286,7 @@ export class Renderer {
     }
     // The grid is a HUD visual: cinematic camera and H (hide HUD) hide it while fog keeps updating.
     const cl = document.body.classList;
-    f.mesh.visible = !this.cameraOverride && !cl.contains('cinematic') && !cl.contains('hud-hidden');
+    f.mesh.visible = !this.planetaryFlight && !this.cameraOverride && !cl.contains('cinematic') && !cl.contains('hud-hidden');
     const placing = !!this.fogPlacing;
     f.material.uniforms.placing.value = placing ? 1 : 0;
     if (placing !== f.placing) (f.placing = placing), (f.timer = 0);
@@ -1580,51 +1585,14 @@ export class Renderer {
     };
   }
 
-  startShotFx(p, look) {
-    const scale = p.def._shotModel.scale,
-      hs = [];
-    for (const px of look.proxies) {
-      const h = this.fxParticles.spawn(px.name, f => {
-        const inv = 1 / (Math.hypot(p.vx, p.vy, p.vz) || 1),
-          dx = p.vx * inv,
-          dy = p.vy * inv,
-          dz = p.vz * inv;
-        let ux = -dz * dx,
-          uy = -dz * dy,
-          uz = 1 - dz * dz;
-        const ul = Math.hypot(ux, uy, uz);
-        if (ul < 1e-4) {
-          ux = 1;
-          uy = 0;
-          uz = 0;
-        } else {
-          ux /= ul;
-          uy /= ul;
-          uz /= ul;
-        }
-        const ax = -(dy * uz - dz * uy),
-          ay = -(dz * ux - dx * uz),
-          az = -(dx * uy - dy * ux);
-        const lx = px.x * scale,
-          ly = px.y * scale,
-          lz = px.z * scale;
-        f.x = p.x + ax * lx - dx * ly + ux * lz;
-        f.y = p.y + ay * lx - dy * ly + uy * lz;
-        f.z = p.z + az * lx - dz * ly + uz * lz;
-        f.rot = Math.atan2(dy, dx) + Math.PI / 2;
-        f.roll = 0;
-        // the shot's effects tip up or down with its flight, as its model does
-        f.pitch = Math.asin(Math.max(-1, Math.min(1, dz)));
-        f.scale = SHOT_FX_SCALE ? scale : 1;
-        f.vx = p.vx;
-        f.vy = p.vy;
-        f.vz = p.vz;
-        return !p.hidden;
-      }, { basis: px.basis });
-      if (h) hs.push(h);
+  startShotFx(shot, look) {
+    const handles = [];
+    for (const proxy of look.proxies) {
+      const handle = this.fxParticles.spawn(proxy.name, frame => shotEffectFrame(frame, shot, proxy, look), { basis: proxy.basis });
+      if (handle) handles.push(handle);
     }
-    if (hs.length) this.shotFx.push(p);
-    return hs.length ? hs : NO_FX;
+    if (handles.length) this.shotFx.push(shot);
+    return handles.length ? handles : NO_FX;
   }
 
   attachProxy(u, px) {
@@ -1804,8 +1772,8 @@ export class Renderer {
     });
   }
 
-  hit(x, y, z, size, file = '') {
-    if (x === undefined) return;
+  hit(x, y, z, size, file = '', minimumDetail = -1) {
+    if (x === undefined || gfx.particle <= minimumDetail) return;
     if (file && this.fxParticles.systems.length < 450 && this.fxParticles.state(file) === 'ready') {
       this.fxParticles.burst(file, x, y, z);
       return;
@@ -1817,8 +1785,8 @@ export class Renderer {
     }
   }
 
-  shieldHit(x, y, z, target, file = '') {
-    if (x === undefined) return;
+  shieldHit(x, y, z, target, file = '', minimumDetail = -1) {
+    if (x === undefined || gfx.particle <= minimumDetail) return;
     if (file && this.fxParticles.systems.length < 450 && this.fxParticles.state(file) === 'ready') {
       this.fxParticles.burst(file, x, y, z);
       return;
@@ -1990,6 +1958,7 @@ export class Renderer {
       this.rig.apply(dt);
       if (this.chase && this.chase.active) this.chase.frame(this.camera, this.rig.x, this.rig.y, 0);
     }
+    this.planetaryFlight?.pose(true);
     this.camera.updateMatrixWorld();
     const cam = this.camera;
 
@@ -2117,11 +2086,15 @@ export class Renderer {
           }
         }
         if (!(P._cr ??= P.num('Projectile_Custom_Render', 0)) && !(P._sm ??= P.str('Space_Model_Name'))) continue;
-        const inv = 1 / p.speed;
+        const inv = p.speed > 0 ? 1 / p.speed : 0;
         const look = this.shotModels.lookOf(p.def);
-        if (p.fxs === null) p.fxs = look && look.proxies.length ? this.startShotFx(p, look) : NO_FX;
         if (look) {
-          if (look.parts.length) this.shotModels.add(this.shotModels.partsAt(look, p.age || 0), p.def._shotModel.scale, p.x, p.y, p.z, p.vx * inv, p.vy * inv, p.vz * inv);
+          if (p.fxs === null) {
+            startShotIdle(p, p.def, look);
+            p.fxs = look.proxies.length ? this.startShotFx(p, look) : NO_FX;
+          }
+          const parts = this.shotModels.partsAt(look, p);
+          if (parts.length) this.shotModels.add(parts, p.def._shotModel.scale, p.x, p.y, p.z, p.vx * inv, p.vy * inv, p.vz * inv);
         } else if (p.missile && p.def.num('Projectile_Custom_Render', 0) > 0) {
           laser(p, inv);
         } else if (p.missile) {
@@ -2163,7 +2136,8 @@ export class Renderer {
       _frustum.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       for (const u of world.units) {
         if (u.dead) continue;
-        let seen = (!viewer || (u.seenBy & viewer) !== 0) && !u.scriptHidden;
+        // (a transport this screen's player rides in, as the troop bay round them: see orbitdrops.js and orbitride.js)
+        let seen = (!viewer || (u.seenBy & viewer) !== 0) && !u.scriptHidden && !u.ridden;
         // A pad built on hides under its building, but only where the viewer sees that building; elsewhere the
         // asteroid stays in view as the viewer last saw it.
         if (seen && u.isPad && u.padChild) {
@@ -2264,21 +2238,16 @@ export class Renderer {
         if (a.obj && !a.obj.visible) continue;
         const tz = (t.z ?? 0) + (t.type ? (t.type._rtz ??= t.type.num('Ranged_Target_Z_Adjust', 0)) : 0),
           bone = b.bone && a.model && a.model.bone ? a.model.bone(b.bone) : null,
-          l = bone && a.localOf ? boneLocal(a, b.bone, bone) : null,
-          from = l
-            ? _beamFrom.set(
-                a.x + Math.cos(a.heading || 0) * l.x - Math.sin(a.heading || 0) * l.y,
-                a.y + Math.sin(a.heading || 0) * l.x + Math.cos(a.heading || 0) * l.y,
-                (a.z ?? 0) + l.z
-              )
-            : _beamFrom.set(a.x, a.y, (a.z ?? 0) + (b.bone ? 0 : (a.height || 0) * 0.3));
+          from = bone
+            ? beamOrigin(a, bone, _beamFrom)
+            : _beamFrom.set(a.x, a.y, (a.z ?? 0) + (b.bone || b.kind ? 0 : (a.height || 0) * 0.3));
         if (b.kind === 'tractor') {
-          pulls.push({ a, b: t, from: from.clone(), to: new THREE.Vector3(t.x, t.y, tz) });
+          pulls.push({ a, b: t, age: b.age, from: from.clone(), to: new THREE.Vector3(t.x, t.y, tz) });
           continue;
         }
         if (b.kind === 'superlaser') {
           const look = superLaserLook(a);
-          superLasers.push({ from: from.clone(), to: new THREE.Vector3(t.x, t.y, tz), width: b.width, color: b.color, ...look });
+          if (look?.texture) superLasers.push({ from: from.clone(), to: new THREE.Vector3(t.x, t.y, tz), width: b.width, color: b.color, age: b.age, ...look });
           continue;
         }
         bolts.add(
@@ -2298,7 +2267,7 @@ export class Renderer {
       }
     if (lit) lit.end();
     else clearBolts();
-    if (pulls.length || this.tractor) (this.tractor ||= new TractorBeams(this.scene)).update(dt || 0, pulls, cam, sp);
+    if (pulls.length || this.tractor) (this.tractor ||= new TractorBeams(this.scene)).update(dt || 0, pulls, cam);
     if (superLasers.length || this.superLasers) (this.superLasers ||= new SuperLaserBeams(this.scene)).update(superLasers, cam);
     sp.end();
     bolts.end();

@@ -79,6 +79,7 @@ export class ScriptUI {
       el.addEventListener('click', () => {
         if (!this.forcedNativeDepth && !el.disabled && !el.classList.contains('dis')) {
           if (game.paused && String(name).toUpperCase() !== 'B_PLAY_PAUSE') game.scriptClickAt = performance.now();
+          if (game.net && name === 'B_PLAY_PAUSE') return;
           if (game.net) game.order({ c: 'ui', name, native: true });
           else game.story?.clickGUI(name);
         }
@@ -344,6 +345,12 @@ export class ScriptUI {
     // another player is checked against that alone and runs the same everywhere
     if (!c || (!forced && ((!net && !s.visible) || !s.enabled))) return false;
     if (!forced && !net && this.game.paused && key !== 'B_PLAY_PAUSE') this.game.scriptClickAt = performance.now();
+    // Only local player input can request a shared pause. A script or a relayed click cannot press it for the host.
+    if (this.game.net && key === 'B_PLAY_PAUSE') return false;
+    if (this.game.net && key === 'ATTACK_BUTTON' && this.game.pauseShellOpen) {
+      if (!forced && !net) this.game.setUserPaused(false);
+      return true;
+    }
     const own = !forced && !net && this.handlers?.get(key);
     if (own) {
       this.game.audio?.play(c.val('Click_SFX') || 'GUI_Button_Press_2_SFX');
@@ -448,7 +455,18 @@ export class ScriptUI {
 
   pick(clientX, clientY) {
     const scale = this.guiScale(),
-      modal = this.modal;
+      modal = this.modal,
+      frames = new Map();
+    // A shell on the command bar sits in the bar's root, which the HUD places and zooms itself (hud.js placeHudRoot):
+    // its buttons stand at left/bottom offsets from that root's bottom-left corner, in the root's zoomed units.
+    const frameOf = root => {
+      let f = frames.get(root);
+      if (!f) {
+        const box = root.getBoundingClientRect();
+        frames.set(root, (f = { left: box.left, bottom: box.bottom, zoom: root.currentCSSZoom || scale }));
+      }
+      return f;
+    };
     let best = null,
       depth = -Infinity;
     for (const rec of this.controls.values()) {
@@ -458,8 +476,9 @@ export class ScriptUI {
       const anim = shell.boneDelta && mesh.bone !== undefined ? shell.boneDelta(mesh.bone) : [0, 0],
         extra = shell.offsets?.get(name) || [0, 0],
         moved = [anim[0] + extra[0], anim[1] + extra[1]];
-      const x = (shell.centered ? (clientX - shell.screenX) / scale : clientX / scale) - moved[0];
-      const y = (shell.centered ? (shell.screenY - clientY) / scale : (innerHeight - clientY) / scale) - moved[1];
+      const f = shell.centered ? null : frameOf(shell.root);
+      const x = (f ? (clientX - f.left) / f.zoom : (clientX - shell.screenX) / scale) - moved[0];
+      const y = (f ? (f.bottom - clientY) / f.zoom : (shell.screenY - clientY) / scale) - moved[1];
       for (let i = 0; i < mesh.indices.length; i += 3) {
         const a = mesh.verts[mesh.indices[i]],
           b = mesh.verts[mesh.indices[i + 1]],

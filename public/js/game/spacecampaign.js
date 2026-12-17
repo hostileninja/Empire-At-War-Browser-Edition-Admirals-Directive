@@ -225,6 +225,10 @@ export function campaignCheck(game) {
   const w = game.world,
     cb = game.setup.campaign;
   if (!cb || game.over || game.tacticalVictory.winner) return;
+  if (cb.orbitSecured && sideBeaten(w, w.teams[cb.defender.team])) {
+    game.tacticalVictory.request(w.teams[cb.attacker.team], 11, 0);
+    return;
+  }
   const station = game.campaignBook?.station;
   if (db.constants.bool('Space_Station_Destruction_Forces_Retreat') && station && station.dead) {
     game.tacticalVictory.request(w.teams[cb.attacker.team], 15, 210);
@@ -240,6 +244,11 @@ export function campaignCheck(game) {
       continue;
     }
     if (fielded && !fielded.has(s.team)) continue;
+    // The last flight can fall between replacement waves.
+    if (w.conquestFleet) {
+      w.conquestFleet.fill(team, game.campaignBook.anchors[s.team]);
+      if (!sideBeaten(w, team)) continue;
+    }
     const other = w.teams[s === cb.attacker ? cb.defender.team : cb.attacker.team];
     game.tacticalVictory.request(other, 11, 210);
     return;
@@ -252,11 +261,16 @@ export function campaignVictoryStep(game) {
   const result = game.tacticalVictory.update(game.world.tacticalSuperweapons.disableDepth, () => campaignCheck(game));
   if (!result) return null;
   game.world.winner = result.team;
+  return campaignOutcome(game, result.team, result.type);
+}
+
+// The battle's outcome as it stands, `team` the winner, `type` how it won.
+export function campaignOutcome(game, team, type) {
   return {
-    ...battleResult(game.world, game.campaignBook, game.setup.campaign, result.team.id),
+    ...battleResult(game.world, game.campaignBook, game.setup.campaign, team.id, { fieldLost: type === 16 }),
     ...game.tacticalCampaign?.result(game.campaignBook),
     sides: game.setup.teamFactions.slice(),
-    victoryType: result.type,
+    victoryType: type,
     globalValues: plainGlobalValues(game.scripts?.values),
     ...(game.world.powerOverrides ? { powers: game.world.powerOverrides } : {}),
     ...(game.tacticalStory?.galaxyRewards?.length ? { galaxyRewards: game.tacticalStory.galaxyRewards.slice() } : {})

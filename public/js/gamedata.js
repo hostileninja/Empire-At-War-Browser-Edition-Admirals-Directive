@@ -260,7 +260,7 @@ export function autoColors(players, teamFactions, palette) {
   const used = new Set(players.filter(p => !p.auto && p.color).map(p => String(p.color).toLowerCase()));
   for (const p of players) {
     if (!p.auto && p.color) continue;
-    const own = factionColor(teamFactions[p.team]);
+    const own = factionColor(p.faction || teamFactions[p.team]);
     p.color = own && !used.has(own) ? own : palette.find(c => !used.has(c.toLowerCase())) || p.color || palette[0];
     used.add(String(p.color).toLowerCase());
   }
@@ -286,6 +286,13 @@ export const db = {
   text: new Map(),
   type(name) {
     return name ? sealedLookup(typeNames, this.types, name) : undefined;
+  },
+  // A type made while the game runs (an Orbital Battlefront's craft from space, see orbitcraft.js): known by its
+  // name from now on, also where it was looked up before it was made.
+  addType(t) {
+    const key = t.name.toUpperCase();
+    this.types.set(key, t);
+    for (const n of typeNames.keys()) if (n.trim().toUpperCase() === key) typeNames.delete(n);
   },
   hardpoint(name) {
     return name ? this.hardpoints.get(name.trim().toUpperCase()) : undefined;

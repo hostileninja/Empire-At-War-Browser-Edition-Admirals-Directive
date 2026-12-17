@@ -5,6 +5,7 @@ import { iconUrl } from '../icons.js';
 import { contentNow } from '../content.js';
 import { listingContent, listLocalPref } from './lobbycontent.js';
 import { loadMap, mapTitle, mapHeader, loadMapPreview } from '../ted.js';
+import { validMatchSetup } from './matchdata.js';
 import { PALETTE } from './slotrows.js';
 import { DYNAMIC_SIZES, isDynamic, dynamicSize, resizeDynamic, seedBar, dynamicTurn, shareDynamicMap } from './dynamicmap.js';
 import {
@@ -197,7 +198,7 @@ export async function openInstantBattle({ maps, factions, audio, cancel, start, 
     host: mp.name,
     map: st.mapFile,
     mode: 'instant',
-    locked: !!mp.password,
+    locked: mp.session.locked,
     players: humans().length,
     slots: players.filter(p => p.kind === 'human' || p.kind === 'open').length,
     version: mp.version,
@@ -1024,7 +1025,7 @@ export async function openInstantBattle({ maps, factions, audio, cancel, start, 
     used.forEach((team, k) => (byTeam[team] = teamFactions[k]));
     for (let t = 0; t < byTeam.length; t++) byTeam[t] ||= teamFactions[0];
     const stagingState = { type: 'space', name: mp.gameName, mapFile: st.mapFile, teamFactions: byTeam, credits: 0, popCap: 0, fog: st.fog, preBuilt: true, hotjoin: true };
-    return { seats, version: mp.version, data: mp.data, password: mp.password || '', st: stagingState, meta: mp.kind !== 'lan' ? listingMeta() : null };
+    return { seats, version: mp.version, data: mp.data, st: stagingState, meta: mp.kind !== 'lan' ? listingMeta() : null };
   }
 
   if (net && host) {
@@ -1039,10 +1040,7 @@ export async function openInstantBattle({ maps, factions, audio, cancel, start, 
             setTimeout(() => net.kick(from), 300);
             return;
           }
-          if (mp.password && m.password !== mp.password) {
-            net.askPassword(from, m.password !== undefined);
-            return;
-          }
+          if (!net.passwordAccepted(from, m)) return;
           if (s) return;
           const who = cleanName(m.name);
           const slot = players.find(p => p.kind === 'open' && p.was === who) || players.find(p => p.kind === 'open');
@@ -1102,6 +1100,7 @@ export async function openInstantBattle({ maps, factions, audio, cancel, start, 
   } else if (net) {
     offs.push(
       net.on('message', (from, m) => {
+        if (from !== 0) return;
         if (m.k === 'state' && m.ib) {
           Object.assign(st, m.ib.st);
           players = Array.isArray(m.ib.players) ? m.ib.players : [];
@@ -1110,6 +1109,7 @@ export async function openInstantBattle({ maps, factions, audio, cancel, start, 
         } else if (m.k === 'chat') say(cleanName(m.name, ''), m.text);
         else if (m.k === 'refuse') close(false, m.why);
         else if (m.k === 'start' && m.setup && players.find(mine)?.ready) {
+          if (!validMatchSetup(m.setup, false, null, net.id) || m.setup.type !== 'instant') return close(false, 'Invalid instant battle settings.');
           close(true);
           audio?.unlock?.();
           start(m.setup);

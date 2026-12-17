@@ -2,6 +2,7 @@ import { wreckRestore, wreckSave as savedWrecks } from './wreck.js'; // wrecks
 import { veterancySave, veterancyRestore } from './shipxp.js'; // ship builder
 import { reserveFields } from './shipcondition.js'; // ship builder
 import { boardingSave, boardingRestore } from './boarding.js'; // boarding actions
+import { matchesSnapshot } from './matchdata.js';
 import { db } from '../gamedata.js';
 import { buildListFor, spaceHealthMultiplier } from './sim.js';
 import { useAbility, refreshMods } from './abilities.js';
@@ -221,6 +222,7 @@ function spaceSnapshot(game, name) {
       f: s.fighters.map(body)
     };
     if (s.mapIndex !== undefined) o.m = s.mapIndex;
+    if (s.flightHeight !== undefined) o.flightHeight = s.flightHeight;
     if (s.alone) o.alone = 1;
     const fl = scriptFlags(s);
     if (fl) o.fl = fl;
@@ -267,6 +269,7 @@ function spaceSnapshot(game, name) {
   const campaign = setup.campaign && game.campaignBook ? spaceCampaign(game, ref) : undefined;
   const thingRef = u => (u.squad ? (r => (r ? r + '.' + u.squad.fighters.indexOf(u) : null))(ref(u.squad)) : ref(u));
   const { scripts, lost } = trySaveBattleScripts(game, thingRef);
+  const players = setup.players.map(p => ({ human: !!p.human, team: p.team, color: p.color, difficulty: p.difficulty, ...(p.faction ? { faction: p.faction } : {}) }));
   return {
     format: 'sw-revival-save',
     version: SAVE_VERSION,
@@ -284,7 +287,9 @@ function spaceSnapshot(game, name) {
       fog: setup.fog,
       ...(setup.spectate ? { spectate: true } : {}),
       teamFactions: setup.teamFactions.slice(),
-      players: setup.players.map(p => ({ human: !!p.human, team: p.team, color: p.color, difficulty: p.difficulty }))
+      players,
+      // a sandbox battle loads as a sandbox again
+      ...(game.sandbox ? game.sandbox.setupForSave(players) : {})
     },
     mode: 'space',
     summary: {
@@ -311,6 +316,7 @@ function spaceSnapshot(game, name) {
         ...(p.manualSpan ? { manual: [p.manualStart, p.manualSpan] } : {})
       })),
       entities: ents.map(e => (e.isSquad ? squad(e) : unit(e))),
+      ...(game.sandbox ? { sandbox: game.sandbox.saveState(ref) } : {}),
       ...(w.carried && w.carried.length
         ? { carried: w.carried.map(c => ({ p: c.owner.id, type: c.type.name, company: c.company.name })) }
         : {}),
@@ -551,6 +557,7 @@ export function restore(game, save) {
     if (e.isSquad && o.m !== undefined) {
       // a squadron the map placed keeps its place, so the mission's Find_Hint still finds it
       e.mapIndex = o.m;
+      e.flightHeight = o.flightHeight;
       w.mapObjects?.set(o.m, [e]);
     }
     if (e.isSquad) {
@@ -880,7 +887,7 @@ const PEER_SAVE_MAX = 128 * 1024 * 1024;
 const TOO_LARGE = 'The saved game is too large.';
 async function unpackCapped(blob, limit) {
   const reader = blob.stream().pipeThrough(new DecompressionStream('gzip')).getReader(),
-    text = new TextDecoder(),
+    text = new TextDecoder('utf-8', { fatal: true }),
     parts = [];
   let size = 0;
   for (;;) {
@@ -898,9 +905,20 @@ async function unpackCapped(blob, limit) {
 
 // One write at a time per slot (across tabs where the browser has Web Locks): two overlapping
 // saves could otherwise each delete the payload the other one just wrote.
+// A page in a frame (the multiplayer galaxy) queues here instead: Chromium kept every multiplayer battle frame closed
+// before such a lock alive for good, about 1 GB each on big mods. Its autosaves use slots of their own (see
+// galacticautosave.js), so no other tab writes them.
 const slotQueue = new Map();
+const topPage = () => {
+  try {
+    return window.top === window;
+  } catch {
+    return false;
+  }
+};
 function inSlot(id, fn) {
-  if (typeof navigator !== 'undefined' && navigator.locks?.request) return navigator.locks.request('swr-save' + OWN + ':' + id, fn);
+  if (typeof navigator !== 'undefined' && navigator.locks?.request && (typeof window === 'undefined' || topPage()))
+    return navigator.locks.request('swr-save' + OWN + ':' + id, fn);
   const run = (slotQueue.get(id) || Promise.resolve()).then(fn, fn);
   const tail = run.catch(() => {});
   slotQueue.set(id, tail);
@@ -1050,7 +1068,8 @@ export async function packSave(snap) {
 }
 
 export async function unpackSave(p, limit = PEER_SAVE_MAX) {
-  if (!p || typeof p !== 'object') throw new Error('The saved game could not be read.');
+  if (!p || typeof p !== 'object' || Array.isArray(p) || (p.json !== undefined && p.gz !== undefined))
+    throw new Error('The saved game could not be read.');
   if (typeof p.json === 'string' && p.json) {
     if (p.json.length > limit) throw new Error(TOO_LARGE);
     return upgrade(JSON.parse(p.json));
@@ -1061,6 +1080,16 @@ export async function unpackSave(p, limit = PEER_SAVE_MAX) {
     bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return upgrade(JSON.parse(await unpackCapped(new Blob([bytes]), limit)));
+}
+
+// Diagnostic reports share the compression format but are never restored as games.
+export async function unpackMatchSave(packed, setup) {
+  const snapshot = await unpackSave(packed);
+  if (!Number.isInteger(snapshot?.version) || snapshot.version < 1) throw new Error('Invalid multiplayer save version.');
+  const reason = validate(snapshot);
+  if (reason) throw new Error(reason);
+  if (!matchesSnapshot(snapshot, setup)) throw new Error('The saved game does not match this multiplayer game.');
+  return snapshot;
 }
 
 export async function importSaveFile(file) {

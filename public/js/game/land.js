@@ -4,7 +4,7 @@ import { topUpLandCredits, battlePopulationLifted, UNLIMITED_POPULATION } from '
 import { unitTeamColor } from './teamcolor.js';
 import { db } from '../gamedata.js';
 import { hardpointModes, modeAllows } from './firemodes.js';
-import { ProjectileMods } from './projectilemods.js';
+import { ProjectileMods, projectileMod } from './projectilemods.js';
 import { survivorPicks } from './survivors.js';
 import { loadModel, buildModel } from '../model.js';
 import { loadALO } from '../alo.js';
@@ -22,7 +22,7 @@ import { POSE_MARGIN } from './landinstances.js';
 import { cachedPose, settlePose } from './posecache.js';
 
 import { equip, tickBase, shieldStops, ungarrison, hostOf, specialAttack, looks, canExit, addCapturable } from './landbase.js';
-import { landAbilities, useAbility, abilityBlocked, refreshMods, tickAbilities, blastFactor } from './landabilities.js';
+import { landAbilities, useAbility, abilityBlocked, refreshMods, tickAbilities, blast, blastFactor } from './landabilities.js';
 import { tickClashes } from './landclash.js';
 import { BountyBook, bountyValue } from './bounty.js';
 import { losingSideBonus } from './losingbonus.js';
@@ -32,6 +32,7 @@ import { setOf, priorityOf } from './priorities.js';
 import { swapMode } from './weaponswap.js';
 import { fireNum, startingWeapon, thrownReach, fixedMuzzle } from './weaponswap.js';
 import { tickCollisions, resetCollideIds, collisionClass, terrainRound } from './landcollide.js';
+import { ScriptProjectile } from './landprojectiles.js';
 import { isSpawner } from './landgarrison.js';
 import { collisionOf, collisionBoxOf, meshHit, shapeOf } from './collmesh.js';
 import { SPACE_LAYER } from './tacticalcinematics.js';
@@ -55,6 +56,8 @@ const LOGIC_FPS = 30,
 const ROPE_SLIDE = 3.9 * LOGIC_FPS;
 export const landSpeedFactor = () => db.constants.num('Object_Max_Speed_Multiplier_Land', 1);
 const SLICE_MS = 1.5;
+const LANDING_CLEARANCE = 100,
+  TRANSPORT_RADIUS = 30;
 const SHAPE = { head: 18, waist: 8, foot: 1, step: 10 };
 // how far above and below the ground a prop's surface may lie and still be a floor units stand on
 const FLOOR = { above: 18, below: 40 };
@@ -78,6 +81,8 @@ const _q = new THREE.Quaternion(),
   _Z = new THREE.Vector3(0, 0, 1);
 
 export const inCategory = (t, cat) => t.categories().has(cat);
+// A flier in the air (one at rest on the ground, `grounded`, is shot at and caught in blasts as a ground vehicle is).
+export const airborne = u => !!u.flies && !u.grounded;
 
 // A small walker that paths like infantry but is a crewed vehicle: a GroundVehicle with a vehicle collision class
 // and a turret (AotR's AT-PT and AT-MP, LR-57s, TR's AT-RT). Foot droids, droidekas and dark troopers have no turret
@@ -98,13 +103,13 @@ export const animOverride = type => {
   return '';
 };
 
-async function animOf(type, kind) {
+async function animOf(type, kind, index = 0) {
   const file = type.str('Land_Model_Name'),
     over = animOverride(type);
   const base = file.replace(/\.alo$/i, '');
   for (const name of [over, file, 'MOV_' + base, 'MOV_E' + base.slice(1)]) {
     if (!name) continue;
-    const a = await Promise.resolve(loadALA(animName(name, kind))).catch(() => null);
+    const a = await Promise.resolve(loadALA(animName(name, kind, index))).catch(() => null);
     if (a) return a;
   }
   return null;
@@ -811,6 +816,55 @@ export const incomeSplit = inc => {
 };
 export const landHealth = (type, none) => type.num('Tactical_Health', none) * db.constants.num('Object_Max_Health_Multiplier_Land', 1);
 
+const unitNames = v =>
+  String(v || '')
+    .split(/[\s,|]+/)
+    .filter(Boolean)
+    .map(x => x.toUpperCase());
+
+// Every Force_Healing_Ability of a land object, structure or unit. The engine ticks the ability on whatever object
+// carries it: a hero with a small Heal_Range and itself in Applicable_Unit_Types heals itself (Force Restoration).
+export const landHeals = type =>
+  (type.sub ? type.sub('Abilities').flatMap(a => a.all('Force_Healing_Ability')) : []).map(a => ({
+    style: a.val('Activation_Style'),
+    range: a.num('Heal_Range', 0),
+    amount: a.num('Heal_Amount', 0),
+    percent: a.num('Heal_Percent', 0),
+    every: Math.max(0.2, a.num('Heal_Interval_In_Secs', 1)),
+    single: !/^(no|false)$/i.test(a.val('Single_Target_Heal', 'Yes').trim()),
+    timer: 0,
+    cats: unitNames(a.val('Applicable_Unit_Categories')),
+    types: unitNames(a.val('Applicable_Unit_Types')),
+    excluded: unitNames(a.val('Excluded_Unit_Types')),
+    sfx: a.val('SFXEvent_Target_Affected'),
+    fx: a.val('Target_Particle_Effect')
+  }));
+
+export function isLandProjectile(type) {
+  return /^Projectile$/i.test(type.tag) || /\bPROJECTILE\b/i.test(type.str('Behavior') + ' ' + type.str('LandBehavior'));
+}
+
+const acceptsLandFire = type => type.bool('Collidable_By_Projectile_Living') && type.bool('Is_Valid_Target', true);
+const hasSelection = type => /\bSELECTABLE\b/i.test(type.str('LandBehavior') + ' ' + type.str('Behavior'));
+
+function hasCombatBehavior(type) {
+  return /\b(TEAM|UNIT_AI|TARGETING|LOBBING_SUPERWEAPON)\b/i.test(type.str('LandBehavior') + ' ' + type.str('Behavior'));
+}
+
+function withinProjectileArea(unit, center, radius) {
+  const x = center.x - unit.x, y = center.y - unit.y;
+  if (x * x + y * y <= radius * radius) return true;
+  const bounds = unit.inst?.box;
+  if (!bounds || bounds.isEmpty()) return false;
+  const scale = unit.holder.scale.x;
+  if (!(scale > 0)) return false;
+  const span = Math.max(-bounds.min.x, bounds.max.x) + Math.max(-bounds.min.y, bounds.max.y);
+  if (Math.max(Math.abs(x), Math.abs(y)) > radius + span * scale) return false;
+  const angle = unit.heading + FACING, cosine = Math.cos(angle), sine = Math.sin(angle);
+  const local = _ms0.set(x * cosine + y * sine, y * cosine - x * sine, center.z - unit.z);
+  return bounds.distanceToPoint(local.divideScalar(scale)) * scale <= radius;
+}
+
 export class LandSquad {
   constructor(world, type, side, extra = {}) {
     this.world = world;
@@ -846,6 +900,7 @@ export class LandSquad {
     this.crew = undefined;
     this.craft = undefined;
     this.noAI = undefined;
+    this.loose = undefined;
     this.scriptNoAI = undefined;
     this.scriptSelectable = undefined;
     this.selectable = undefined;
@@ -869,6 +924,7 @@ export class LandSquad {
     this.scriptPosition = undefined;
     this.scriptHidden = undefined;
     this.scriptHeading = undefined;
+    this.teamSpeed = undefined;
     this.scriptAnimation = undefined;
     this.scriptDespawned = undefined;
     this.formPending = undefined;
@@ -922,7 +978,9 @@ export class LandSquad {
     // a squad on guard has its orders even while it stands still: scripts (Has_Active_Orders), the free store and the
     // computer player leave it at its post
     if (this.post && !this.pending && !this.busy) return { kind: 'guard', x: this.post.x, y: this.post.y, target: this.post.follow || null };
-    return this.pending || this.busy || this.members.some(u => u.path && u.path.length) ? { kind: 'move' } : IDLE_ORDER;
+    // a move whose plan failed keeps its order and plans again every 2 s (moveTry): the squad is still moving, so a
+    // computer plan does not take it as arrived and give it its next order
+    return this.pending || this.busy || this.moveTry || this.members.some(u => u.path && u.path.length) ? { kind: 'move' } : IDLE_ORDER;
   }
   cats() {
     return this.members[0] && this.members[0].type ? this.members[0].type.categories() : this.type.categories();
@@ -939,6 +997,13 @@ export class LandSquad {
   }
   get isMobile() {
     return !this.structure;
+  }
+  overrideTeamSpeed(speed) {
+    const formation = this.world.teamOf(this);
+    if (!formation) return false;
+    this.teamSpeed = speed > 0 ? speed * LOGIC_FPS * landSpeedFactor() : undefined;
+    formation.max = this.teamSpeed ?? formation.baseMax;
+    return true;
   }
   get isPad() {
     return false;
@@ -1046,6 +1111,11 @@ const landReveals = t => {
 
 const landingModel = (craft, variant) =>
   craft.str('Land_Model_Name') || (variant && variant !== craft ? variant.str('Land_Model_Name') : '');
+
+function companyMembers(type) {
+  return type.has('Company_Units') ? type.list('Company_Units').map(name => db.type(name)).filter(Boolean) : [type];
+}
+
 export const isHeroCompany = t =>
   /hero/i.test(t.tag) ||
   t.list('Company_Units').some(n => {
@@ -1484,8 +1554,10 @@ export class LandWorld {
     return this.market?.[q.side];
   }
   teamColorFor(side, type) {
+    // (a colour set from outside for some types, e.g. the Orbital Battlefront's craft keep their space battle's)
+    const over = side >= 0 ? this.colorOver?.(side, type) : null;
     if (!(side >= 0)) return this.colors[side] || null;
-    return unitTeamColor(this.colorize !== false, type, this.factions[side], this.colors[side] || null);
+    return unitTeamColor(this.colorize !== false, type, this.factions[side], over || this.colors[side] || null);
   }
   ally(a, b) {
     return a === b || (this.team[a] !== undefined && this.team[a] === this.team[b]);
@@ -1506,7 +1578,7 @@ export class LandWorld {
     return side >= 0 && o.side >= 0 && !this.ally(side, o.side) && (o.side !== this.wild || !!o.squad?.native);
   }
   targetEnemy(a, b) {
-    if (b.untargetable || b.limbo) return false;
+    if (b.untargetable || b.limbo || (b.steady && !this.reachesHigh(a))) return false;
     if (this.fowOn && !this.sightOf(a.side, b)) return false;
     if (!(a.confuseUntil > this.time)) return this.enemy(a, b);
     return this.ally(a.side, b.side) && (a.side !== this.wild || !!a.squad?.native) && (b.side !== this.wild || !!b.squad?.native);
@@ -2053,8 +2125,13 @@ export class LandWorld {
       top = fine.box[5] + 1;
       depth = top - fine.box[2] + 1;
     }
-    for (let s = 0; s < w; s += 10)
-      for (let q = 0; q < d; q += 10) {
+    // Samples every 10 units from the box edge. A side thinner than one step gets its one sample on its middle line
+    // instead of the edge: the edge sample of a thin, fine-tuned slab (Kessel's prison doors, UMP_Moving_Door, are
+    // about 5.5 deep) misses the collision mesh, so the closed door would hold no cells and units would walk through.
+    const s0 = w < 10 ? w / 2 : 0,
+      q0 = d < 10 ? d / 2 : 0;
+    for (let s = s0; s < w; s += 10)
+      for (let q = q0; q < d; q += 10) {
         const lx = s + ox,
           ly = q + oy,
           x = o.pos[0] + c * lx - sn * ly,
@@ -2529,7 +2606,9 @@ export class LandWorld {
     this.paintPoint(pt);
   }
 
-  updateSight(side) {
+  // What a side sees from: each of its units and posts, pings and reveals, as [x, y, range squared, eye height].
+  // `all` is set while the whole map is revealed to it.
+  sightEyes(side) {
     const eyes = [];
     for (const u of this.units)
       if (!u.dead && this.ally(u.side, side))
@@ -2544,14 +2623,30 @@ export class LandWorld {
         eyes.push([p.x, p.y, (p.sight ??= p.type.num('Land_FOW_Reveal_Range', 250)) ** 2, p.z + 30]);
     for (const p of this.pings) if (this.ally(p.side, side)) eyes.push([p.x, p.y, p.r ** 2, 1e6]);
     let all = this.revealUntil[side] > this.time;
-    if (this.reveals.length) {
-      this.reveals = this.reveals.filter(r => r.until > this.time && !(r.by && (r.by.state === 'over' || r.by.env !== r.env)));
-      for (const r of this.reveals)
-        if (r.team.id === this.team[side]) {
-          if (r.r >= 1e6) all = true;
-          else eyes.push([r.x, r.y, r.r * r.r, 1e6]);
-        }
-    }
+    for (const r of this.reveals)
+      if (this.revealLive(r) && r.team.id === this.team[side]) {
+        if (r.r >= 1e6) all = true;
+        else eyes.push([r.x, r.y, r.r * r.r, 1e6]);
+      }
+    return { eyes, all };
+  }
+
+  // The fog the side's player sees, as [x, y, range] circles (null while all is revealed), from where its units
+  // stand right now: the ground's fog follows them every frame while what is seen updates on its own cadence.
+  fogEyes(side) {
+    const { eyes, all } = this.sightEyes(side);
+    if (all) return null;
+    for (const eye of eyes) eye[2] = Math.sqrt(eye[2]);
+    return eyes;
+  }
+
+  revealLive(reveal) {
+    return reveal.until > this.time && !(reveal.by && (reveal.by.state === 'over' || reveal.by.env !== reveal.env));
+  }
+
+  updateSight(side) {
+    if (this.reveals.length) this.reveals = this.reveals.filter(reveal => this.revealLive(reveal));
+    const { eyes, all } = this.sightEyes(side);
     this.eyes = all ? null : eyes.map(e => [e[0], e[1], Math.sqrt(e[2])]);
     const g = all ? null : (this.viewEyeGrid = gridEyes(this.viewEyeGrid, eyes));
     for (const u of this.units) {
@@ -2646,6 +2741,7 @@ export class LandWorld {
   }
 
   shotHidden(s) {
+    if (s.scriptHidden) return true;
     const P = s.w.proj;
     if (this.viewSide === undefined || !P) return false;
     const b = (P._landFog ??= new Set([...P.list('Behavior'), ...P.list('LandBehavior')].map(x => x.toUpperCase())));
@@ -2787,23 +2883,28 @@ export class LandWorld {
   }
 
   cantReinforce(side, typeName, x, y, extraPop = 0) {
+    if (this.planetary?.cutOff(side)) return 'Orbit lost. Reinforcements cannot land.';
     const t = db.type(typeName);
     if (!t) return 'Unknown unit';
     if (this.popUsed(side) + extraPop + this.popOf(t, side) > this.popCap(side) && !this.shooter?.passesFieldCap(t))
       return this.shooter ? 'Too many units on the field' : 'Population limit reached - hold more reinforcement points';
-    if (
-      !this.points.some(p => p.reinforce && p.side >= 0 && this.ally(p.side, side) && Math.hypot(p.x - x, p.y - y) <= p.enable) &&
-      !(this.shooter && this.shooter.nearHome(side, x, y))
-    )
+    if (!this.reinforcementPointAt(side, x, y) && !this.shooter?.nearHome(side, x, y))
       return 'Not near a reinforcement point you hold';
     if (!this.nearestOpen(x, y)) return 'No room there';
-    if (
-      this.units.some(
-        u => u.structure && !u.dead && !this.ally(u.side, side) && u.noReinforce > 0 && Math.hypot(u.x - x, u.y - y) <= u.noReinforce
-      )
-    )
-      return 'Too close to the enemy base';
+    if (this.reinforcementBlocked(side, x, y)) return 'Too close to the enemy base';
     return null;
+  }
+
+  reinforcementPointAt(side, x, y) {
+    return this.points.find(point =>
+      point.reinforce && point.side >= 0 && this.ally(point.side, side) && Math.hypot(point.x - x, point.y - y) <= point.enable
+    );
+  }
+
+  reinforcementBlocked(side, x, y) {
+    return this.units.some(unit =>
+      unit.structure && !unit.dead && unit.noReinforce > 0 && !this.ally(unit.side, side) && Math.hypot(unit.x - x, unit.y - y) <= unit.noReinforce
+    );
   }
 
   updatePoints(dt) {
@@ -2864,6 +2965,30 @@ export class LandWorld {
     }
     if (owned) return any || pt.reinforce || (pt.sticks ??= pt.type.bool('Ownership_Sticks')) ? pt.side : -1;
     return lead;
+  }
+
+  // A build pad the map places on its own, with no capture point under it (Fresia's EMPIRE_BUILD_PAD). The original
+  // makes any object with TACTICAL_BUILD_OBJECTS a working pad, so a script can give it an owner and Build() on it
+  // (Fresia's anti-aircraft guns). It belongs to its map team, or to nobody until a script hands it over.
+  addPlainPad(o, side, hint = '') {
+    const site = {
+      base: true,
+      plain: true,
+      hint,
+      side,
+      point: null,
+      pad: o.type,
+      x: o.pos[0],
+      y: o.pos[1],
+      z: o.pos[2],
+      rot: o.rot,
+      scale: o.scale || 1,
+      options: side >= 0 && side < this.factions.length ? buildsFor(o.type, this.factions[side]) : [],
+      structure: null,
+      building: null
+    };
+    this.sites.push(site);
+    return site;
   }
 
   addBaseSite(o, side, built = false) {
@@ -3204,6 +3329,7 @@ export class LandWorld {
       dead: false,
       gone: false,
       target: null,
+      untargetable: !acceptsLandFire(type),
       structure: true,
       site,
       maxHealth: landHealth(type, 1000),
@@ -3219,7 +3345,7 @@ export class LandWorld {
       hitRadius: Math.max(20, type.num('Select_Box_Scale', 90) * 0.3),
       captures: false,
       inaccuracy: type.tuples('Targeting_Fire_Inaccuracy').map(([c, v]) => [c.toUpperCase(), parseFloat(v)]),
-      builds: buildsFor(type, this.factions[side], this.campaign).filter(t => t.has('Company_Units') || isUpgrade(t)),
+      builds: this.productionOptions(type, side).filter(t => t.has('Company_Units') || isUpgrade(t)),
       queue: [],
       income: inc
         ? {
@@ -3231,31 +3357,7 @@ export class LandWorld {
           }
         : null,
       isBase: /COMMAND.?CENTER|PALACE/i.test(type.name),
-      heals: (type.sub ? type.sub('Abilities').flatMap(a => a.all('Force_Healing_Ability')) : []).map(a => ({
-        style: a.val('Activation_Style'),
-        range: a.num('Heal_Range', 0),
-        amount: a.num('Heal_Amount', 0),
-        percent: a.num('Heal_Percent', 0),
-        every: Math.max(0.2, a.num('Heal_Interval_In_Secs', 1)),
-        timer: 0,
-        cats: a
-          .val('Applicable_Unit_Categories')
-          .split(/[\s,|]+/)
-          .filter(Boolean)
-          .map(x => x.toUpperCase()),
-        types: a
-          .val('Applicable_Unit_Types')
-          .split(/[\s,|]+/)
-          .filter(Boolean)
-          .map(x => x.toUpperCase()),
-        excluded: a
-          .val('Excluded_Unit_Types')
-          .split(/[\s,|]+/)
-          .filter(Boolean)
-          .map(x => x.toUpperCase()),
-        sfx: a.val('SFXEvent_Target_Affected'),
-        fx: a.val('Target_Particle_Effect')
-      }))
+      heals: landHeals(type)
     });
     this.arm(u, type, side, () => 1);
     if (!u.weapon) this.armHardPoints(u, type, inst);
@@ -3417,7 +3519,22 @@ export class LandWorld {
     }
   }
 
-  buy(u, type, side = u.side) {
+  productionOptions(type, side) {
+    const faction = this.factions[side];
+    const options = buildsFor(type, faction, this.campaign);
+    if (side === this.planetaryDefender) {
+      // Planetary defenders can train local companies at surviving factories.
+      for (const company of buildsFor(type, faction)) {
+        if (company.has('Company_Units') && !isHeroCompany(company) && !options.includes(company)) options.push(company);
+      }
+    }
+    return options;
+  }
+
+  buy(u, type, side = u.side, ordered = false) {
+    // Battlefront also runs a commander for the human side. Only the player
+    // can spend that treasury on extra companies.
+    if (this.shooter && !isUpgrade(type) && this.isHumanSide?.(side) && !ordered) return 'Player order required';
     const why = this.cantBuy(u, type, side);
     if (why) return why;
     this.credits[side] -= costOf(type, this.factions[side]);
@@ -3431,8 +3548,8 @@ export class LandWorld {
   }
 
   cantBuy(u, type, side = u.side) {
-    if (u.dead || !this.ally(u.side, side) || !buildsFor(u.type, this.factions[side], this.campaign).includes(type)) return 'Not sold here';
-    if (this.shooter && !isUpgrade(type)) return 'Units arrive by respawning';
+    if (u.dead || !this.ally(u.side, side) || !this.productionOptions(u.type, side).includes(type)) return 'Not sold here';
+    if (this.shooter && !isUpgrade(type) && side !== this.planetaryDefender) return 'Units arrive by respawning';
     if (this.queueOf(side, type).length >= 5) return 'The queue is full';
     if (isHeroCompany(type)) {
       const team = this.teamSides(side);
@@ -3451,7 +3568,7 @@ export class LandWorld {
         return 'Already bought';
       return null;
     }
-    if (this.popPlanned(side) + this.popOf(type, side) > this.popCap(side))
+    if (this.popPlanned(side) + this.popOf(type, side) > this.popCap(side) && !(this.shooter?.conquest && this.shooter.passesFieldCap(type)))
       return this.shooter ? 'Too many units on the field' : 'Population limit reached - hold more reinforcement points';
     return null;
   }
@@ -3933,16 +4050,22 @@ export class LandWorld {
     return live.some(q => q.members.some(m => this.attackedBy(m, foe)));
   }
 
-  marchTake(G, live, foe) {
+  // Whether the group takes a foe is asked for the squad that found it (or was hit by it): its own
+  // Attack_Move_Response_Range, plus Autonomous_Move_Extension_Vs_Attacker when the foe has hit one of its members, and
+  // its own distance from the leash, so a short-ranged leader does not make the whole group refuse what its other
+  // squads may still take.
+  marchTake(G, live, foe, finder = live[0]) {
     if (!foe || !foe.members.length || foe === G.foe) return false;
     const { L, u } = this.marchLead(live),
-      f = this.marchNum(L, 'Attack_Move_Response_Range');
+      f = this.marchNum(finder, 'Attack_Move_Response_Range');
     if (f < 0) return false;
     G.route ||= this.marchRoute(u, L.march);
     if (G.leash) {
-      const R = f + (this.marchHit(live, foe) ? this.marchNum(L, 'Autonomous_Move_Extension_Vs_Attacker') : 0),
+      const at = finder.members.find(m => !m.dead) || finder.members[0],
+        hit = finder.members.some(m => this.attackedBy(m, foe)),
+        R = f + (hit ? this.marchNum(finder, 'Autonomous_Move_Extension_Vs_Attacker') : 0),
         P = this.leashAt(G);
-      if (Math.hypot(u.x - P.x, u.y - P.y) > R) return false;
+      if (Math.hypot(at.x - P.x, at.y - P.y) > R) return false;
     }
     let v = Infinity;
     for (const q of live) for (const m of q.members) if (!m.dead && m.speed > 0) v = Math.min(v, m.speed);
@@ -3989,30 +4112,60 @@ export class LandWorld {
     return true;
   }
 
+  // whether a member of the squad has a member of the foe within its own weapon range
+  squadInReach(squad, foe) {
+    return squad.members.some(
+      m => !m.dead && m.range > 0 && foe.members.some(e => !e.dead && Math.hypot(e.x - m.x, e.y - m.y) <= m.range + this.edgeOf(e))
+    );
+  }
+
+  // A squad the group will not send after a foe still fights one within its own weapon range, as in the original
+  // game a unit keeps a target it can reach without moving whatever the leash says; it goes on with the march once
+  // nothing it fights is in reach any more.
+  fightInReach(squad, foe) {
+    if (!foe || !foe.members.length || !this.squadInReach(squad, foe)) return false;
+    this.attack(squad, foe);
+    return true;
+  }
+
+  releaseOwnFight(squad) {
+    squad.foe = null;
+    squad.spot = null;
+    for (const u of squad.members) u.target = null;
+    this.order(squad, squad.march.x, squad.march.y);
+  }
+
   groupMarch(G) {
     if (G.at === this.time) return;
     G.at = this.time;
     const live = this.marchSquads(G);
     if (!live.length) return;
     if (G.foe) {
-      if (!G.foe.members.length || !live.some(q => q.foe === G.foe)) this.marchPop(G, live);
+      // the target's death also ends the leash, so the next foe on the way is taken wherever the leash had got to
+      if (!G.foe.members.length) {
+        G.leash = null;
+        this.marchPop(G, live);
+      } else if (!live.some(q => q.foe === G.foe)) this.marchPop(G, live);
       else if (this.time >= G.checkAt) {
         G.checkAt = this.time + 1;
         if (this.chaseOver(G, live) && !this.allInRange(live, G.foe)) this.marchPop(G, live);
       }
       return;
     }
-    // Whether the group takes a foe depends on the group and the foe, not on which of its squads saw the foe, and
-    // a refusal changes nothing: a foe the group has refused in this pass is not put to it again.
-    let refused = null;
     for (const q of live) {
+      if (q.foe) {
+        if (!q.foe.members.length || !this.squadInReach(q, q.foe)) this.releaseOwnFight(q);
+        else if (this.marchTake(G, live, q.foe, q)) return;
+        continue;
+      }
       const f = this.marchNum(q, 'Attack_Move_Response_Range');
       if (f < 0) continue;
       const u = q.members.find(m => !m.dead && m.weapon) || q.members[0],
         e = this.nearestFoe(u, this.units, q.maxRange + f);
-      if (!e || (refused && refused.has(e.squad))) continue;
-      if (this.marchTake(G, live, e.squad)) return;
-      (refused ||= new Set()).add(e.squad);
+      if (e && this.marchTake(G, live, e.squad, q)) return;
+      if (e && this.fightInReach(q, e.squad)) continue;
+      const near = this.nearestFoe(u, this.units, q.maxRange);
+      if (near && near !== e) this.fightInReach(q, near.squad);
     }
   }
 
@@ -4092,6 +4245,49 @@ export class LandWorld {
   // shares it with the owner's team, Full_Amount_To_Everyone gives each of them the whole amount (every stock FoC
   // stream), else it is divided - Split_Favors_Owner keeps Owner_Income_Percentage for the owner and the allies
   // divide the rest. A stream with no split tag at all keeps the earlier rule (base buildings pay the team).
+  // Force_Healing_Ability ticks, for structures and units alike. Each tick picks the allied, hurt, applicable objects
+  // within Heal_Range (the healer itself included); Single_Target_Heal mends only the least healthy one, otherwise all.
+  // With no range the healer mends itself.
+  tickHeals(u, dt) {
+    for (const h of u.heals) {
+      if (!runsAutomatically(h.style, 'land', HEAL_DEFAULT_STYLE)) continue;
+      if ((h.timer += dt) < h.every) continue;
+      if (u.noForce > this.time) {
+        h.timer = h.every;
+        continue;
+      }
+      h.timer -= h.every;
+      if (!(h.range > 0)) {
+        if (u.health < u.maxHealth) u.health = Math.min(u.maxHealth, u.health + h.amount + u.maxHealth * h.percent);
+        continue;
+      }
+      let worst = null,
+        wf = 1;
+      const all = h.single === false ? [] : null;
+      for (const o of this.units) {
+        if (o.dead || o.inside || o.structure || !this.ally(o.side, u.side) || !(o.health > 0) || o.health >= o.maxHealth) continue;
+        if ((o.x - u.x) ** 2 + (o.y - u.y) ** 2 > h.range * h.range) continue;
+        const name = o.type.name.toUpperCase();
+        if (h.excluded.includes(name)) continue;
+        if (h.cats.length || h.types.length) {
+          const mask = (o.type._catMask ??= o.type.str('CategoryMask').toUpperCase().split(/[\s|,]+/));
+          if (!h.cats.some(c => mask.includes(c)) && !h.types.includes(name)) continue;
+        }
+        if (all) all.push(o);
+        const f = o.health / o.maxHealth;
+        if (f < wf) {
+          wf = f;
+          worst = o;
+        }
+      }
+      for (const o of all || (worst ? [worst] : [])) {
+        o.health = Math.min(o.maxHealth, o.health + h.amount + o.maxHealth * h.percent);
+        if (this.onFx) this.onFx(h.fx, o.x, o.y, o.z + o.aimZ);
+        if (this.onSound) this.onSound(h.sfx, o.x, o.y, u.side, o);
+      }
+    }
+  }
+
   incomeShares(u) {
     const inc = u.income,
       team = this.teamSides(u.side);
@@ -4141,7 +4337,11 @@ export class LandWorld {
       this.losingTeamBonus(0.5);
     }
     for (const u of this.units) {
-      if (!u.structure || u.dead || u.side < 0) continue;
+      if (u.dead || u.side < 0) continue;
+      if (!u.structure) {
+        if (u.heals && !u.inside) this.tickHeals(u, dt);
+        continue;
+      }
       // a map structure of the wild side (neutral or hostile) earns for no one
       if (u.income && u.side < this.wild && !this.shooter && !(u.income.skirmish && this.campaign) && (u.income.timer += dt) >= u.income.every) {
         u.income.timer -= u.income.every;
@@ -4151,45 +4351,7 @@ export class LandWorld {
           if (this.earned) this.earned[s] += g;
         }
       }
-      for (const h of u.heals || []) {
-        if (!runsAutomatically(h.style, 'land', HEAL_DEFAULT_STYLE)) continue;
-        if ((h.timer += dt) < h.every) continue;
-        if (u.noForce > this.time) {
-          h.timer = h.every;
-          continue;
-        }
-        h.timer -= h.every;
-        if (!(h.range > 0)) {
-          if (u.health < u.maxHealth) u.health = Math.min(u.maxHealth, u.health + h.amount + u.maxHealth * h.percent);
-          continue;
-        }
-        let worst = null,
-          wf = 1;
-        for (const o of this.units) {
-          if (o.dead || o.structure || !this.ally(o.side, u.side) || o.health >= o.maxHealth) continue;
-          if ((o.x - u.x) ** 2 + (o.y - u.y) ** 2 > h.range * h.range) continue;
-          const name = o.type.name.toUpperCase(),
-            mask = o.type
-              .str('CategoryMask')
-              .toUpperCase()
-              .split(/[\s|,]+/);
-          if (
-            h.excluded.includes(name) ||
-            ((h.cats.length || h.types.length) && !h.cats.some(c => mask.includes(c)) && !h.types.includes(name))
-          )
-            continue;
-          const f = o.health / o.maxHealth;
-          if (f < wf) {
-            wf = f;
-            worst = o;
-          }
-        }
-        if (worst) {
-          worst.health = Math.min(worst.maxHealth, worst.health + h.amount + worst.maxHealth * h.percent);
-          if (this.onFx) this.onFx(h.fx, worst.x, worst.y, worst.z + worst.aimZ);
-          if (this.onSound) this.onSound(h.sfx, worst.x, worst.y, u.side, worst);
-        }
-      }
+      if (u.heals) this.tickHeals(u, dt);
     }
     this.queues.forEach((qs, side) => {
       for (const list of [qs.units, qs.upgrades]) {
@@ -4201,7 +4363,9 @@ export class LandWorld {
           this.grant(side, q.type);
           if (this.campaign && q.type.behaviors().has('DUMMY_UPGRADE'))
             (this.builtUpgrades ||= []).push({ type: q.type.name, owner: this.factions[side] });
-        } else this.ready[side].push(q.type);
+        } else {
+          if (!this.onCompanyTrained?.(side, q.type)) this.ready[side].push(q.type);
+        }
         if (this.onReady) this.onReady(side, q.type);
       }
     });
@@ -4276,6 +4440,10 @@ export class LandWorld {
       ? await Promise.all(['LAND', 'TAKEOFF'].map(k => Promise.resolve(loadALA(animName(file, k))).catch(() => null)))
       : [null, null];
     await turn.ready;
+    if (pending && this.planetary?.cutOff(side)) {
+      unpend();
+      return null;
+    }
     if (!inst) {
       // what comes next takes turns of its own
       turn.done();
@@ -4284,18 +4452,20 @@ export class LandWorld {
         await cargo(null);
         return null;
       }
-      const q = this.spawn(typeName, x, y, heading, side);
+      const q = this.spawn(typeName, x, y, heading, side, null, null, opts?.vehicleMembers);
       Promise.resolve(q).then(unpend, unpend);
       return q;
     }
     const holder = new THREE.Group();
     holder.add(inst.root);
-    const kinds = type.has('Company_Units')
-      ? type
-          .list('Company_Units')
-          .map(n => db.type(n))
-          .filter(Boolean)
-      : [type];
+    const kinds = opts?.vehicleMembers || companyMembers(type);
+    // Reserve in call order before launching into orbit, so the flight, animation
+    // and company all use the same destination even when flights arrive out of order.
+    if ((this.orbitalLaunch || opts?.vehicleMembers) && !landed && !cargo) {
+      const spot = this.companyLandingSpot(side, x, y, kinds);
+      x = spot.x;
+      y = spot.y;
+    }
     const airborne = kinds.length > 0 && kinds.every(k => /flying/i.test(k.str('MovementClass')));
     const above = airborne ? Math.min(...kinds.map(k => k.num('Hover_Offset', 0))) : 0;
     holder.position.set(x, y, heightAt(this.terrain, x, y) + above);
@@ -4319,6 +4489,7 @@ export class LandWorld {
       interval: opts?.interval ?? this.deployInterval(side),
       airborne: cargo ? false : airborne,
       cargo,
+      vehicleMembers: opts?.vehicleMembers,
       ramp: opts?.ramp ?? 0,
       onLeave: opts?.onLeave || null,
       onLost: opts?.onLost || null,
@@ -4364,15 +4535,18 @@ export class LandWorld {
       weapon: null,
       turret: null,
       kind: 'VEHICLE',
-      hitRadius: 30,
+      hitRadius: TRANSPORT_RADIUS,
       captures: false,
       inaccuracy: [],
       untargetable,
       invulnUntil: untargetable ? Infinity : 0
     }));
     cs.members.push(cu);
-    this.units.push(cu);
-    this.squads.push(cs);
+    if (!landed && !cargo) this.orbitalLaunch?.(t);
+    if (!t.inOrbit) {
+      this.units.push(cu);
+      this.squads.push(cs);
+    }
     this.transports.push(t);
     if (landed) {
       if (t.anim) t.anim.step(1e4);
@@ -4391,11 +4565,43 @@ export class LandWorld {
     return t;
   }
 
-  transportNear(t) {
-    for (const o of this.transports)
-      if (o !== t && !o.craft.dead && (o.landing || o.stage === 'unload') && o.stage !== 'leave' && Math.hypot(o.x - t.x, o.y - t.y) < 100)
-        return true;
-    return false;
+  companyLandingSpot(side, x, y, kinds) {
+    const requested = { x, y };
+    const occupied = (px, py) => this.transports.some(other =>
+      !other.craft.dead && other.stage !== 'leave' && Math.hypot(other.x - px, other.y - py) < LANDING_CLEARANCE
+    );
+    if (!occupied(x, y)) return requested;
+    const point = this.reinforcementPointAt(side, x, y);
+    if (!point) return requested;
+    const vehicle = kinds.find(kind => !/infantry|flying/i.test(kind.str('MovementClass')) && !inCategory(kind, 'INFANTRY'));
+    const need = vehicle ? this.needOf(vehicle.str('MovementClass'), 2) : 1;
+    const origin = this.isOpen(x, y, need) ? requested : this.nearestOpen(x, y, need);
+    if (!origin) return requested;
+
+    // Search nearby rings in a fixed order on every peer. Keep the original
+    // queue when the pad has only one reachable landing spot.
+    for (let ring = 1; ring <= 3; ring++) {
+      const radius = ring * (LANDING_CLEARANCE + CELL);
+      const samples = 12 * ring;
+      for (let i = 0; i < samples; i++) {
+        const angle = (i * 2 * Math.PI) / samples;
+        const px = x + radius * Math.cos(angle);
+        const py = y + radius * Math.sin(angle);
+        if (Math.hypot(px - point.x, py - point.y) > point.enable || !this.inPlay(px, py) || occupied(px, py)) continue;
+        if (!this.isOpen(px, py, need) || !this.sameZone(origin.x, origin.y, px, py, need) || this.reinforcementBlocked(side, px, py)) continue;
+        if (this.units.some(unit => !unit.dead && !unit.inside && !unit.flies &&
+          Math.hypot(unit.x - px, unit.y - py) < TRANSPORT_RADIUS + (unit.hitRadius || 0))) continue;
+        return { x: px, y: py };
+      }
+    }
+    return requested;
+  }
+
+  transportNear(transport) {
+    return this.transports.some(other =>
+      other !== transport && !other.craft.dead && (other.landing || other.stage === 'unload') &&
+      other.stage !== 'leave' && Math.hypot(other.x - transport.x, other.y - transport.y) < LANDING_CLEARANCE
+    );
   }
   holdInTransport(t, q) {
     const all = (q.mates || [q]).flatMap(s => s.members).filter(u => !u.dead && !u.inside),
@@ -4428,6 +4634,10 @@ export class LandWorld {
   updateTransports(dt) {
     let k = 0;
     for (const t of this.transports) {
+      if (t.inOrbit) {
+        this.transports[k++] = t;
+        continue;
+      }
       if (t.craft.dead) {
         if (t.stage === 'land' && t.onLost) t.onLost(t);
         while (t.queue?.length) this.loseInTransport(t.queue.shift());
@@ -4437,7 +4647,7 @@ export class LandWorld {
         this.squads = this.squads.filter(q => q !== t.craft.squad);
         continue;
       }
-      if (t.stage === 'land' && (t.hold > 0 || (!t.cargo && this.transportNear?.(t)))) {
+      if (t.stage === 'land' && (t.hold > 0 || (!t.landing && !t.cargo && this.transportNear?.(t)))) {
         if (t.hold > 0) t.hold -= dt;
         this.transports[k++] = t;
         continue;
@@ -4462,7 +4672,7 @@ export class LandWorld {
         t.stage = 'unload';
         t.wait = t.interval || 2;
         t.out = false;
-        const out = this.spawn(t.typeName, t.x, t.y, t.heading, t.side, null, { x: t.x, y: t.y });
+        const out = this.spawn(t.typeName, t.x, t.y, t.heading, t.side, null, { x: t.x, y: t.y }, t.vehicleMembers);
         out.then(
           q => {
             this.squads = this.squads.filter(s => s !== t.pending);
@@ -4504,15 +4714,11 @@ export class LandWorld {
     this.transports.length = k;
   }
 
-  async spawn(typeName, x, y, heading = 0, side = 0, saved = null, from = null) {
+  async spawn(typeName, x, y, heading = 0, side = 0, saved = null, from = null, vehicleMembers = null) {
     const type = db.type(typeName);
-    if (!type) return null;
-    let kinds = type.has('Company_Units')
-      ? type
-          .list('Company_Units')
-          .map(n => db.type(n))
-          .filter(Boolean)
-      : [type];
+    // Older saves can contain spent projectiles in squad slots. Keep the slot empty without replaying the effect.
+    if (!type || isLandProjectile(type)) return null;
+    let kinds = vehicleMembers || companyMembers(type);
     let riders;
     if (saved) {
       const kept = saved.filter(m => db.type(m.type));
@@ -4523,7 +4729,7 @@ export class LandWorld {
       riders = kinds.map(k => (body(k) ? k : null));
       kinds = kinds.map(k => body(k) || k);
     }
-    const stand = k => !!k.str('Lua_Script') && !/\bSELECTABLE\b/i.test(k.str('LandBehavior') + ' ' + k.str('Behavior'));
+    const stand = k => !!k.str('Lua_Script') && !hasSelection(k);
     const lone = !saved && kinds.some(k => k !== kinds[0]) ? kinds.map(stand) : kinds.map(() => false);
     const pack = kinds.filter((k, n) => !lone[n]).length,
       alone = kinds.length - pack;
@@ -4604,7 +4810,7 @@ export class LandWorld {
           dead: false,
           gone: false,
           target: null,
-          untargetable: !t.bool('Is_Valid_Target', true) || undefined,
+          untargetable: !acceptsLandFire(t),
           repath: 0,
           maxHealth: landHealth(t, 50),
           health: landHealth(t, 50),
@@ -4805,6 +5011,8 @@ export class LandWorld {
         const span = inst.box ? Math.max(inst.box.max.x - inst.box.min.x, inst.box.max.y - inst.box.min.y) * holder.scale.x : Infinity;
         u.need = this.needOf(t.str('MovementClass'), walksAsFoot || span <= CELL ? 1 : 2);
         u.abilityKinds = new Set();
+        u.heals = landHeals(t);
+        if (!u.heals.length) u.heals = undefined;
         u.needsDeploy = landAbilities(t).some(d => d.kind === 'DEPLOY');
         u.stopTurn = t.num('Stopped_Rate_Of_Turn', 0) > 0 ? t.num('Stopped_Rate_Of_Turn', 0) * LOGIC_FPS * DEG : u.turn;
         {
@@ -4876,7 +5084,7 @@ export class LandWorld {
         holder.position.set(u.x, u.y, u.scriptZ ?? heightAt(this.terrain, u.x, u.y) + (u.lift || 0) + (u.hoverZ || 0));
         holder.rotation.z = u.heading + FACING;
         holder.visible = !u.scriptHidden && !u.inside;
-        if (squad.scriptAnimation) this.playOnce(u, squad.scriptAnimation);
+        if (squad.scriptAnimation) this.playOnce(u, squad.scriptAnimation.kind, squad.scriptAnimation.loop, squad.scriptAnimation.index);
         squad.members.push(u);
         this.units.push(u);
         for (const n of this.owned[side] || []) {
@@ -4897,6 +5105,26 @@ export class LandWorld {
       }
       const made = squads.filter(q => q.members.length);
       for (const squad of made) {
+        if (
+          squad.selectable === undefined &&
+          !hasSelection(type) &&
+          squad.members.every(member => member.untargetable && !hasSelection(member.type))
+        ) {
+          squad.selectable = false;
+          // Keep hidden noncombat helpers out of task forces and free orders.
+          if (
+            !type.str('Create_Team_Type').trim() &&
+            !hasCombatBehavior(type) &&
+            squad.members.every(
+              member =>
+                !member.weapon &&
+                !member.guns?.length &&
+                !member.type.bool('Is_Valid_Target', true) &&
+                !hasCombatBehavior(member.type)
+            )
+          )
+            squad.loose = true;
+        }
         squad.full = Math.max(
           squad.full,
           squad.members.reduce((a, u) => a + u.maxHealth, 0)
@@ -4971,6 +5199,9 @@ export class LandWorld {
         entries.push({ units: m, cx: 1.5 * (rows * (2 * X + gap) - gap), cy: 1.5 * (cols * (2 * Y + gap) - gap) });
       } else
         for (const u of m) {
+          // A structure that cannot move stands where it was put, as spawn() keeps it: Coruscant's vault mission
+          // places its power-node terminals in the reactor pit, where a search for open ground took them far away.
+          if (u.kind === 'STRUCTURE' && !(u.speed > 0)) continue;
           const g = u.type.num('FormationSpacing', 0) * 20;
           entries.push({ units: [u], cx: 2 * soldierExtent(u, 'X') + g, cy: 2 * soldierExtent(u, 'Y') + g });
         }
@@ -5063,16 +5294,14 @@ export class LandWorld {
     }
   }
 
-  playOnce(u, kind, loop = false) {
+  async playOnce(unit, kind, loop = false, index = 0) {
     if (!kind) return;
-    animOf(u.type, kind.toUpperCase()).then(a => {
-      if (a && !u.dead) {
-        u.anim = new AnimState(u.inst, a, { loop });
-        u.animKind = '~script';
-        u.once = 'idle';
-        u.onceEnd = loop ? Infinity : this.time + a.duration;
-      }
-    });
+    const animation = await animOf(unit.type, kind.toUpperCase(), index);
+    if (!animation || unit.dead) return;
+    unit.anim = new AnimState(unit.inst, animation, { loop });
+    unit.animKind = '~script';
+    unit.once = 'idle';
+    unit.onceEnd = loop ? Infinity : this.time + animation.duration;
   }
 
   extraAnim(u, name) {
@@ -5275,6 +5504,9 @@ export class LandWorld {
   }
 
   attack(squad, enemy) {
+    // (a craft flying high is no foe for a squad that cannot reach it up there, see reachesHigh)
+    const lead = squad.members[0];
+    if (enemy?.members?.[0]?.steady && lead && !this.reachesHigh(lead)) return;
     squad.moveTry = null;
     squad.foe = enemy;
     squad.advance = 0;
@@ -5300,10 +5532,12 @@ export class LandWorld {
       f =
         Math.max(0, t.num('Idle_Chase_Range', 0)) +
         (reacts && /\bDAMAGE_TRACKING\b/i.test(lb) ? t.num('Autonomous_Move_Extension_Vs_Attacker', 0) : 0);
+    // (a craft flying high over the land, see reachesHigh, is not chased by those that cannot reach it up there)
+    if (from.steady && (!this.reachesHigh(u) || Math.abs((from.z || 0) - (u.z || 0)) > (u.range || 0))) return;
     if (q.march) {
       const G = this.marchGroup(q),
         live = this.marchSquads(G);
-      if (live.length && !G.foe) this.marchTake(G, live, from.squad);
+      if (live.length && !G.foe && !q.foe && !this.marchTake(G, live, from.squad, q)) this.fightInReach(q, from.squad);
       return;
     }
     const lead = q.members.find(m => !m.dead) || u,
@@ -5431,6 +5665,9 @@ export class LandWorld {
 
   // One gun per weapon hardpoint, each with its own cone, turret and target, shared by units and structures.
   hardpointGun(u, inst, name, h, P, mobile = false) {
+    const minimumRecharge = h.num('Fire_Min_Recharge_Seconds', 1),
+      maximumRecharge = h.num('Fire_Max_Recharge_Seconds', minimumRecharge),
+      maximumFrames = Math.floor(maximumRecharge * LOGIC_FPS);
     const muzzle = b => {
       const bone = inst.bone(b);
       return bone
@@ -5444,8 +5681,8 @@ export class LandWorld {
       speed: P.num('Max_Speed', 10) * LOGIC_FPS,
       pulses: Math.max(1, h.num('Fire_Pulse_Count', 1)),
       pulseDelay: h.num('Fire_Pulse_Delay_Seconds', 0.2),
-      recharge: (h.num('Fire_Min_Recharge_Seconds', 1) + h.num('Fire_Max_Recharge_Seconds', h.num('Fire_Min_Recharge_Seconds', 1))) / 2,
-      cooldown: simRandom() * 1.5,
+      recharge: (minimumRecharge + maximumRecharge) / 2,
+      cooldown: Math.floor(simRandom() * (maximumFrames + 1)) / LOGIC_FPS,
       left: 0,
       timer: 0,
       baseRange: h.num('Fire_Range_Distance', u.baseRange ?? u.range),
@@ -5572,6 +5809,14 @@ export class LandWorld {
     u.range = Math.max(...u.guns.map(g => g.range));
   }
 
+  // Fire_Category_Restrictions applies to the whole CategoryMask, independently of how the target moves.
+  gunExcludes(gun, target) {
+    if (!gun.spare.size || target.spot) return false;
+    const categories = target.type.categories();
+    for (const restriction of gun.spare) if (categories.has(restriction)) return true;
+    return false;
+  }
+
   barred(u, e) {
     const no = (u.type._barred ??= u.type
       .str('Attack_Category_Restrictions')
@@ -5638,13 +5883,24 @@ export class LandWorld {
     return this.edgeMax;
   }
 
-  pickFoe(u, among, reach, gun, skip, auto = false) {
-    // Prevent_Opportunity_Fire also keeps the unit itself from picking targets of opportunity
-    if (auto && u.noOpportunity) return null;
-    const aa = (u.antiAir ??= !!(
+  // whether a unit fires at fliers: fliers do, and so do units ranked against air or marked anti-air
+  antiAirOf(u) {
+    return (u.antiAir ??= !!(
       u.flies ||
       (u.ranks ? u.ranks.AIR < 9999 : /ANTIAIR/i.test(u.type.str('CategoryMask').replace(/\s/g, '')) || /ANTI_AIR/i.test(u.type.name))
     ));
+  }
+
+  // Whether a unit may fire up at a craft flying high over the land (e.g. one down from a space battle, see
+  // orbitair.js): fliers and units made for anti-air only, not every rifle that may take a shot at a low flier.
+  reachesHigh(u) {
+    return (u.highAir ??= !!(u.flies || /ANTIAIR/i.test(u.type.str('CategoryMask').replace(/\s/g, '')) || /ANTI_AIR/i.test(u.type.name)));
+  }
+
+  pickFoe(u, among, reach, gun, skip, auto = false) {
+    // Prevent_Opportunity_Fire also keeps the unit itself from picking targets of opportunity
+    if (auto && u.noOpportunity) return null;
+    const aa = this.antiAirOf(u);
     const set = setOf(u),
       low = (this.healthLow ??= db.constants.num('Health_Low_Percent_Threshold', 0.33));
     let best = null,
@@ -5659,7 +5915,7 @@ export class LandWorld {
     // whether u may take e at all: sight, categories, the gun's arc
     const allowed = e => {
       if (!this.targetEnemy(u, e) || e.x === undefined || (skip && skip.has(e))) return false;
-      if (gun && gun.spare.has(e.flies ? 'AIR' : e.kind)) return false;
+      if (gun && this.gunExcludes(gun, e)) return false;
       if (!e.spot && this.barred(u, e)) return false;
       if (this.shooter && !this.shooter.sees(u, e)) return false;
       if (gun && !gun.turret && gun.cone < Math.PI * 2) {
@@ -5684,11 +5940,14 @@ export class LandWorld {
         e.inside ||
         (auto && e.noOpportunity) ||
         e.side < 0 ||
-        (e.flies && !aa && !gun)
+        (airborne(e) && !aa && !gun) ||
+        (e.steady && !this.reachesHigh(u))
       )
         continue;
       // out of reach is the usual answer, so it is asked before the sight and category tests, which cost more
-      const d = (e.x - u.x) ** 2 + (e.y - u.y) ** 2,
+      // (a craft flying high over the land, e.g. one down from a space battle, see orbitair.js, is as far as it is
+      // high too: out of a rifle's reach up there)
+      const d = (e.x - u.x) ** 2 + (e.y - u.y) ** 2 + (e.steady ? (e.z - (u.z || 0)) ** 2 : 0),
         far = reach + this.edgeOf(e);
       if (d >= far * far) continue;
       if (!late && !allowed(e)) continue;
@@ -5696,6 +5955,15 @@ export class LandWorld {
       if (p < 0) {
         if (auto) continue;
         p = 1e18;
+      }
+      // A hardpoint takes the first opportunity at the best priority, regardless of health or distance.
+      if (auto && gun) {
+        if (p < bp && (!late || allowed(e))) {
+          if (p === 1) return e;
+          best = e;
+          bp = p;
+        }
+        continue;
       }
       // the members of a company share one health figure, and they come one after another
       const q = e.squad;
@@ -5705,9 +5973,12 @@ export class LandWorld {
       }
       const l = share <= low;
       let take = !best;
+      // As in the original game, a foe of a better priority takes the place of the one found so far, and so does a
+      // foe that is no better but can be fired at now or, failing that, is nearer: a vehicle next to the unit can win
+      // over infantry further off that comes before it in the priority set.
       if (!take) {
         if (l !== bl) take = l;
-        else if (p !== bp) take = p < bp;
+        else if (p < bp) take = true;
         else {
           const f = this.canFireNow(u, e, gun);
           if (bf === null) bf = this.canFireNow(u, best, gun);
@@ -5778,7 +6049,8 @@ export class LandWorld {
       pn = this.priorityFor(set, n),
       pc = this.priorityFor(set, c);
     if (pn < 0) return false;
-    if (pn !== pc) return pc < 0 || pn < pc;
+    // a better priority wins outright; one that is no better still wins when it can be fired at now or is nearer
+    if (pc < 0 || pn < pc) return true;
     const fn = this.canFireNow(u, n, gun),
       fc = this.canFireNow(u, c, gun);
     if (fn !== fc) return fn;
@@ -5908,7 +6180,32 @@ export class LandWorld {
       this.spawn(pick.name, u.x + Math.cos(a) * d, u.y + Math.sin(a) * d, u.heading || 0, side);
     }
   }
-  die(u, how = '') {
+  deathExplosion(unit, choices, atEnd = false) {
+    if (!choices.length || !this.onFx) return;
+    const type = unit.deathClone || unit.type;
+    let x = unit.x;
+    let y = unit.y;
+    if (atEnd) {
+      const bounds = unit.inst.box;
+      const scale = type.num('Scale_Factor', 1);
+      const extent = (tag, axis) => {
+        const custom = type.num(tag, 0);
+        if (custom > 0) return custom * scale;
+        if (!bounds || bounds.isEmpty()) return 0;
+        return Math.max(Math.abs(bounds.max[axis]), Math.abs(bounds.min[axis])) * scale;
+      };
+      const forward = extent('Custom_Hard_XExtent', 'y');
+      const lateral = extent('Custom_Hard_YExtent', 'x');
+      const cosine = Math.cos(unit.heading);
+      const sine = Math.sin(unit.heading);
+      x += forward * cosine - lateral * sine;
+      y += forward * sine + lateral * cosine;
+    }
+    const effect = choices[Math.floor(Math.random() * choices.length)];
+    this.onFx(effect, x, y, unit.z + type.num('Ranged_Target_Z_Adjust', 6));
+  }
+
+  die(unit, how = '') {
     const kind =
       {
         CRUSHED: 'Damage_Crush',
@@ -5917,73 +6214,81 @@ export class LandWorld {
         FTK_DIE: 'Damage_Force_Telekinesis',
         CA_DIE: 'Damage_Cable_Attack'
       }[how] ||
-      u.lastDamage ||
+      unit.lastDamage ||
       'Damage_Normal';
-    const list = u.type.list('Death_Clone'),
-      of = k => {
-        const out = [];
-        for (let i = 0; i + 1 < list.length; i += 2)
-          if (list[i].toUpperCase() === k.toUpperCase() && db.type(list[i + 1])) out.push(db.type(list[i + 1]));
-        return out;
+    const pairs = unit.type.list('Death_Clone'),
+      matchingClones = damage => {
+        const matches = [];
+        for (let i = 0; i + 1 < pairs.length; i += 2)
+          if (pairs[i].toUpperCase() === damage.toUpperCase()) {
+            const candidate = db.type(pairs[i + 1]);
+            if (candidate) matches.push(candidate);
+          }
+        return matches;
       };
-    let clones = of(kind);
-    if (!clones.length && kind !== 'Damage_Normal' && !how) clones = of('Damage_Normal');
+    let clones = matchingClones(kind);
+    if (!clones.length && kind !== 'Damage_Normal') clones = matchingClones('Damage_Normal');
     const clone = clones.length ? any(clones) : null,
-      src = clone || u.type;
-    u.deathClone = clone;
-    if (u.side >= 0 && u.squad?.type && reversedModifiers(u.squad.type)) this.lostSources.add(u.side + '|' + u.squad.type.name);
-    this.spawnSurvivors(u);
-    if (clone && !u.structure && clone.bool('Death_Clone_Is_Obstacle')) this.blockWreck(u, clone);
-    let KIND = (clone && clone.str('Specific_Death_Anim_Type').toUpperCase()) || (how && u.foot ? how : 'DIE');
-    const index = clone && clone.str('Specific_Death_Anim_Index') !== '' ? clone.num('Specific_Death_Anim_Index', 0) : -1;
-    const P = 'Death_Persistence_Duration',
-      lie = inCategory(u.type, 'INFANTRY')
-        ? db.constants.num('Override_Death_Persistence_Duration', 30)
-        : src.has(P)
-          ? src.num(P, -1)
-          : u.structure
-            ? 0
-            : -1;
-    u.endFx = src.list('Death_Explosions_End');
-    u.endSfx = src.str('Death_SFXEvent_End_Die');
-    u.fadeTime = src.num('Death_Fade_Time', 0.25);
-    this.setAnim(u, 'die');
-    const after = d => (lie < 0 ? Infinity : d + lie);
-    const play = a => {
-      if (a) {
-        u.anim = new AnimState(u.inst, a, { loop: false });
-        u.animKind = '~die';
-        u.vanish = false;
-        u.lieFor = after(a.duration);
-      }
-    };
-    u.vanish = src.bool('Remove_Upon_Death') && !(u.anim && u.anim.anim);
-    u.lieFor = u.vanish ? 0 : after(u.anim && u.anim.anim ? u.anim.anim.duration : 0);
-    const file = clone ? clone.str('Land_Model_Name') : '';
-    if (file && file.toUpperCase() !== u.type.str('Land_Model_Name').toUpperCase() && !/^NI_|^EI_|^RI_|^UI_/i.test(file)) {
-      loadModel(file, { teamColor: this.teamColorFor(u.side, u.type) })
-        .then(inst => {
-          if (!inst || u.gone) return;
-          u.inst.root.visible = false;
-          u.holder.add(inst.root);
-          u.inst = inst;
-          u.skinOf = null;
-          Promise.resolve(loadALA(animName(file, 'DIE', Math.max(0, index))))
-            .then(play)
-            .catch(() => {});
-        })
-        .catch(() => {});
+      deathType = clone || unit.type;
+    unit.deathClone = clone;
+    if (unit.side >= 0 && unit.squad?.type && reversedModifiers(unit.squad.type)) this.lostSources.add(unit.side + '|' + unit.squad.type.name);
+    this.spawnSurvivors(unit);
+    if (clone && !unit.structure && clone.bool('Death_Clone_Is_Obstacle')) this.blockWreck(unit, clone);
+    if (!unit.spin) this.deathExplosion(unit, deathType.list('Death_Explosions'));
+    const sound = deathType.str('Death_SFXEvent_Start_Die') || deathType.str('SFXEvent_Die');
+    if (sound) this.onSound?.(sound, unit.x, unit.y);
+    // Some replacement types are just a burst or a short-lived model carrying emitters.
+    if (!unit.spin && clone && /\bPARTICLE\b/i.test(deathType.str('Behavior') + ' ' + deathType.str('LandBehavior'))) {
+      this.onFx?.(deathType.name, unit.x, unit.y, unit.z);
+      unit.inst.root.visible = false;
+      unit.anim = null;
+      unit.vanish = true;
+      unit.lieFor = 0;
       return;
     }
-    if (KIND === 'DIE' && index < 0) return;
-    const vs = variants(u.type, KIND);
-    if (vs) play(vs[Math.min(vs.length - 1, Math.max(0, index))] || vs[0]);
-    else
-      Promise.resolve(loadALA(animName(animOverride(u.type) || u.type.str('Land_Model_Name'), KIND, Math.max(0, index))))
-        .then(a => {
-          if (!u.gone) play(a);
-        })
-        .catch(() => {});
+    const persistence = inCategory(unit.type, 'INFANTRY')
+      ? db.constants.num('Override_Death_Persistence_Duration', 30)
+      : deathType.num('Death_Persistence_Duration', unit.structure ? 0 : -1);
+    unit.endFx = deathType.list('Death_Explosions_End');
+    unit.endSfx = deathType.str('Death_SFXEvent_End_Die');
+    unit.fadeTime = deathType.num('Death_Fade_Time', 0.25);
+    const file = deathType.str('Land_Model_Name');
+    const replace = !!file && file.toUpperCase() !== unit.type.str('Land_Model_Name').toUpperCase();
+    const kindName = deathType.str('Specific_Death_Anim_Type').toUpperCase() || 'DIE';
+    const index = deathType.num('Specific_Death_Anim_Index', -1);
+    const specified = index >= 0 && index !== 65535;
+    const clips = variants(deathType, kindName);
+    const selected = clips && clips[specified ? index : Math.floor(Math.random() * clips.length)];
+    const finish = (instance, clip) => {
+      if (unit.gone) return;
+      if (instance) {
+        unit.inst.root.visible = false;
+        unit.holder.add(instance.root);
+        unit.inst = instance;
+        unit.skinOf = null;
+      }
+      unit.animKind = '~die';
+      unit.anim = clip && !unit.ragdoll ? new AnimState(unit.inst, clip, { loop: false }) : null;
+      unit.vanish = deathType.bool('Remove_Upon_Death') && !unit.anim;
+      const elapsed = this.time - unit.died;
+      unit.lieFor = unit.vanish ? 0 : persistence < 0 ? Infinity : elapsed + (unit.anim ? clip.duration : 0) + persistence;
+      if (this.onDeathModel && !unit.vanish && !unit.spin && unit.inst.proxies?.length) {
+        unit.anim?.pose();
+        this.onDeathModel(unit, !!instance);
+      }
+    };
+    if (!replace && (clips || (!specified && kindName === 'DIE'))) {
+      finish(null, clips ? selected : unit.anims.die);
+      return;
+    }
+    // Hold the original in place until both parts of the replacement are ready.
+    unit.anim = null;
+    unit.lieFor = Infinity;
+    const model = replace ? loadModel(file, { teamColor: this.teamColorFor(unit.side, unit.type) }).catch(() => null) : null;
+    const animation = clips ? selected : loadALA(animName(animOverride(deathType) || file, kindName, specified ? index : 0));
+    return Promise.all([model, Promise.resolve(animation).catch(() => null)]).then(([instance, clip]) =>
+      finish(instance, replace && !instance ? unit.anims.die : clip)
+    );
   }
 
   collectBounty(u) {
@@ -6004,7 +6309,79 @@ export class LandWorld {
     }
   }
 
-  hurt(u, amount, from, how = '', shot = null) {
+  applyProjectileMod(unit, projectile) {
+    this.projectileMods?.apply(this.time, unit, projectile, (victim, modifier, fresh) => {
+      this.addCombatMod(victim, modifier.type, modifier.key, modifier, modifier.value);
+      if (fresh && modifier.landFx) this.onAttachFx?.(victim, modifier.landFx, modifier.dur);
+    });
+  }
+
+  placeProjectile(projectile, position, side, player = this.sidePlayers?.[side]) {
+    const { x, y, z = this.groundZ(x, y) } = position;
+    const shot = new ScriptProjectile(projectile, { x, y, z }, side, player, LOGIC_FPS);
+    shot.hidden = this.shotHidden(shot);
+    this.shots.push(shot);
+    return shot;
+  }
+
+  prepareShotCollisions(first = 0) {
+    while (first < this.shots.length && this.shots[first].stationary) first++;
+    if (first === this.shots.length) return;
+    let largest = 0;
+    for (const unit of this.units) {
+      if (unit.dead) continue;
+      this.meshOf(unit);
+      largest = Math.max(largest, unit.hitRadius, unit.collR || 0);
+    }
+    this.hitMax = largest;
+  }
+
+  // Newly created objects take their turn after the scripts already running this frame.
+  stepNewScriptShots(first) {
+    if (this.time <= 0 || first >= this.shots.length) return;
+    this.prepareShotCollisions(first);
+    let kept = first;
+    for (let i = first; i < this.shots.length; i++) {
+      const shot = this.shots[i];
+      if (!shot.scripted || this.flyShot(shot, 1 / LOGIC_FPS)) this.shots[kept++] = shot;
+    }
+    this.shots.length = kept;
+  }
+
+  scriptDetonation(projectile, side, center, shot = null) {
+    const radius = projectile.num('Projectile_Blast_Area_Range', 0);
+    const modifier = radius > 0 && projectileMod(projectile);
+    const stunRadius = projectile.bool('Projectile_Stun_On_Detonation') ? projectile.num('Projectile_Stun_Radius', 0) : 0;
+    const frames = projectile.num('Projectile_Stun_Duration_Frames', 0);
+    const contact = shot || center;
+    blast(this, projectile, contact.x, contact.y, side, null, { skipStun: true, shot });
+    if (!modifier && !(stunRadius > 0 && frames)) return;
+    const owner = { side };
+    const categories = projectile.list('Projectile_Stun_Victims_Category_Mask').map(name => name.toUpperCase());
+    const victims = projectile.list('Projectile_Stun_Victims_Unit_Types').map(name => name.toUpperCase());
+    for (const unit of this.units) {
+      if (unit.dead || unit.inside || unit.limbo || !this.enemy(owner, unit)) continue;
+      const type = unit.type;
+      const inStunRange = stunRadius > 0 && frames && withinProjectileArea(unit, center, stunRadius);
+      const inModifierRange = modifier && modifier.cats.length && withinProjectileArea(unit, center, radius);
+      if (!inStunRange && !inModifierRange) continue;
+      const behaviors = type.str('Behavior') + ' ' + type.str('LandBehavior');
+      if (
+        inStunRange && /\bSTUNNABLE\b/i.test(behaviors) &&
+        (victims.includes(type.name.toUpperCase()) || categories.some(category => type.categories().has(category)))
+      ) {
+        unit.stunUntil = this.time + frames / LOGIC_FPS;
+        unit.path = [];
+        unit.target = null;
+        const effect = projectile.str('Projectile_Stun_Spawn_Effect');
+        if (effect) this.onFx?.(effect, unit.x, unit.y, unit.z + unit.aimZ);
+      }
+      if (inModifierRange && (unit.cmods || /\b(WEAPON|SHIELDED|POWERED|TARGETING|TEAM_TARGETING|TURRET)\b/i.test(behaviors)))
+        this.applyProjectileMod(unit, projectile);
+    }
+  }
+
+  hurt(u, amount, from, how = '', shot = null, directHit = null) {
     if (u.dead || u.invulnUntil > this.time || u.limbo) return;
     if (this.cheatFlags && this.cheatFlags.isGodlike(u, u.side)) return;
     if (this.retreatState?.list.has(u)) {
@@ -6023,14 +6400,14 @@ export class LandWorld {
         (u.mod ? u.mod.taken : 1) *
         (u.shell ? db.constants.num('Base_Shield_Vulnerability_Modifier', 2) : 1);
     }
-    if (shot)
-      this.projectileMods?.apply(this.time, u, shot, (x, pm, fresh) => {
-        this.addCombatMod(x, pm.type, pm.key, pm, pm.value);
-        if (fresh && pm.landFx) this.onAttachFx?.(x, pm.landFx, pm.dur);
-      });
+    if (shot) this.applyProjectileMod(u, shot);
     const soak = Math.min(u.shield, amount);
+    if (directHit) directHit.shieldAbsorbed = soak > 0 && soak === amount;
     u.shield -= soak;
     u.health -= amount - soak;
+    // Set_Cannot_Be_Killed: the unit still takes damage but keeps a sliver of health, as in space (Bespin's refineries,
+    // a gas droid emptying at the shuttle, IG-88 at the server, Tyber at a guard outpost)
+    if (u.cannotDie && u.health < 1) u.health = Math.min(1, u.maxHealth || 1);
     u.lastHit = this.time;
     this.trackDamage(u, amount, from);
     if (this.onHurt && amount > 0) this.onHurt(u, from, amount);
@@ -6103,6 +6480,7 @@ export class LandWorld {
     )
       this.retaliate(u, from);
     if (u.health <= 0) {
+      if (shot) u.lastDamage = directHit?.w?.damageType || shot.str('Damage_Type');
       if (u.flies && u.type.bool('Spin_Away_On_Death') && simRandom() <= u.type.num('Spin_Away_On_Death_Chance', 0)) {
         u.spin = this.spinAway(u);
         u.wreck = u;
@@ -6350,6 +6728,7 @@ export class LandWorld {
   fly(u, dt) {
     const T = u.type,
       sq = u.squad;
+    u.grounded = false;
     const A = (u.air ||= {
       v: u.speed,
       roll: 0,
@@ -6372,7 +6751,7 @@ export class LandWorld {
       smoke: 0
     });
     const place = () => {
-      u.z = heightAt(this.terrain, u.x, u.y) + A.alt;
+      u.z = (u.steady && A.ground !== undefined ? A.ground : heightAt(this.terrain, u.x, u.y)) + A.alt;
       u.holder.position.set(u.x, u.y, u.z);
       u.holder.quaternion
         .copy(_turn.setFromAxisAngle(_Z, u.heading + Math.PI / 2))
@@ -6463,11 +6842,26 @@ export class LandWorld {
     u.x += Math.cos(u.heading) * go;
     u.y += Math.sin(u.heading) * go;
     A.alt = near(A.alt, wantAlt, A.climb * dt);
-    A.pitch = near(A.pitch, Math.atan2(was - A.alt, Math.max(1, go)), 2 * dt);
+    let rise = A.alt - was;
+    if (u.steady) {
+      // A craft that keeps its height over the land as a whole (one flown down from a space battle, see
+      // orbitair.js): it follows the ground under and ahead of it smoothed (`ahead` world units out, closing
+      // `follow` of the gap a second, never under it), so it rides over hills instead of every bump, its nose
+      // with its climb as it is drawn, `pitch` at most.
+      const S = u.steady,
+        c = Math.cos(u.heading),
+        s = Math.sin(u.heading),
+        under = heightAt(this.terrain, u.x, u.y),
+        want = Math.max(under, heightAt(this.terrain, u.x + c * S.ahead, u.y + s * S.ahead), heightAt(this.terrain, u.x + c * S.ahead * 2, u.y + s * S.ahead * 2)),
+        from = A.ground ?? want;
+      A.ground = Math.max(under, from + (want - from) * Math.min(1, dt * S.follow));
+      rise = A.ground + A.alt - (from + was);
+      A.pitch = near(A.pitch, Math.max(-S.pitch, Math.min(S.pitch, Math.atan2(-rise, Math.max(1, go)))), dt);
+    } else A.pitch = near(A.pitch, Math.atan2(was - A.alt, Math.max(1, go)), 2 * dt);
     if (dt > 0) {
       A.vx = (Math.cos(u.heading) * go) / dt;
       A.vy = (Math.sin(u.heading) * go) / dt;
-      A.vz = (A.alt - was) / dt;
+      A.vz = rise / dt;
     }
     this.setAnim(u, 'move');
     if (u.health < u.maxHealth * 0.5 && this.onFx && u.seen !== false && (A.smoke -= dt) <= 0) {
@@ -6544,14 +6938,26 @@ export class LandWorld {
 
   flyShot(s, dt) {
     const P = s.w.proj,
-      step = s.speed * dt,
       x0 = s.x,
       y0 = s.y,
       z0 = s.z;
+    let step = s.speed * dt;
     s.age += dt;
+    if (s.scripted) {
+      if (s.done || s.dud) {
+        s.done = true;
+        return false;
+      }
+      if (s.stationary) {
+        if (s.attachment) s.follow();
+        return true;
+      }
+      s.advance(this.time);
+      step = Math.hypot(s.x - x0, s.y - y0);
+    }
     if (s.dud && s.left <= 0) return this.shotEnds(s, null);
     const cat = s.cat;
-    if (cat === CAT.MISSILE) {
+    if (!s.scripted && cat === CAT.MISSILE) {
       let T = s.target;
       if (!T || T.dead || T.inside) {
         T = s.target = null;
@@ -6607,7 +7013,7 @@ export class LandWorld {
         s.ay = s.y;
         return this.shotEnds(s, null);
       }
-    } else if (cat !== CAT.STATIC_BOMB) {
+    } else if (!s.scripted && cat !== CAT.STATIC_BOMB) {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       if (cat === CAT.GRENADE) {
@@ -6631,6 +7037,8 @@ export class LandWorld {
     } else if (cat !== CAT.STATIC_BOMB) {
       let hit = null,
         ht = 2;
+      const contact = s.sticky ? { bone: -1 } : null;
+      let hitBone = -1;
       for (const o of this.foesNear(s.x, s.y, step + this.hitMax)) {
         // Nearly every unit the grid hands over is too far for this step. Nothing dead is ever struck, and for a
         // unit whose collision mesh is already known the reach test below can be asked first, before whose side
@@ -6649,8 +7057,9 @@ export class LandWorld {
         const oz = this.fixed && !o.structure ? o.z : o.holder.position.z;
         if (C && (Math.max(z0, s.z) < oz + o.collLo - r || Math.min(z0, s.z) > oz + o.collHi + r)) continue;
         const tall = !C && this.shooter && o.kind === 'INFANTRY' ? this.shooter.heightOf(o) : 0;
+        if (contact) contact.bone = -1;
         let tt = C
-          ? this.meshStrike(o, x0, y0, z0, s.x, s.y, s.z)
+          ? this.meshStrike(o, x0, y0, z0, s.x, s.y, s.z, contact)
           : tall
             ? sweep(x0, y0, z0, s.x, s.y, s.z, o.x, o.y, o.z + tall * 0.5, 0, r, r, tall * 0.5)
             : sweep(x0, y0, z0, s.x, s.y, s.z, o.x, o.y, o.z + o.aimZ * 0.6, 0, r, r, h);
@@ -6658,8 +7067,10 @@ export class LandWorld {
         if (tt >= 0 && tt < ht) {
           ht = tt;
           hit = o;
+          if (contact) hitBone = contact.bone;
         }
       }
+      if (s.scripted) return s.finishStep(this, { x: x0, y: y0, z: z0 }, hit, ht, hitBone);
       const gz = heightAt(this.terrain, s.x, s.y);
       const ga = z0 - heightAt(this.terrain, x0, y0),
         T = s.target,
@@ -6741,7 +7152,7 @@ export class LandWorld {
     return C;
   }
 
-  meshStrike(o, x0, y0, z0, x1, y1, z1) {
+  meshStrike(o, x0, y0, z0, x1, y1, z1, contact = null) {
     if (!o.structure && o.collT !== this.time) {
       const h = o.holder,
         r = o.inst.root;
@@ -6759,7 +7170,7 @@ export class LandWorld {
     }
     const a = _ms0.set(x0, y0, z0).applyMatrix4(o.collInv),
       b = _ms1.set(x1, y1, z1).applyMatrix4(o.collInv);
-    return meshHit(o.coll, a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z);
+    return meshHit(o.coll, a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z, contact);
   }
 
   shotMeets(o, s) {
@@ -6789,7 +7200,7 @@ export class LandWorld {
       amount = sw.blastD * (s.mult ?? 1);
     let n = 0;
     for (const o of this.foesNear(x, y, sw.blastR).slice()) {
-      if (o === hit || o.dead || o.flies || !this.blastReaches(o, s.from.side, sw.proj)) continue;
+      if (o === hit || o.dead || airborne(o) || !this.blastReaches(o, s.from.side, sw.proj)) continue;
       const d2 = (o.x - x) ** 2 + (o.y - y) ** 2;
       if (d2 > r2) continue;
       this.hurt(
@@ -6810,10 +7221,9 @@ export class LandWorld {
     if (this.onStrike) this.onStrike(s, hit);
     const blocked = !!hit && !!this.shooter && !this.shotMeets(hit, s);
     if (hit && !blocked) {
-      if (!hit.spot) hit.lastDamage = s.w.damageType;
       if (!this.deflects(hit, s)) {
         const fixed = this.shooter ? this.shooter.fixedHit(s, hit) : null;
-        if (fixed !== null) this.hurt(hit, fixed, s.from, 'fixed', s.w.proj);
+        if (fixed !== null) this.hurt(hit, fixed, s.from, 'fixed', s.w.proj, s);
         else
           this.hurt(
             hit,
@@ -6823,11 +7233,12 @@ export class LandWorld {
               (this.shooter ? this.shooter.hitScale(s, hit) : 1),
             s.from,
             '',
-            s.w.proj
+            s.w.proj,
+            s
           );
       }
     } else if (!hit) this.misses = (this.misses || 0) + 1;
-    this.shotBlast(s, s.x, s.y, hit);
+    if (!s.shieldAbsorbed) this.shotBlast(s, s.x, s.y, hit);
     if (s.onLand) s.onLand(s);
     else if (this.onImpact) this.onImpact(s);
     s.done = true;
@@ -6859,8 +7270,10 @@ export class LandWorld {
             Math.hypot(g.target.x - u.x, g.target.y - u.y) <= g.range + this.edgeOf(g.target)
           ? g.target
           : null;
-      if (!D && this.time >= g.scanAt && (!t || (foe && t.squad !== foe))) {
-        g.scanAt = this.time + 0.3 + simRandom() * 0.2;
+      // Losing a target allows an immediate search. Empty scans are more than half a second apart.
+      const lostTarget = g.target && !t && g.scanAt !== Infinity;
+      if (!D && (lostTarget || this.time >= g.scanAt) && (!t || (foe && t.squad !== foe))) {
+        g.scanAt = this.time + (Math.floor(LOGIC_FPS / 2) + 1) / LOGIC_FPS;
         t = (foe && this.nearestFoe(u, foe.members, g.range, g)) || t || this.nearestFoe(u, this.units, g.range, g);
       }
       if (t && g.minRange > 0 && !t.spot && Math.hypot(t.x - u.x, t.y - u.y) < g.minRange) t = null;
@@ -6876,6 +7289,7 @@ export class LandWorld {
           Math.abs(rel) > g.cone / 2 &&
           head.target &&
           head.target !== t &&
+          !this.gunExcludes(g, head.target) &&
           !head.target.dead &&
           this.targetEnemy(u, head.target) &&
           Math.hypot(head.target.x - u.x, head.target.y - u.y) <= g.range + this.edgeOf(head.target)
@@ -7648,6 +8062,7 @@ export class LandWorld {
     const num = (a, b) => T.num(a, 0) || T.num(b, 0),
       rate = v => (v > 0 ? v * LOGIC_FPS * LOGIC_FPS * landSpeedFactor() : Infinity),
       close = T.num('Close_Enough_Angle_For_Move_Start', 0) || db.constants.num('CloseEnoughAngleForMoveStart', 180);
+    const baseMax = T.num('Max_Speed', m[0].type.num('Max_Speed', 1)) * LOGIC_FPS * landSpeedFactor();
     const box = (q.box = {
       x: m.reduce((a, u) => a + u.x, 0) / m.length,
       y: m.reduce((a, u) => a + u.y, 0) / m.length,
@@ -7655,7 +8070,8 @@ export class LandWorld {
       speed: 0,
       path: [],
       face: null,
-      max: T.num('Max_Speed', m[0].type.num('Max_Speed', 1)) * LOGIC_FPS * landSpeedFactor(),
+      baseMax,
+      max: q.teamSpeed ?? baseMax,
       turn: T.num('Max_Rate_Of_Turn', 12) * LOGIC_FPS * DEG * landSpeedFactor(),
       accel: rate(num('Override_Acceleration', 'OverrideAcceleration')),
       decel: rate(num('Override_Deceleration', 'OverrideDeceleration')),
@@ -9536,18 +9952,17 @@ export class LandWorld {
         u.lastH = h;
       }
     let k = 0;
-    if (this.shots.length) {
-      let m = 0;
-      for (const u of this.units)
-        if (!u.dead) {
-          this.meshOf(u);
-          m = Math.max(m, u.hitRadius, u.collR || 0);
-        }
-      this.hitMax = m;
-    }
+    if (this.shots.length) this.prepareShotCollisions();
     for (const s of this.shots) {
       if (s.cat !== undefined) {
-        if (this.flyShot(s, dt)) this.shots[k++] = s;
+        if (s.scripted) {
+          s.pendingTime += dt;
+          while (s.pendingTime + 1e-10 >= 1 / LOGIC_FPS) {
+            s.pendingTime -= 1 / LOGIC_FPS;
+            if (!this.flyShot(s, 1 / LOGIC_FPS)) break;
+          }
+          if (!s.done) this.shots[k++] = s;
+        } else if (this.flyShot(s, dt)) this.shots[k++] = s;
         continue;
       }
       if (s.track && !s.target.dead) {
@@ -9596,12 +10011,12 @@ export class LandWorld {
         continue;
       }
       const t = s.target;
-      if (!t.dead && !t.spot) t.lastDamage = s.w.damageType;
       const lands = !s.ground && !s.expired && !t.dead && Math.hypot(t.x - s.ax, t.y - s.ay) <= t.hitRadius && !this.deflects(t, s);
       s.armorShare = lands ? db.damageMod(s.w.damageType, t.armor) : 1;
-      if (lands) this.hurt(t, this.shotDamage(s) * s.armorShare * this.absorbs(t, s), s.from, '', s.w.proj);
+      s.struck = lands ? t : null;
+      if (lands) this.hurt(t, this.shotDamage(s) * s.armorShare * this.absorbs(t, s), s.from, '', s.w.proj, s);
       else this.misses = (this.misses || 0) + 1;
-      this.shotBlast(s, s.ax, s.ay, lands ? t : null);
+      if (!s.shieldAbsorbed) this.shotBlast(s, s.ax, s.ay, s.struck);
       if (s.onLand) s.onLand(s);
       else if (this.onImpact) this.onImpact(s);
       s.done = true;
@@ -9632,7 +10047,7 @@ export class LandWorld {
           }
         }
         if (S && this.onFx) {
-          const ex = u.type.list('Death_Explosions');
+          const ex = (u.deathClone || u.type).list('Death_Explosions');
           if (ex.length) this.onFx(ex[Math.floor(Math.random() * ex.length)], u.x, u.y, u.z);
         }
         u.gone = true;
@@ -9670,7 +10085,7 @@ export class LandWorld {
             u.gone = true;
             this.scene.remove(u.holder);
             if (u.footprint && !u.structure) this.unstamp(u);
-            if (endFx.length && this.onFx) this.onFx(endFx[Math.floor(Math.random() * endFx.length)], u.x, u.y, u.z + 4);
+            this.deathExplosion(u, endFx, true);
             if (u.endSfx && this.onSound) this.onSound(u.endSfx, u.x, u.y);
           }
         }
@@ -9745,6 +10160,8 @@ export class LandWorld {
         continue;
       }
       if (u.flies && !u.rooted && !u.suspended && u.scriptZ === undefined) {
+        // (an aircraft flown by a fight of its own from outside, e.g. the Orbital Battlefront's dogfights)
+        if (this.airFight && this.airFight(u, dt)) continue;
         if (u.guns && u.side >= 0) this.fireGuns(u, dt);
         this.fly(u, dt);
         continue;

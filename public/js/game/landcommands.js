@@ -7,6 +7,7 @@ import { isUpgrade, buildsFor } from './land.js';
 
 export function executeLand(game, side, cmd) {
   const w = game.world;
+  if (w.planetary?.surface) return { why: 'The land battle is over' };
   const squad = id => (id ? w.squads.find(q => q.id === id && !q.dead) || null : null);
   const own = () => (Array.isArray(cmd.u) ? cmd.u : []).map(squad).filter(q => q && q.side === side);
   const movers = () => own().filter(q => q.isMobile && !q.native);
@@ -202,7 +203,7 @@ export function executeLand(game, side, cmd) {
       for (let i = 0; i < n && !why; i++) {
         const s = siteFor(),
           u = b && b.members[0];
-        why = s ? w.startSite(s, t, side) : u ? w.buy(u, t, side) : 'Cannot be built there';
+        why = s ? w.startSite(s, t, side) : u ? w.buy(u, t, side, true) : 'Cannot be built there';
       }
       return why && n === 1 ? { why } : {};
     }

@@ -17,6 +17,7 @@
 // Slot swaps only (no placed mounts), and only weapons the faction's buildable hulls carry now, inside the designer's
 // own tonnage budget. Not in network games: a design made mid-game would have to go through lockstep.
 import { db, spawnList } from '../gamedata.js';
+import { battleGid } from './battleunits.js';
 import * as sd from './shipdesign.js';
 import { CAT, aimsOff } from './projflight.js';
 import { isHumanFaction } from './galaxy.js';
@@ -307,7 +308,7 @@ export function noteBattle(g, planet, sides, winnerOwner = null) {
 }
 
 // A tactical battle's result as the galaxy gets it (galactic.js), taken before the dead are dropped.
-export function noteTacticalBattle(game, r, shipOwner) {
+export function noteTacticalBattle(game, r, shipOwner, gids = null) {
   const g = game.galaxy;
   if (g.aiDesignOff || game.net || !r?.sides || !r.winner || r.mode === 'land') return;
   const alive = new Set(r.alive || []),
@@ -315,9 +316,10 @@ export function noteTacticalBattle(game, r, shipOwner) {
   g.fleets.forEach((f, fi) => {
     if (f.planet !== r.planet || f.leg || !game.inBattle(f, r)) return;
     f.units.forEach((u, ui) => {
-      if (!game.shipInBattle(u, f, r)) return;
+      const gid = battleGid(gids, u, fi + ':' + ui);
+      if (gid === undefined || !game.shipInBattle(u, f, r)) return;
       const side = bySide.get(up(shipOwner(u, f)));
-      if (side) side.units.push({ type: u.carries || u.type, dead: !alive.has(fi + ':' + ui) });
+      if (side) side.units.push({ type: u.carries || u.type, dead: !alive.has(gid) });
     });
   });
   const sides = [...bySide.values()].filter(s => s.units.length);

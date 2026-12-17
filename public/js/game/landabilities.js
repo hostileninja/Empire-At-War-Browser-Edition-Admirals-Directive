@@ -244,17 +244,15 @@ export function setSide(world, q, side, dieAfter = 0) {
 
 export const blastFactor = (d, r, tiers) => (tiers > 0 ? Math.max(0, Math.min(1, 1 - Math.floor((d * tiers) / r) / (tiers + 1))) : 1);
 
-export function blast(world, P, x, y, side, on = null) {
+export function blast(world, P, x, y, side, on = null, { skipStun = false, shot = null } = {}) {
   if (!P) return;
-  const at = { x, y, z: world.groundZ(x, y) };
-  fx(
-    world,
-    P.str('Projectile_Lifetime_Detonation_Particle') ||
+  const at = { x, y, z: shot?.z ?? world.groundZ(x, y) };
+  const particle = shot
+    ? P.str('Projectile_' + (shot.struck ? 'Object' : shot.ground ? 'Ground' : 'Lifetime') + '_Detonation_Particle')
+    : P.str('Projectile_Lifetime_Detonation_Particle') ||
       P.str('Projectile_Ground_Detonation_Particle') ||
-      P.str('Projectile_Object_Detonation_Particle'),
-    at,
-    4
-  );
+      P.str('Projectile_Object_Detonation_Particle');
+  fx(world, particle, at, shot ? 0 : 4);
   sound(world, P.str('Projectile_SFXEvent_Detonate'), at);
   const foes = (r, pred) => near(world, x, y, r, u => !world.ally(u.side, side) && pred(u));
   if (P.bool('Projectile_Convert_Enemy_On_Detonation')) {
@@ -268,7 +266,7 @@ export function blast(world, P, x, y, side, on = null) {
       setSide(world, q, side, m ? m.type.num('Converted_To_Enemy_Die_Time_Seconds', 60) : 60);
     }
   }
-  if (P.bool('Projectile_Stun_On_Detonation')) {
+  if (!skipStun && P.bool('Projectile_Stun_On_Detonation')) {
     const cats = names(P.str('Projectile_Stun_Victims_Category_Mask')),
       types = names(P.str('Projectile_Stun_Victims_Unit_Types'));
     for (const u of foes(P.num('Projectile_Stun_Radius', 100), u => fits(u, cats, types))) {
@@ -1060,10 +1058,10 @@ function start(world, q, st, c, tgt) {
     case 'TARGETED_HACK': {
       fx(world, sv('Bribed_Effect'), t, t.aimZ + sn('Effect_Z_Offset', 0));
       if (kind === 'TACTICAL_BRIBE') {
-        for (const u of t.squad.members) {
-          u.bribed = true;
-          fx(world, sv('Bribed_Effect_Small'), u, u.aimZ || 0);
-        }
+        // the engine puts both effects on the unit the bribe was aimed at, the small one at its feet, not one on
+        // every member of its squad
+        fx(world, sv('Bribed_Effect_Small'), t, 0);
+        for (const u of t.squad.members) u.bribed = true;
         const cloak = q.abilityState('STEALTH');
         if (cloak && cloak.active) finish(world, q, cloak);
       }

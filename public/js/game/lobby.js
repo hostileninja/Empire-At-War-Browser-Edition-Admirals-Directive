@@ -1,5 +1,5 @@
 import { db, factionColor, autoColors } from '../gamedata.js';
-import { openDialog } from './dialogs.js';
+import { loadDialogs, openDialog } from './dialogs.js';
 import { Menus } from './menus.js';
 import { mapHeader, mapTitle, loadMapPreview } from '../ted.js';
 import { startMarks } from './mapstarts.js';
@@ -35,19 +35,68 @@ const loadSetup = () => {
     return null;
   }
 };
-const shooterPref = on => {
-  globalThis.shooterMode = on;
-  try {
-    localStorage.setItem('swr-shooter', on ? '1' : '0');
-  } catch {}
-  const box = document.getElementById('optShooter');
-  if (box) box.checked = on;
-};
 const saveSetup = setup => {
   try {
     localStorage.setItem(SETUP_KEY, JSON.stringify(setup));
   } catch {}
 };
+
+export const battlefrontLists = [
+  { id: 'IDC_PLANETARY_PAIR_LIST', variant: 'orbital' },
+  { id: 'IDC_STAGING_MAP_LIST', variant: 'land' },
+  { id: 'IDC_PLANETARY_SPACE_LIST', variant: 'space' }
+];
+
+// Skirmish switches modes in place, so keep its full-height list for the other modes.
+export const skirmishLists = battlefrontLists.map(list =>
+  list.variant === 'land' ? { ...list, id: 'IDC_PLANETARY_LAND_LIST' } : list
+);
+
+export function battlefrontLayout(dialog, lists = battlefrontLists) {
+  const list = dialog?.controls.find(control => control.id === 'IDC_STAGING_MAP_LIST');
+  if (!list) return {};
+  const height = Math.floor((list.h - 8) / 3);
+  const controls = lists.map(({ id }, index) => ({
+    ...list, id, y: list.y + index * (height + 4), h: height
+  }));
+  const replacement = controls.find(control => control.id === list.id);
+  if (!replacement) return { extra: controls };
+  return {
+    adjust: control => control.id === list.id ? replacement : control,
+    extra: controls.filter(control => control.id !== list.id)
+  };
+}
+
+export function fillMapLists(dialog, lists, rows, selectedKey, choose) {
+  const selected = rows.find(row => row.key === selectedKey);
+  const pickers = new Map();
+  const revealPair = row => {
+    if (!row?.spaceMap) return;
+    pickers.get('land')?.reveal('land:' + row.file);
+    pickers.get('space')?.reveal('space:' + row.spaceMap);
+  };
+  let filling = true;
+  for (const { id, variant } of lists) {
+    const list = dialog.ctl(id);
+    list.classList.toggle('battlefront-maps', lists.length > 1);
+    const picker = dialog.list(id, rows.filter(row => row.variant === variant), row => {
+      if (filling) return;
+      revealPair(row);
+      // Switching fronts keeps the other lists at their current scroll positions.
+      for (const other of lists) {
+        if (other.id !== id) dialog.ctl(other.id).querySelector('.sel')?.classList.remove('sel');
+      }
+      choose(row);
+    });
+    pickers.set(variant, picker);
+    if (selected?.variant === variant) {
+      picker.select(selected.key);
+      list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  filling = false;
+  revealPair(selected);
+}
 
 export async function openLobby({
   maps,
@@ -59,13 +108,17 @@ export async function openLobby({
   audio,
   cancel = null
 }) {
-  const dlg = await openDialog('IDD_SKIRMISH_STAGING_DIALOG', { modal: false });
+  const dialogId = 'IDD_SKIRMISH_STAGING_DIALOG';
+  const layout = battlefrontLayout((await loadDialogs())?.dialogs.get(dialogId), skirmishLists);
+  const dlg = await openDialog(dialogId, { modal: false, ...layout });
   if (!dlg) return false;
   const saved = loadSetup() || {};
   const dynamic = maps.filter(isDynamic),
     official = { space: maps.filter(m => !isDynamic(m)), land: landMaps };
   const listFor = (custom, mode) =>
     mode === 'space' ? liveMaps([...(custom ? customMaps.space : official.space), ...dynamic]) : (custom ? customMaps : official)[mode];
+  const officialPairs = planetaryPairs(official, customMaps);
+  const customPairs = planetaryPairs(customMaps, official);
   const onlyCustom = mode => !official[mode].length && !!customMaps[mode].length;
   const st = {
     preBuilt: typeof saved.preBuilt === 'boolean' ? saved.preBuilt : true,
@@ -76,9 +129,11 @@ export async function openLobby({
     credits: Number.isFinite(saved.credits) ? saved.credits : init.credits,
     popCap: Number.isFinite(saved.popCap) ? saved.popCap : init.popCap,
     fog: typeof saved.fog === 'boolean' ? saved.fog : init.fog,
-    shooter: !!globalThis.shooterMode
+    kind: 'space',
+    variant: 'space'
   };
   const lastMap = { space: init.mapFile, land: landMaps.find(m => /TATOOINE/i.test(m)) || landMaps[0] };
+  const orbital = () => st.kind === 'orbitalRTS' || (st.kind === 'battlefront' && st.variant === 'orbital');
   const mapsOf = () => listFor(st.custom, st.mode);
   const lastKey = () => (st.custom ? 'custom ' : '') + st.mode;
   if (
@@ -86,6 +141,8 @@ export async function openLobby({
     listFor(!!saved.custom || onlyCustom(saved.mode), saved.mode).includes(saved.mapFile)
   ) {
     st.mode = saved.mode;
+    st.kind = ['battlefront', 'orbitalRTS'].includes(saved.kind) ? saved.kind : st.mode;
+    st.variant = saved.variant || st.mode;
     st.custom = !!saved.custom || onlyCustom(saved.mode);
     lastMap[lastKey()] = saved.mapFile;
   }
@@ -115,7 +172,6 @@ export async function openLobby({
   }
   for (let t = 0; t < MAX_TEAMS; t++) if (!factions.includes(st.teamFactions[t])) st.teamFactions[t] = factions[t % factions.length];
   const fLabel = f => T(db.faction(f).str('Text_ID'), f);
-  const mapName = mapTitle;
   let note = null;
   const playing = s => s.kind !== 'closed' && s.team !== SPECTATOR_TEAM;
   const teamsUsed = () => [...new Set(slots.filter(playing).map(s => s.team))].sort((a, b) => a - b);
@@ -147,17 +203,6 @@ export async function openLobby({
       if (c && c.x + c.w > mapList.x - 8) dlg.ctl(id).style.width = mapList.x - 8 - c.x + 'px';
     }
   }
-  const players = { get: m => mapHeader(m)?.players || 0 };
-  const mapRows = list =>
-    list
-      .map(m => ({ key: m, name: mapName(m), label: (players.get(m) ? `(${players.get(m)}) ` : '') + mapName(m) }))
-      .sort(
-        (a, b) =>
-          isDynamic(b.key) - isDynamic(a.key) ||
-          (isDynamic(a.key)
-            ? DYNAMIC_SIZES.indexOf(dynamicSize(a.key)) - DYNAMIC_SIZES.indexOf(dynamicSize(b.key))
-            : a.name.localeCompare(b.name))
-      );
   const previews = new Map();
   const starts = startMarks(dlg, team => `${T('TEXT_TEAM', 'Team')} ${team + 1}`);
   const markStarts = () => {
@@ -205,44 +250,65 @@ export async function openLobby({
     return true;
   };
   const fillMaps = () => {
-    if (onlyCustom(st.mode)) st.custom = true;
-    dlg.enable('IDC_SELECT_OFFICIAL_MAPS', !!official[st.mode].length);
-    const list = mapsOf();
-    if (!list.includes(lastMap[lastKey()])) lastMap[lastKey()] = mapRows(list)[0]?.key;
-    st.mapFile = lastMap[lastKey()] || null;
+    const officialAvailable = st.kind === 'orbitalRTS' ? officialPairs.size :
+      st.kind === 'battlefront' ? official.land.length || official.space.length : official[st.mode].length;
+    if (st.kind === 'orbitalRTS' && !customPairs.size) st.custom = false;
+    dlg.enable('IDC_SELECT_CUSTOM_MAPS', st.kind !== 'orbitalRTS' || !!customPairs.size);
+    if (!officialAvailable) st.custom = true;
+    dlg.enable('IDC_SELECT_OFFICIAL_MAPS', !!officialAvailable);
+    const split = st.kind === 'battlefront';
+    dlg.show('IDC_STAGING_MAP_LIST', !split);
+    for (const { id } of skirmishLists) dlg.show(id, split);
+    const rows = skirmishMapRows(st.kind, {
+      land: listFor(st.custom, 'land'),
+      space: listFor(st.custom, 'space')
+    }, st.custom ? customPairs : officialPairs);
+    const choose = row => {
+      st.mode = row.mode;
+      st.variant = row.variant;
+      st.spaceMap = row.spaceMap;
+      st.mapFile = lastMap[lastKey()] = row.file;
+    };
+    const selected = rows.find(row => row.variant === st.variant && row.file === lastMap[lastKey()]) ||
+      rows.find(row => row.variant === st.variant) || rows[0];
+    if (selected) choose(selected);
+    else st.mapFile = null;
     forceDynamic();
     if (!st.mapFile) {
       starts.clear();
       dlg.setImage('IDC_IMAGE', '');
     }
-    dlg
-      .list('IDC_STAGING_MAP_LIST', mapRows(list), row => {
-        st.mapFile = lastMap[lastKey()] = row.key;
-        if (forceDynamic()) {
-          queueMicrotask(fillMaps);
-          return;
-        }
-        if (note && !isDynamic(row.key)) note.textContent = '';
-        freshPreview();
-      })
-      .select(st.mapFile);
+    const lists = split ? skirmishLists : [{ id: 'IDC_STAGING_MAP_LIST', variant: st.variant }];
+    fillMapLists(dlg, lists, rows, st.variant + ':' + st.mapFile, row => {
+      const changedMode = st.mode !== row.mode;
+      choose(row);
+      if (changedMode) refresh();
+      if (forceDynamic()) {
+        queueMicrotask(fillMaps);
+        return;
+      }
+      if (note && !isDynamic(row.file)) note.textContent = '';
+      freshPreview();
+    });
     shown = null;
     freshPreview();
-    const picked = dlg.ctl('IDC_STAGING_MAP_LIST').querySelector('.sel');
-    if (picked) picked.scrollIntoView({ block: 'nearest' });
   };
   const kinds = [{ key: 'space', label: T('TEXT_GAME_TYPE_TEAM_SPACE', 'Space') }];
   if (landMaps.length || customMaps.land.length) kinds.push({ key: 'land', label: T('TEXT_GAME_TYPE_TEAM_LAND', 'Land') });
+  kinds.push({ key: 'battlefront', label: 'Battlefront' });
+  if (officialPairs.size || customPairs.size) kinds.push({ key: 'orbitalRTS', label: 'Planetary' });
+  else if (st.kind === 'orbitalRTS') st.kind = st.variant = st.mode;
   dlg
     .list('IDC_GAME_TYPE_LIST', kinds, row => {
-      if (st.mode !== row.key) {
-        st.mode = row.key;
+      if (st.kind !== row.key) {
+        st.kind = row.key;
+        st.variant = row.key === 'orbitalRTS' || row.key === 'battlefront' ? 'orbital' : row.key;
+        st.mode = st.variant === 'space' ? 'space' : 'land';
         fillMaps();
         refresh();
       }
     })
-    .select(st.mode);
-  fillMaps();
+    .select(st.kind);
   const showCustom = on => {
     if (st.custom !== on) {
       st.custom = on;
@@ -338,6 +404,7 @@ export async function openLobby({
       refresh();
     }
   });
+  fillMaps();
   refresh();
 
   const menus = new Menus({
@@ -366,6 +433,8 @@ export async function openLobby({
 
   const remember = () =>
     saveSetup({
+      kind: st.kind,
+      variant: st.variant,
       mode: st.mode,
       custom: st.custom,
       mapFile: st.mapFile,
@@ -404,12 +473,18 @@ export async function openLobby({
       fillMaps();
       return;
     }
-    if (!st.mapFile) return;
+    if (!st.mapFile || (orbital() && !st.spaceMap)) return;
+    if (spectate && st.kind === 'battlefront') {
+      note.textContent = 'Choose a team to play Battlefront.';
+      return;
+    }
     for (const p of players) p.team = used.indexOf(p.team);
     remember();
     dlg.close();
     start({
       mode: st.mode,
+      ...(st.kind === 'battlefront' ? (st.mode === 'land' ? { shooter: true } : { spaceShooter: true }) : {}),
+      ...(orbital() ? { orbital: true, spaceMap: st.spaceMap, orbitalRTS: st.kind === 'orbitalRTS' } : {}),
       preBuilt: st.preBuilt,
       mapFile: st.mapFile,
       credits: st.credits,
@@ -423,10 +498,46 @@ export async function openLobby({
   return true;
 }
 
+// A Planetary skirmish requires both tactical maps for the same planet.
+export function planetaryPairs(catalog, other) {
+  const planet = file => mapHeader(file)?.planet?.trim().toUpperCase();
+  const orbits = new Map();
+  for (const file of [...catalog.space, ...other.space]) {
+    const name = planet(file);
+    if (name && !orbits.has(name)) orbits.set(name, file);
+  }
+  const pairs = new Map();
+  for (const surface of catalog.land) {
+    const orbit = orbits.get(planet(surface));
+    if (orbit) pairs.set(surface, orbit);
+  }
+  return pairs;
+}
+
+export function skirmishMapRows(kind, catalog, pairs) {
+  const variants = kind === 'battlefront' ? ['orbital', 'land', 'space'] : [kind === 'orbitalRTS' ? 'orbital' : kind];
+  return variants.flatMap(variant => {
+    const mode = variant === 'orbital' ? 'land' : variant;
+    const files = variant === 'orbital' ? [...pairs.keys()] : catalog[mode];
+    const note = kind === 'battlefront' ? { land: 'Land', space: 'Space', orbital: 'Planetary' }[variant] : '';
+    return files.map(file => {
+      const name = mapTitle(file);
+      const players = mapHeader(file)?.players;
+      const label = (players ? '(' + players + ') ' : '') + name;
+      const spaceMap = variant === 'orbital' ? pairs.get(file) : undefined;
+      return { key: variant + ':' + file, file, name, label, note, variant, mode, spaceMap };
+    }).sort((first, second) =>
+      isDynamic(second.file) - isDynamic(first.file) ||
+      (isDynamic(first.file)
+        ? DYNAMIC_SIZES.indexOf(dynamicSize(first.file)) - DYNAMIC_SIZES.indexOf(dynamicSize(second.file))
+        : first.name.localeCompare(second.name))
+    );
+  });
+}
+
 export async function advancedOptions(st, { multiplayer = false } = {}) {
   const dlg = await openDialog('IDD_INTERNET_STAGING_DIALOG_ADVANCED_SKIRMISH_OPTIONS');
   if (!dlg) return;
-  if (typeof st.shooter !== 'boolean') st.shooter = !!globalThis.shooterMode;
   const was = { ...st };
   const { lo: LO, hi: HI, step: STEP } = skirmishCreditRange(),
     toV = c => Math.min(1, Math.max(0, (c - LO) / (HI - LO))),
@@ -496,7 +607,12 @@ export async function advancedOptions(st, { multiplayer = false } = {}) {
     gun.classList.toggle('on', st.shooter);
     showHot();
   };
-  dlg.el.appendChild(gun);
+  if (multiplayer && st.type === 'planetary') {
+    gun.lastChild.textContent = 'Battlefront';
+    gun.onclick = null;
+    gun.style.pointerEvents = 'none';
+  }
+  if (multiplayer && st.type !== 'planetaryRTS') dlg.el.appendChild(gun);
   if (hot) {
     hot.style.top = parseFloat(gun.style.top) + 30 + 'px';
     hot.lastChild.textContent = 'Hot join';
@@ -505,7 +621,7 @@ export async function advancedOptions(st, { multiplayer = false } = {}) {
       st.hotjoin = !st.hotjoin;
       showHot();
     };
-    dlg.el.appendChild(hot);
+    if (st.type !== 'planetaryRTS') dlg.el.appendChild(hot);
     showHot();
   }
   // multiplayer: the host may let every player use the console cheats
@@ -524,7 +640,6 @@ export async function advancedOptions(st, { multiplayer = false } = {}) {
   show();
   return new Promise(done => {
     dlg.on('IDC_BUTTON_ACCEPT', () => {
-      shooterPref(!!st.shooter);
       dlg.close();
       done(true);
     });
@@ -537,10 +652,10 @@ export async function advancedOptions(st, { multiplayer = false } = {}) {
       st.credits = toC(toV(6000));
       st.popCap = 0;
       st.fog = true;
-      st.shooter = false;
+      st.shooter = st.type === 'planetary';
       st.hotjoin = false;
       st.cheats = false;
-      gun.classList.toggle('on', false);
+      gun.classList.toggle('on', st.shooter);
       cheats?.classList.toggle('on', false);
       showHot();
       show();

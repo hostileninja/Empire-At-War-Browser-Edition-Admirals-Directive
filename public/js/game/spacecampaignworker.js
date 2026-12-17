@@ -235,7 +235,7 @@ export async function campaignBattle(game, m, refs, thing, events) {
         if (!game.over && !game.tacticalVictory.winner) autoResolveBattle(game, player);
         return true;
       }
-      if (player === game.human) game.tacticalStory?.command?.(w, cmd);
+      if (game.tacticalStory?.hearsOrdersOf(player)) game.tacticalStory.command?.(w, cmd);
       return false;
     },
     input(c) {
@@ -288,7 +288,7 @@ export async function campaignBattle(game, m, refs, thing, events) {
           .filter(u => !u.dead)
           .map(u => {
             const r = manager.record(u);
-            return [plain(u), r.state, r.target ? manager.targets.indexOf(r.target) : -1, r.speed, r.previousDistance];
+            return [plain(u), r.state, r.target ? manager.targets.indexOf(r.target) : -1, r.speed, r.previousDistance, r.speedLimit];
           });
         const shownNow = JSON.stringify([list, manager.eligible(), manager.disableDepth]);
         if (shownNow !== weaponsShown) {

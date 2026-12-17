@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { db } from '../gamedata.js';
 import { loadModel } from '../model.js';
-import { buildsFor, isUpgrade, landUnit, landHealth } from './land.js';
+import { isUpgrade, landUnit, landHealth } from './land.js';
 import { FORCE, blast } from './landabilities.js';
 import { simRandom } from './simrandom.js';
 import { categoryOf } from './projflight.js';
@@ -758,11 +758,13 @@ export function bombRunCharge(world, side) {
   return (world.time - start) / (ready - start) || 1;
 }
 export const canBomb = (world, side) =>
+  !world.planetary?.cutOff(side) &&
   !world.sidePlayers?.[side]?.bombingRunOff &&
   (orbitRunReady(world, side) || !!bombTicket(world, side)) &&
   !world.bombing.some(b => b.side === side && !b.flown);
 
 export function bombingRun(world, side, x, y) {
+  if (world.planetary?.cutOff(side)) return 'Orbit lost. Bombing runs unavailable.';
   const orbit = orbitRunReady(world, side) ? bombRunOf(world, side) : null,
     ticket = orbit ? null : bombTicket(world, side);
   if (!orbit && !ticket) return 'No bombing run available';
@@ -943,6 +945,7 @@ export function enableBombard(world, side, on = true, ship = null) {
   r.readyAt = world.time + bombardInterval();
 }
 export const bombardEnabled = (world, side) => {
+  if (world.planetary?.cutOff(side)) return false;
   const p = world.sidePlayers?.[side],
     r = world.orbitals && world.orbitals[side];
   if (p && p.bombardmentRemoved !== undefined) return !p.bombardmentRemoved;
@@ -1133,22 +1136,32 @@ function bombardShot(world, run) {
     ax += Math.cos(a) * r;
     ay += Math.sin(a) * r;
   }
-  const floor = world.groundZ(ax, ay),
-    sx = ax + run.offX,
-    sy = ay + run.offY,
-    z0 = floor + run.height,
-    speed = Math.max(1, P.num('Max_Speed', 20)) * 30;
+  const floor = world.groundZ(ax, ay);
+  skyShot(world, P, run.side, ax + run.offX, ay + run.offY, floor + run.height, ax, ay, floor);
+}
+
+// A shot between the sky and the ground (an orbital bombardment's, a warship's in low orbit, a ground gun's at
+// that warship): projectile P flies from (sx, sy, sz) to (ax, ay, az) and goes off there. With `stop` it ends that
+// far along its way instead, going off in the air (a base shield took it); with `onEnd` that is called where it
+// ends instead of its blast.
+export function skyShot(world, P, side, sx, sy, sz, ax, ay, az, { stop = 0, reach: far = 0, onEnd = null } = {}) {
+  const speed = Math.max(1, P.num('Max_Speed', 20)) * 30;
   const dx = ax - sx,
     dy = ay - sy,
-    dz = floor - z0,
+    dz = az - sz,
     d = Math.hypot(dx, dy, dz) || 1,
     dmg = P.num('Projectile_Damage', 0);
   const w = { proj: P, speed, damage: dmg, damageType: P.str('Damage_Type'), muzzles: null };
-  const reach = P.num('Projectile_Max_Flight_Distance', 0) + Math.abs(dz);
+  const reach = stop > 0 ? stop : P.num('Projectile_Max_Flight_Distance', 0) + Math.max(Math.abs(dz), far);
+  if (stop > 0) {
+    ax = sx + (dx / d) * stop;
+    ay = sy + (dy / d) * stop;
+    az = sz + (dz / d) * stop;
+  }
   world.shots.push({
     x: sx,
     y: sy,
-    z: z0,
+    z: sz,
     vx: (dx / d) * speed,
     vy: (dy / d) * speed,
     vz: (dz / d) * speed,
@@ -1156,19 +1169,19 @@ function bombardShot(world, run) {
     left: reach,
     total: reach,
     arc: 0,
-    bz: z0,
+    bz: sz,
     w,
     ax,
     ay,
     damage: dmg,
     dud: true,
-    cat: categoryOf(P),
+    cat: stop > 0 ? undefined : categoryOf(P),
     sx,
     sy,
-    sz: z0,
+    sz,
     aimX: ax,
     aimY: ay,
-    aimZ: floor,
+    aimZ: az,
     flown: 0,
     reach,
     age: 0,
@@ -1178,9 +1191,16 @@ function bombardShot(world, run) {
     oy: 0,
     oz: 0,
     path: null,
-    from: { side: run.side, dead: true, x: sx, y: sy, type: P },
+    from: { side, dead: true, x: sx, y: sy, type: P },
     target: { dead: true, x: ax, y: ay, hitRadius: 0 },
-    onLand: s => blast(world, P, s.ax, s.ay, run.side)
+    onLand: onEnd
+      ? s => onEnd(s)
+      : stop > 0
+        ? () => {
+            const burst = P.str('Projectile_Lifetime_Detonation_Particle') || P.str('Projectile_Object_Detonation_Particle');
+            if (burst && world.onFx) world.onFx(burst, ax, ay, az);
+          }
+        : s => blast(world, P, s.ax, s.ay, side)
   });
 }
 
@@ -1659,7 +1679,7 @@ export function tickCapturables(world) {
     }
     u.builds =
       pt.side >= 0 && pt.side < world.factions.length
-        ? buildsFor(u.type, world.factions[pt.side], world.campaign).filter(t => t.has('Company_Units') || isUpgrade(t))
+        ? world.productionOptions(u.type, pt.side).filter(t => t.has('Company_Units') || isUpgrade(t))
         : [];
   }
 }

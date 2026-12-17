@@ -1,6 +1,6 @@
 import { shipStats } from './shipstats.js'; // ship builder
 import { chosenShipSlot } from './shipchoice.js'; // ship builder
-import { FAST_FORWARD } from './galacticspeed.js';
+import { fastForwardToggle } from './galacticspeed.js';
 import { db, loadFileList } from '../gamedata.js';
 import { fetchText, fetchBinary } from '../vfs.js';
 import { BinkPlayer } from '../bink.js';
@@ -20,7 +20,7 @@ import { powerSwitchedOff } from './battlepowers.js';
 import { battlePlanetName } from './battleplanet.js';
 import { playerSpecial } from './superweapon.js';
 import { SuperLaserSwitch } from './superlaserswitch.js';
-import { withKey, keysOf, keyName, onBindingsChange } from './keybinds.js';
+import { withKey, keysOf, keyName, onBindingsChange, tacticalKeys } from './keybinds.js';
 import { TooltipGate } from './tooltipgate.js';
 import { loadBarSkins, textureKey, decodeSkinIcons } from './barskins.js';
 
@@ -1323,7 +1323,7 @@ export class CommandBar {
       title: db.t('TEXT_TOOLTIP_STORY_BUTTON')
     });
     this.bPause = this.button('b_play_pause_t', { onClick: () => game.togglePause() });
-    this.bFast = this.button('b_fast_forward_t', { onClick: () => game.setSpeed(game.speed > 1 ? 1 : FAST_FORWARD) });
+    this.bFast = this.button('b_fast_forward_t', { onClick: () => game.setSpeed(fastForwardToggle(game.speed)) });
     this.bCamera = this.button('b_camera_t', { onClick: () => game.cine.toggle() });
     const sw = (game.world.specialWeapons || []).find(x => x.player === p);
     const swi = sw ? sw.index : 0;
@@ -1431,8 +1431,8 @@ export class CommandBar {
         keyBadge(b, id);
       keyBadge(this.bOptions, null, 'Escape');
       orders.forEach(([, , text, id], i) => {
-        this.orderButtons[i].title = withKey(text, id);
-        keyBadge(this.orderButtons[i], id);
+        this.orderButtons[i].title = withKey(text, id, game.setup);
+        keyBadge(this.orderButtons[i], id, tacticalKeys(id, game.setup)[0]);
       });
       this.abilityTips();
     };

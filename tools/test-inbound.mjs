@@ -168,6 +168,14 @@ assert.ok(Math.abs(result.condition[gid].hull - 0.5) < 0.01);
   g.fleets.splice(g.fleets.indexOf(late.f), 1);
 }
 
+// 5b. found by unit id when the fleet list has shifted since the battle began
+{
+  const late = send(empire);
+  const moved = I.landArrived({ galaxy: g }, { mode: 'space', planet: target.index, arrived: ['99:0'] }, new Map([[late.f.units[0], '99:0']]));
+  assert.deepEqual(moved, [late.f]);
+  g.fleets.splice(g.fleets.indexOf(late.f), 1);
+}
+
 // 6. auto-resolve takes only fleets about to arrive
 {
   const near = send(empire),

@@ -120,6 +120,16 @@ Fleet reinforcements (`inbound.js`, `inboundhud.js`) add these:
 | `main.js` | inbound ships' types in the campaign model preload |
 | `ui.js` | `inboundHud(this)` in `drawOverlay` |
 
+## Matching ships after a battle
+
+Upstream names the units a battle fought by unit id (`battleunits.js`), because their places in the fleet list can
+move before the result comes back. Our hooks do the same: `galactic.js` computes `gids` first and passes it to
+`landArrived`, `noteTacticalBattle` and `applyBattleConditions`, and `inbound.js` puts `nid` on each late
+ship's roster entry. A new hook that reads a result by `fleet:unit` id must go through `battleGid`.
+
+In a Battlefront conquest, `chosenField` also takes `w.conquestFleet?.placement(team)`, so the deployment choice
+keeps to the fighter limit.
+
 ## Wreck hooks
 
 New files: `wreck.js` (the battle side), `wreckview.js` (drawing), `wreckroute.js` (route planning; it must have no

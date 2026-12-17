@@ -199,9 +199,10 @@ export function cleanDeploy(deploy, gids, zone) {
 // ({ field, waiting } from splitForCap). With `deploy.fight` (the ships the player chose to start), the field is those,
 // as many as the population cap `cap` holds, in the battle's own order; the rest wait as reinforcements. A ship that
 // costs no population, and a company carried aboard the flagship (`fixed(u)`), stay where the battle put them: they are
-// not part of the choice. `pop(type)` is a unit type's population. Nothing is changed (auto comes back as it is) when
-// there is no choice, when a pathfinder is set (the game's own rule: it starts alone), or when the choice leaves no ship.
-export function chosenField(auto, cap, deploy, pop, fixed = () => false) {
+// not part of the choice. `pop(type)` is a unit type's population. `admit(type)` is a further limit (the fighter limit
+// of a Battlefront conquest): a ship it refuses waits. Nothing is changed (auto comes back as it is) when there is no
+// choice, when a pathfinder is set (the game's own rule: it starts alone), or when the choice leaves no ship.
+export function chosenField(auto, cap, deploy, pop, fixed = () => false, admit = null) {
   if (!deploy || !Array.isArray(deploy.fight)) return auto;
   const all = [...auto.field, ...auto.waiting];
   if (all.some(u => u.pathfinder)) return auto;
@@ -214,10 +215,12 @@ export function chosenField(auto, cap, deploy, pop, fixed = () => false) {
   for (const u of all)
     if (onField.has(u) && (pop(u.type) < 1 || fixed(u))) {
       keep.add(u);
+      admit?.(u.type); // already in: it counts against the limit
       if (pop(u.type) >= 1) used += pop(u.type);
     }
   for (const u of all) {
     if (keep.has(u) || pop(u.type) < 1 || fixed(u) || !want.has(u.gid) || used + pop(u.type) > limit) continue;
+    if (admit && !admit(u.type)) continue;
     keep.add(u);
     used += pop(u.type);
     picked++;

@@ -23,6 +23,9 @@ function textureUrl(name) {
 }
 
 export async function showLoadScreen({ setup, map, land, staged = false }) {
+  // The parent runs the shared loading screen and owns the multiplayer session.
+  // The embedded space simulation only receives player identity and spectators.
+  if (setup.orbitalSpace && setup.orbitalRTS) return null;
   const skirmish = !setup.campaign;
   const id = skirmish ? 'IDD_SKIRMISH_BATTLE_LOAD_DIALOG' : land ? 'IDD_LAND_BATTLE_LOAD_DIALOG' : 'IDD_SPACE_BATTLE_LOAD_DIALOG';
   const dlg = await openDialog(id, { modal: true, nativeImages: true, nativeFonts: true, nativeLists: true }).catch(() => null);
@@ -75,7 +78,8 @@ export async function showLoadScreen({ setup, map, land, staged = false }) {
           .join(',')})`
       : white;
   const name = planet ? db.t(planet.str('Text_ID')) || planet.name : db.t(map.textId) || map.planet || '';
-  dlg.setText('IDC_STATIC_PLANET_NAME', `${db.t(land ? 'TEXT_PREPARE_FOR_LAND_BATTLE' : 'TEXT_PREPARE_FOR_SPACE_BATTLE')} ${name}`, colour);
+  const briefing = setup.campaign?.orbital ? 'Planetary Battle' : db.t(land ? 'TEXT_PREPARE_FOR_LAND_BATTLE' : 'TEXT_PREPARE_FOR_SPACE_BATTLE');
+  dlg.setText('IDC_STATIC_PLANET_NAME', `${briefing} ${name}`, colour);
   if (owner) dlg.setText('IDC_STATIC_FACTION', db.t(owner.str('Text_ID')) || owner.name, colour);
   if (!skirmish) dlg.setText('IDC_STATIC_CREDIT', planet ? String(Math.round(planet.num('Planet_Credit_Value', 0))).padStart(4) : '0', white);
   dlg.setText('IDC_STATIC_NATIVE', text('Describe_Population'), white);
@@ -227,10 +231,68 @@ function playerRows(dlg, setup) {
   };
 }
 
+// A line under the loading bars about who the battle is waiting for, and the host's button to go on without them.
+// Without the dialog it goes in the plain loading text.
+export function showLoadWait(text, skip = null) {
+  const dlg = active?.dlg;
+  if (!dlg) {
+    const t = document.getElementById('loadText');
+    if (t && text) t.textContent = text;
+    let b = document.getElementById('loadSkip');
+    if (skip && t && !b) {
+      b = document.createElement('button');
+      b.id = 'loadSkip';
+      b.textContent = 'Continue without them';
+      t.after(b);
+    }
+    if (b) {
+      b.hidden = !skip;
+      b.onclick = skip;
+    }
+    return;
+  }
+  let w = active.wait;
+  if (!w) {
+    const like = dlg.ctl('IDC_BEGIN_BUTTON'),
+      left = like ? parseFloat(like.style.left) : 0,
+      top = like ? parseFloat(like.style.top) : 0,
+      width = like ? parseFloat(like.style.width) : 0;
+    const line = document.createElement('div');
+    line.className = 'dlg-txt load-wait';
+    line.style.cssText = `position:absolute;right:${dlg.el.offsetWidth - left - width}px;top:${top - 26 * dlg.kx}px;width:${560 * dlg.kx}px;text-align:right;font-size:13px;color:#c8b46a;text-shadow:0 0 3px #000`;
+    dlg.el.appendChild(line);
+    // the begin button's twin, so it takes the dialog's own button art and lettering
+    let button = null;
+    if (like) {
+      const wide = Math.max(width, 240 * dlg.kx);
+      button = dlg.clone('IDC_BEGIN_BUTTON', 'IDC_LOAD_SKIP', left + width - wide);
+      if (button) {
+        button.style.width = wide + 'px';
+        dlg.setText('IDC_LOAD_SKIP', 'Continue without them');
+        dlg.on('IDC_LOAD_SKIP', () => w.skip?.());
+      }
+    }
+    w = active.wait = { line, button };
+  }
+  w.line.textContent = text || '';
+  w.line.hidden = !text;
+  w.skip = skip
+    ? () => {
+        w.skip = null;
+        if (w.button) dlg.show('IDC_LOAD_SKIP', false);
+        skip();
+      }
+    : null;
+  if (w.button) dlg.show('IDC_LOAD_SKIP', !!skip);
+}
+
 export async function endLoadScreen({ direct = false, hold = () => {}, unlock = () => {} } = {}) {
   const screen = active;
   if (!screen) return;
   const { dlg } = screen;
+  screen.wait?.line.remove();
+  screen.wait?.button?.remove();
+  screen.wait = null;
   dlg.progress('IDC_PROGRESS_SOLO', 1);
   screen.rows?.mine(1);
   screen.rows?.close();
@@ -255,6 +317,8 @@ export async function endLoadScreen({ direct = false, hold = () => {}, unlock = 
     unlock();
     hold(false);
   }
+  // Keep the loading art over the linked battle until its first full-size paint.
+  if (window.game?.setup?.linkedTactical) await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   if (active === screen) active = null;
   dlg.close();
 }

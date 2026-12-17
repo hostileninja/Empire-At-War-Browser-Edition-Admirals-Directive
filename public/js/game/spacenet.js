@@ -423,6 +423,7 @@ export class SpaceNet {
     this.cfg = cfg;
     this.role = cfg.role;
     this.peers = new Set();
+    this.mapReadyAt = new Map();
     this.names = new Map();
     this.feet = new Map();
     this.crew = new HangarCrew(this.world);
@@ -546,6 +547,7 @@ export class SpaceNet {
         r = kill.call(w, u, a);
       if (was && u.dead) {
         if (P && P.me === u) {
+          this.mapReadyAt.set(P.peer, performance.now() + this.game.spaceShooter.respawnDelayMs);
           this.session.send(P.peer, { k: 'ss-died', by: a && a.id ? a.id : 0 });
           this.free(P.peer);
         }
@@ -570,7 +572,8 @@ export class SpaceNet {
       x: en.x,
       y: en.y,
       heading: en.heading || 0,
-      fighters: en.isSquad ? en.fighters.map(f => f.id) : null
+      fighters: en.isSquad ? en.fighters.map(f => f.id) : null,
+      flight: en.isSquad && this.world.conquestFleet ? { firstMember: en.fighters[0]?.member, flightSize: en.fighters.length } : undefined
     };
   }
 
@@ -841,6 +844,7 @@ export class SpaceNet {
 
   drop(peer) {
     this.peers.delete(peer);
+    this.mapReadyAt.delete(peer);
     this.feet.delete(peer);
     this.game.spaceShooter?.seats.free(peer);
     this.free(peer);
@@ -1068,6 +1072,7 @@ export class SpaceNet {
     } else if (m.k === 'ss-took') {
       if (!m.ok && s && this.own === m.id) {
         s.say('That craft is taken', '#ff6a5a', 1.6);
+        if (s.ent === this.ownEnt) s.leave();
         this.forget();
       }
     } else if (m.k === 'ss-hit' && s) {
@@ -1240,7 +1245,7 @@ export class SpaceNet {
       ty = db.type(s.type),
       owner = w.players.find(p => p.id === s.player);
     if (!ty || !owner || mir.byW.has(s.wid)) return;
-    const en = w.spawn(ty, owner, s.x, s.y, s.heading);
+    const en = w.spawn(ty, owner, s.x, s.y, s.heading, s.flight);
     if (!en) return;
     mir.match(s.wid, en);
     if (en.isSquad && s.fighters) {

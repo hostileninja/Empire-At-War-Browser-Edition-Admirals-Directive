@@ -10,6 +10,7 @@
 //   on screen     conditionColor / conditionBadge — no color at full strength, then green, yellow, red
 import { isHumanFaction } from './galaxy.js';
 import { humanPath } from './fleets.js';
+import { battleGid } from './battleunits.js';
 import { earnsXp, experienceFor, takeRank, rankName, rankOf, stars, SURVIVE_XP } from './shipxp.js';
 
 // Repair per galactic day, as a share of full health: an owned planet without a station, a station at level 1,
@@ -157,23 +158,21 @@ export function conditionReinforcement(book, w, e, team) {
   return u.gid;
 }
 
-// The galaxy takes the result: before it drops the dead, while battle ids ("fleet:unit") still match its fleets.
-export function applyBattleConditions(g, r, game = null) {
-  for (const [gid, points] of Object.entries(r?.experience || {})) {
-    const [fi, ui] = String(gid).split(':').map(Number),
-      f = g.fleets[fi];
-    if (f?.units[ui]) addExperience(f.units[ui], points, f.units[ui].owner ?? f.owner, game);
-  }
-  const c = r && r.condition;
-  if (!c) return;
-  for (const [gid, cond] of Object.entries(c)) {
-    const [fi, ui] = String(gid).split(':').map(Number);
-    if (!Number.isInteger(fi) || !Number.isInteger(ui)) continue;
-    const u = g.fleets[fi] && g.fleets[fi].units[ui];
-    if (!u) continue;
-    if (cond) u.cond = cond;
-    else delete u.cond;
-  }
+// The galaxy takes the result, before it drops the dead. `gids` (battleunits.js) finds each ship by its unit id,
+// since its place may have moved since the battle began; without it, ids are places ("fleet:unit").
+export function applyBattleConditions(g, r, game = null, gids = null) {
+  const xp = r?.experience || {},
+    cond = r?.condition || {};
+  g.fleets.forEach((f, fi) =>
+    f.units.forEach((u, ui) => {
+      const gid = battleGid(gids, u, fi + ':' + ui);
+      if (gid === undefined) return;
+      if (Object.hasOwn(xp, gid)) addExperience(u, xp[gid], u.owner ?? f.owner, game);
+      if (!Object.hasOwn(cond, gid)) return;
+      if (cond[gid]) u.cond = cond[gid];
+      else delete u.cond;
+    })
+  );
 }
 
 // Auto-resolve: survivors on each side take part of that side's lost strength as hull damage (their hardpoints

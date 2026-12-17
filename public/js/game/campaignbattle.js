@@ -13,6 +13,7 @@ import { MOD } from './combatmods.js';
 import { simRandom } from './simrandom.js';
 import { takeUnitName } from './unitnames.js';
 import { giveFreeUpgrades } from './planetabilities.js';
+import { rosterUnitIds } from './battleunits.js';
 
 const CLASS = s => {
   const v = String(s || '').toLowerCase();
@@ -101,7 +102,7 @@ export function flagshipRecord(field) {
   return best;
 }
 
-export function splitForCap(units, cap, linked = null) {
+export function splitForCap(units, cap, linked = null, admit = null) {
   if (linked) {
     const ordinary = units.filter(u => !isTacticalSuperweapon(u.type));
     const first =
@@ -109,19 +110,33 @@ export function splitForCap(units, cap, linked = null) {
       (linked.pathfinder && ordinary.find(u => u.pathfinder));
     if (first)
       return { field: units.filter(u => u === first || isTacticalSuperweapon(u.type)), waiting: ordinary.filter(u => u !== first) };
-  } else if (units.some(u => u.pathfinder && !isTacticalSuperweapon(u.type)))
-    return {
-      field: units.filter(u => u.pathfinder || isTacticalSuperweapon(u.type)),
-      waiting: units.filter(u => !u.pathfinder && !isTacticalSuperweapon(u.type))
-    };
+  } else if (units.some(unit => unit.pathfinder && !isTacticalSuperweapon(unit.type))) {
+    let population = cap > 0 ? cap : Infinity;
+    const field = [], waiting = [];
+    let hasLeader = false;
+    for (const unit of units) {
+      if (isTacticalSuperweapon(unit.type)) field.push(unit);
+      else if (unit.pathfinder && (!admit || (spacePop(unit.type) <= population && admit(unit.type)))) {
+        field.push(unit);
+        population -= spacePop(unit.type);
+        hasLeader = true;
+      } else waiting.push(unit);
+    }
+    if (hasLeader) return { field, waiting };
+  }
   const field = [],
     rest = [];
   let left = cap > 0 ? cap : Infinity;
-  for (const u of units) (spacePop(u.type) < 1 || (linked && isTacticalSuperweapon(u.type)) ? field : rest).push(u);
-  const take = u => {
-    field.push(u);
-    rest.splice(rest.indexOf(u), 1);
-    left -= spacePop(u.type);
+  for (const unit of units) {
+    const free = (admit ? spacePop(unit.type) <= 0 : spacePop(unit.type) < 1) || (linked && isTacticalSuperweapon(unit.type));
+    if (free && (!admit || admit(unit.type))) field.push(unit);
+    else rest.push(unit);
+  }
+  const take = unit => {
+    if (admit && !admit(unit.type)) return;
+    field.push(unit);
+    rest.splice(rest.indexOf(unit), 1);
+    left -= spacePop(unit.type);
   };
   for (const t of [...new Set(rest.map(u => u.type))]) {
     const u = rest.find(x => x.type === t);
@@ -523,14 +538,17 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
       const type = tacticalTransportType(u);
       return type === u.type ? u : { ...u, type, companyType: u.type };
     });
-    const cap = p.faction ? p.faction.num('Space_Tactical_Unit_Cap', 0) : 0;
-    // ship builder: the player's choice of who starts in the fight (s.deploy.fight), within the cap
+    const factionCap = p.faction?.num('Space_Tactical_Unit_Cap', 0) ?? 0;
+    const populationCap = w.conquestFleet && p.popCapFixed > 0 ? p.popCapFixed : factionCap;
+    // ship builder: the player's choice of who starts in the fight (s.deploy.fight), within the cap and, in a
+    // Battlefront conquest, within the fighter limit
     const { field, waiting } = chosenField(
-      splitForCap(roster, cap, s === cb.attacker ? cb.linked : null),
-      cap,
+      splitForCap(roster, populationCap, s === cb.attacker ? cb.linked : null, w.conquestFleet?.placement(team)),
+      populationCap,
       s === cb.attacker && cb.linked ? null : s.deploy,
       t => spacePop(t),
-      u => !!u.companyType && ridesFlagship(u.companyType)
+      u => !!u.companyType && ridesFlagship(u.companyType),
+      w.conquestFleet?.placement(team)
     );
     const lead = flagshipRecord(field),
       aboard = lead ? field.filter(u => u.companyType && ridesFlagship(u.companyType)) : [];
@@ -589,7 +607,7 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
     for (const u of waiting) {
       p.reinforcements.push(u.type);
       if (u.companyType) w.carryOnArrival?.(p, u.type, u.companyType);
-      if (!p.human) (p.aiPool ||= []).push({ type: u.type, owner: null });
+      if (!p.human || w.conquestFleet) (p.aiPool ||= []).push({ type: u.type, owner: null });
       book.waiting.push({ ...u, team: s.team });
     }
   };
@@ -629,10 +647,12 @@ export function placeCampaignBattle(w, map, teams, cb, random = simRandom) {
   return book;
 }
 
+// A campaign side is its faction: a story script that allies it with another side (Make_Ally moves its player onto
+// that team, FoC's Kuat mission joins the Zann Consortium to the Rebels) does not leave its own side beaten.
+const onSide = (p, team) => p.team === team || (!!p.factionName && p.factionName === team.factionName);
 export function sideBeaten(w, team) {
-  for (const u of w.units)
-    if (!u.dead && u.player.team === team && u.player.id >= 0 && spaceVictoryRelevant(u.type)) return false;
-  for (const s of w.squads) if (!s.dead && s.player.team === team && s.player.id >= 0 && spaceVictoryRelevant(s.type)) return false;
+  for (const u of w.units) if (!u.dead && u.player.id >= 0 && onSide(u.player, team) && spaceVictoryRelevant(u.type)) return false;
+  for (const s of w.squads) if (!s.dead && s.player.id >= 0 && onSide(s.player, team) && spaceVictoryRelevant(s.type)) return false;
   return true;
 }
 export const spaceVictoryRelevant = t => t.bool('Victory_Relevant', false) || t.bool('Space_Victory_Relevant', false);
@@ -641,22 +661,30 @@ function wholeTeamLost(e) {
   return (
     !!e.members &&
     !!e.fighters &&
-    e.members.some((name, i) => db.type(name)?.bool('Respawn_Whole_Team_When_Killed') && !e.fighters.some(f => f.member === i))
+    e.members.some((name, i) =>
+      db.type(name)?.bool('Respawn_Whole_Team_When_Killed') &&
+      i < e.members.length - (e.reserveMembers || 0) &&
+      !splitFighters(e).some(fighter => !fighter.dead && fighter.member === i)
+    )
   );
 }
 
 // Space Battlefront mode flies a squadron's fighters as single-fighter flights (sim splitSquad: the squadron keeps
 // one fighter, the others go to the squads in `split`); the squadron lives while any of them does.
 const splitFighters = e => (e.split ? e.fighters.concat(...e.split.map(q => q.fighters)) : e.fighters);
-const splitAlive = e => !e.dead || !!(e.split && e.split.some(q => !q.dead && q.fighters.some(f => !f.dead)));
+const splitAlive = e => e.reserveMembers > 0 || !e.dead || !!(e.split && e.split.some(q => !q.dead && q.fighters.some(f => !f.dead)));
 
-export function battleResult(w, book, cb, winnerTeam) {
+// fieldLost: a victory handed out by a story script. The loser's ships still on the field are lost with the battle
+// (the original game leaves none of them in orbit or at a neighbouring planet); ships that had retreated or were
+// still waiting as reinforcements are kept.
+export function battleResult(w, book, cb, winnerTeam, { fieldLost = false } = {}) {
+  const gone = (e, team) => fieldLost && team !== w.teams[winnerTeam] && !e.retreated;
   const alive = book.absent.slice();
   const attackers = new Set((cb.attacker.units || []).map(u => u.gid));
   for (const [gid, e] of book.entity) {
     const team = w.teams[attackers.has(gid) ? cb.attacker.team : cb.defender.team],
-      changedSides = !!team && w.teams.includes(e.player?.team) && e.player.team !== team;
-    if ((splitAlive(e) || e.retreated) && !changedSides && !w.parentModeDeaths?.has(e) && !(wholeTeamLost(e) && !e.retreated)) alive.push(gid);
+      changedSides = !!team && w.teams.includes(e.player?.team) && !onSide(e.player, team);
+    if ((splitAlive(e) || e.retreated) && !changedSides && !w.parentModeDeaths?.has(e) && !(wholeTeamLost(e) && !e.retreated) && !gone(e, team)) alive.push(gid);
   }
   const squadrons = new Map();
   for (const [gid, e] of book.entity) {
@@ -664,7 +692,7 @@ export function battleResult(w, book, cb, winnerTeam) {
     const k = (attackers.has(gid) ? 'a:' : 'd:') + e.type.name;
     if (!squadrons.has(k)) squadrons.set(k, { nominal: e.members.length, count: 0, gids: [] });
     const group = squadrons.get(k);
-    group.count += e.retreated ? e.members.length : splitFighters(e).filter(f => !f.dead).length;
+    group.count += e.retreated ? e.members.length : splitFighters(e).filter(f => !f.dead).length + (e.reserveMembers || 0);
     group.gids.push(gid);
   }
   const refill = db.constants.num('Squadron_Refill_Threshold', 0.5);
@@ -692,7 +720,7 @@ export function battleResult(w, book, cb, winnerTeam) {
       const e = book.called && book.called.get(team) && book.called.get(team).find(x => x.type === u.type && !called.has(x));
       if (e) {
         called.set(e, true);
-        if ((!e.dead || e.retreated) && !w.parentModeDeaths?.has(e)) alive.push(u.gid);
+        if ((splitAlive(e) || e.retreated) && !w.parentModeDeaths?.has(e) && !gone(e, t)) alive.push(u.gid);
       }
     }
   }
@@ -712,6 +740,7 @@ export function battleResult(w, book, cb, winnerTeam) {
     stationLevel,
     stationFought: cb.defender.station || null,
     orbitalFought: [...(book.orbital || new Map()).keys()],
+    unitIds: rosterUnitIds(cb),
     winner: winnerTeam === cb.attacker.team ? 'attacker' : 'defender',
     condition: battleConditions(book, w), // ship builder: persistent damage (reinforcements included)
     experience: battleExperience(book, w), // ship builder: experience

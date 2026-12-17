@@ -5,6 +5,7 @@ import * as THREE from '../../vendor/three/build/three.module.js';
 import { loadGameData, db } from '../gamedata.js';
 import { useEdition } from '../edition.js';
 import { setTacticalRules } from './tacticalrules.js';
+import { loadSuperLaserAnimations } from './tacticalsuperweapon.js';
 import { loadMap } from '../ted.js';
 import { World, Player, Team, Unit, Squad, modelsForType, resetEntityIds } from './sim.js';
 import { seedSim, simRandomState, simRandomDraws } from './simrandom.js';
@@ -158,7 +159,7 @@ async function setUp(m, events) {
       const a = animName(n, kind);
       if (clips.has(a)) wanted.push(a);
     }
-  await Promise.all(wanted.map(a => loadALA(a)));
+  await Promise.all([loadSuperLaserAnimations(), ...wanted.map(name => loadALA(name))]);
   await loadPrioritySets().catch(() => null);
   lap('models');
 
@@ -195,6 +196,7 @@ async function setUp(m, events) {
         popCap: p.popCap,
         color: new THREE.Color(p.color),
         difficulty: p.difficulty,
+        faction: p.faction,
         name: p.name
       })
     );
@@ -325,6 +327,8 @@ async function minds(w, m, map, events, thing, refs) {
     land: false,
     map,
     setup: m.setup,
+    // a multiplayer battle: every machine steps it alike, so scripts and story may not lean on this machine's player
+    lockstepBattle: !!m.net,
     human: w.viewer,
     ais: [],
     message: tell('message'),

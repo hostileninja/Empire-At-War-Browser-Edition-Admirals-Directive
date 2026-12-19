@@ -5320,6 +5320,13 @@ export class LandGame {
         k = this.keys,
         sel = ui.selection.filter(s => !s.dead && !s.isPad && s.side === this.me),
         hu = h && !ui.armed && !ui.placing ? picked : null;
+      // an empty pad of ours under the mouse shows the build pointer (looked for a few times a second: it is a ground pick)
+      if (!picked && !ui.armed && !ui.placing && m.inside && !this.menus?.open) {
+        if (!this.padLook || this.padLook.x !== m.x || this.padLook.y !== m.y || (this.padLook.n = (this.padLook.n + 1) % 8) === 0) {
+          const at = this.groundAt(m.x, m.y);
+          this.padLook = { x: m.x, y: m.y, n: this.padLook?.n || 0, pad: !!(at && ui.padAt(at.x, at.y)) };
+        }
+      } else this.padLook = null;
       (this.pointers ||= new Pointers(this.renderer.domElement)).set(
         tacticalPointer({
           land: true,
@@ -5329,6 +5336,7 @@ export class LandGame {
           box: dn && dn[2] === 0 && !ui.placing && !ui.armed && Math.hypot(m.x - dn[0], m.y - dn[1]) > 5,
           armed: ui.armed,
           placing: ui.placing,
+          pad: !!this.padLook?.pad,
           garrison: hu && ui.canLeave(hu) ? 'out' : hu && w.ally(hu.side, this.me) && ui.canEnter(hu) ? 'in' : null,
           hover: !h ? null : h.side === this.me ? 'own' : h.side >= 0 && !w.ally(h.side, this.me) ? 'enemy' : 'other',
           act: sel.length > 0,

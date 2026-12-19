@@ -2061,7 +2061,7 @@ export class UI {
           g.fillStyle = '#4fb3ff';
           g.fillRect(x, y - 5, Math.round(w * (s.shieldBarDown ? 0 : Math.max(0, s.shield / s.maxShield))), 2);
         }
-        if (showsBars && s.arcs) drawShieldArcs(this, g, s, x, y); // ship builder: directional shields
+        if ((s.selected || s === this.hover) && s.arcs) drawShieldArcs(this, g, s, x, y); // ship builder: directional shields
         if (s.construction) {
           g.fillStyle = 'rgba(0,0,0,0.6)';
           g.fillRect(x - 1, y + 5, w + 2, 4);

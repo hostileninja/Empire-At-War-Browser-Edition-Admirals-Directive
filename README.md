@@ -4,9 +4,9 @@
 
 <a href="https://hostileninja.github.io/Empire-At-War-Browser-Edition-Admirals-Directive/"><img src="docs/play-now.svg" alt="Play Now" height="48"></a>
 
-<a href="download/AdmiralsDirective-setup.exe"><img src="docs/download-windows.svg" alt="Download Installer" height="48"></a>
+<a href="https://github.com/hostileninja/Empire-At-War-Browser-Edition-Admirals-Directive/releases/latest/download/AdmiralsDirective-setup.exe"><img src="docs/download-windows.svg" alt="Download Installer" height="48"></a>
 
-**Prefer a desktop app?** [Download the installer](download/AdmiralsDirective-setup.exe) (about 16 MB, no browser needed; see [download/](download/) for notes).
+**Prefer a desktop app?** [Download the latest installer](https://github.com/hostileninja/Empire-At-War-Browser-Edition-Admirals-Directive/releases/latest/download/AdmiralsDirective-setup.exe) (about 16 MB, no browser needed; see [download/](download/) for notes).
 
 A mod of [Glenn332's Empire at War: Browser Edition](https://github.com/Glenn332/Empire-At-War-Browser-Edition),
 which runs *Star Wars: Empire at War* and *Forces of Corruption* on a new engine in your browser. This version adds a

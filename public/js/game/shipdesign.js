@@ -57,7 +57,7 @@ const typeLabel = type =>
 // A weapon's display name: its tooltip text, or a readable form of its hardpoint type.
 export const componentLabel = h => (h && db.t(h.str('Tooltip_Text'))) || typeLabel(h?.str('Type'));
 export function hullSize(type) {
-  if (type.behaviors().has('DUMMY_STAR_BASE')) return 'XL'; // stations mount anything
+  if (type.behaviors().has('DUMMY_STAR_BASE') || isOrbitalStructure(type)) return 'XL'; // stations and platforms mount anything
   const c = type.categories();
   if (c.has('SUPER')) return 'XL';
   if (c.has('CAPITAL')) return 'L';
@@ -101,20 +101,25 @@ export const signature = h =>
     .map(k => up(h.str(k)))
     .join('|');
 
+// A hero ship: named (Is_Named_Hero) or generic (Is_Generic_Hero, the heroes Awakening of the Rebellion builds from its
+// Heroes tab with Is_Named_Hero off). Hero rules (respawn, requirements that name the hero) find them by type name.
+export const isHeroType = t => t.bool('Is_Named_Hero') || t.bool('Is_Generic_Hero') || t.bool('Build_Tab_Heroes');
 export const isDesignableHull = t =>
   t.num('Build_Cost_Credits', 0) > 0 &&
   t.bool('Build_Tab_Space_Units') &&
   !!t.str('Space_Model_Name') &&
   !t.list('Squadron_Units').length &&
-  !t.bool('Is_Named_Hero') &&
+  !isHeroType(t) &&
   // Story, tutorial and cinematic copies (CIN_, Fin_, Intro2_, Tech_Level 9/10/99, locked for good) are not real hulls.
   !t.bool('Cinematic_Object_Only') &&
   t.num('Tech_Level', 0) <= 5 &&
   !(t.bool('Build_Initially_Locked') && !t.bool('Build_Can_Be_Unlocked_By_Slicer')) &&
   !t.str('Ship_Design_Id') &&
-  // Per-player build limits are counted by type name, so a design would escape its hull's limit. Not in v1.
-  t.num('Build_Limit_Current_Per_Player', -1) < 0 &&
-  t.num('Build_Limit_Lifetime_Per_Player', -1) < 0 &&
+  // A hull with a per-player build limit (a faction's flagship, a ship only some worlds may build) can be designed too:
+  // the game counts a design as its hull, so the limit, the lifetime cap and the planets that may build it carry over
+  // (galacticproduction.js). A limit of 0 means the hull can never be built, so there is nothing to design.
+  t.num('Build_Limit_Current_Per_Player', -1) !== 0 &&
+  t.num('Build_Limit_Lifetime_Per_Player', -1) !== 0 &&
   t.list('HardPoints').some(n => SWAPPABLE.has(up(db.hardpoint(n)?.str('Type'))));
 
 // Space stations (the galactic starbase levels): designed like ships. A station design is offered in the build bar
@@ -130,7 +135,41 @@ export const isDesignableStation = t =>
   !(t.bool('Build_Initially_Locked') && !t.bool('Build_Can_Be_Unlocked_By_Slicer')) &&
   !t.str('Ship_Design_Id') &&
   t.list('HardPoints').some(n => SWAPPABLE.has(up(db.hardpoint(n)?.str('Type'))));
-export const isDesignable = t => isDesignableHull(t) || isDesignableStation(t);
+
+// Orbital structures (a mod's defense satellites, gun platforms, Golan batteries): the special structures a planet builds
+// into its orbit. Designed like stations: the weapons are swappable, the structure never moves. A structure that other
+// types name in Required_Special_Structures (the yards and tech facilities their ships need) is left alone: scripts and
+// requirement lists find those by name.
+// (The game's own production reads the Behavior list for this, as forceKind does in galaxy.js, so this does too.)
+export const isOrbitalStructure = t => !!t && t.list('Behavior').some(b => up(b) === 'DUMMY_ORBITAL_STRUCTURE');
+let required = null;
+const isRequired = t => {
+  const stamp = (db.typesVersion || 0) + ':' + db.types.size;
+  if (required?.stamp !== stamp) {
+    const names = new Set();
+    for (const x of db.types.values())
+      for (const n of (x.raw('Required_Special_Structures') || []).join(' ').match(/[^\s,|]+/g) || []) names.add(up(n));
+    required = { stamp, names };
+  }
+  return required.names.has(up(t.name));
+};
+export const isDesignableStructure = t =>
+  isOrbitalStructure(t) &&
+  !isRequired(t) &&
+  t.num('Build_Cost_Credits', 0) > 0 &&
+  t.bool('Build_Tab_Special_Structures') &&
+  !!t.str('Space_Model_Name') &&
+  !t.bool('Cinematic_Object_Only') &&
+  !t.bool('Is_Named_Hero') &&
+  t.num('Tech_Level', 0) <= 5 &&
+  !(t.bool('Build_Initially_Locked') && !t.bool('Build_Can_Be_Unlocked_By_Slicer')) &&
+  !t.str('Ship_Design_Id') &&
+  t.num('Build_Limit_Current_Per_Player', -1) !== 0 &&
+  t.num('Build_Limit_Lifetime_Per_Player', -1) !== 0 &&
+  t.list('HardPoints').some(n => SWAPPABLE.has(up(db.hardpoint(n)?.str('Type'))));
+// Stations and structures stay where they are: no engines, no added abilities, no hangar of their own to design.
+export const isFixed = t => isStation(t) || isOrbitalStructure(t);
+export const isDesignable = t => isDesignableHull(t) || isDesignableStation(t) || isDesignableStructure(t);
 
 // A hull's slots, in its HardPoints order. Locked slots keep their stock hardpoint.
 export function hullSlots(hull) {
@@ -382,7 +421,7 @@ export const isBay = h => up(h?.str('Type')) === 'HARD_POINT_FIGHTER_BAY';
 // The largest hangar a hull may get: its size class's, or its stock one if that is bigger.
 export function hangarLimits(hull) {
   const stock = hullHangar(hull),
-    [l, c] = HANGAR_MAX[hullSize(hull)];
+    [l, c] = isOrbitalStructure(hull) ? [0, 0] : HANGAR_MAX[hullSize(hull)]; // a platform has no bays unless it came with them
   return {
     stock,
     launch: Math.max(l, stock?.launch || 0),
@@ -591,7 +630,7 @@ export function abilityStats(design, hull, perAbility) {
   if (list.length > cap) problems.push(`At most ${cap} abilities`);
   const isStock = e => stock.some(s => s.kind === e.kind && s.ua === e.ua);
   // stations take no abilities beyond the ones they come with
-  if (isStation(hull) && list.some(e => !isStock(e))) problems.push('Stations cannot be given abilities');
+  if (isFixed(hull) && list.some(e => !isStock(e))) problems.push(isStation(hull) ? 'Stations cannot be given abilities' : 'Structures cannot be given abilities');
   const added = list.filter(e => !isStock(e)).length,
     removed = stock.filter(s => !list.some(e => e.kind === s.kind && e.ua === s.ua)).length;
   return { list, tons: (added - removed) * perAbility, problems, changed: true };
@@ -885,7 +924,8 @@ export function buildDesignTypes(design) {
     }
   }
   // A retired design stays registered for the ships already built or queued, but leaves the build list.
-  if (design.retired) setProp(t, isStation(s.hull) ? 'Build_Tab_Space_Station' : 'Build_Tab_Space_Units', 'No');
+  if (design.retired)
+    setProp(t, isStation(s.hull) ? 'Build_Tab_Space_Station' : isOrbitalStructure(s.hull) ? 'Build_Tab_Special_Structures' : 'Build_Tab_Space_Units', 'No');
   if (s.abilities.changed) {
     // The design's own ability blocks: the hull's passive specs (upgrades, auras) stay; activated ones are the chosen.
     const hullSpecs = s.hull.sub('Abilities').flatMap(b => b.children);
@@ -997,6 +1037,8 @@ export function designInUse(g, design) {
   const is = t => t && up(t.name) === name;
   return (
     (g.fleets || []).some(f => f.units.some(u => is(u.type) || is(u.carries))) ||
+    // a station or orbital structure that stands on a planet is as much "built" as a ship
+    (g.planets || []).some(p => is(p.station) || (p.orbitalStructures || []).some(u => is(u.type))) ||
     (g.planets || []).some(p => Object.values(p.production || {}).some(q => q.some(job => is(job.type))))
   );
 }

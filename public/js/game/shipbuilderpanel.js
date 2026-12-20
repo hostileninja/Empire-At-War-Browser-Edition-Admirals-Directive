@@ -491,11 +491,13 @@ export class ShipBuilderPanel {
   renderLeft() {
     const { hulls, designs } = this.el;
     hulls.innerHTML = '';
-    const ships = this.hulls.filter(t => !sd.isStation(t)),
-      stations = this.hulls.filter(t => sd.isStation(t)).sort((a, b) => a.num('Base_Level') - b.num('Base_Level'));
+    const ships = this.hulls.filter(t => !sd.isStation(t) && !sd.isOrbitalStructure(t)),
+      stations = this.hulls.filter(t => sd.isStation(t)).sort((a, b) => a.num('Base_Level') - b.num('Base_Level')),
+      structures = this.hulls.filter(t => sd.isOrbitalStructure(t)).sort((a, b) => label(a).localeCompare(label(b)));
     for (const [title, list] of [
       ['', ships],
-      ['Stations', stations]
+      ['Stations', stations],
+      ['Orbital structures', structures]
     ]) {
       if (!list.length) continue;
       if (title) {
@@ -507,7 +509,17 @@ export class ShipBuilderPanel {
         const li = document.createElement('li'),
           b = document.createElement('button');
         b.textContent = label(t) + (sd.isStation(t) && !/level/i.test(label(t)) ? ` (level ${t.num('Base_Level')})` : '');
-        b.title = `${label(t)} — ${t.num('Build_Cost_Credits')} credits`;
+        const cap = t.num('Build_Limit_Current_Per_Player', -1),
+          life = t.num('Build_Limit_Lifetime_Per_Player', -1),
+          where = t.num('Build_Max_Instances_Per_Planet', -1);
+        // a limited hull keeps its limit for every design on it
+        const limits = [
+          cap > 0 ? `at most ${cap} at a time` : '',
+          life > 0 ? `${life} in all` : '',
+          where > 0 && sd.isOrbitalStructure(t) ? `${where} per planet` : ''
+        ].filter(Boolean);
+        b.title = `${label(t)} — ${t.num('Build_Cost_Credits')} credits` + (limits.length ? ` — limited: ${limits.join(', ')}, counting its designs too` : '');
+        if (limits.length) b.insertAdjacentHTML('beforeend', ' <small title="Build-limited: its designs share the limit">⚑</small>');
         b.classList.toggle('sel', this.design?.hull === t.name);
         b.onclick = () => this.startDesign(t);
         li.append(b);
@@ -655,7 +667,9 @@ export class ShipBuilderPanel {
     this.say(
       sd.isStation(this.hull)
         ? `${saved.name} saved — it is offered as the level-${this.hull.num('Base_Level')} station upgrade, beside the stock one; existing stations of that level can be refitted.`
-        : `${saved.name} saved — it is in the construction tab at every planet that can build the ${label(this.hull)}.`
+        : sd.isOrbitalStructure(this.hull)
+          ? `${saved.name} saved — it is in the special structures tab at every planet that can build the ${label(this.hull)}, and counts against the same limit.`
+          : `${saved.name} saved — it is in the construction tab at every planet that can build the ${label(this.hull)}.`
     );
     this.renderLeft();
     this.game.ui?.refresh?.();
@@ -761,7 +775,7 @@ export class ShipBuilderPanel {
     if (!ab.list.length) box.innerHTML = '<div style="color:var(--dim)">None</div>';
     const cap = Math.max(sd.MAX_ABILITIES, stock.length);
     // stations take no added abilities: only their own (if any) can be put back
-    const station = sd.isStation(this.hull);
+    const station = sd.isFixed(this.hull);
     box.hidden = box.previousElementSibling.hidden = station && !stock.length;
     const options = (station ? [] : sd.abilityCatalog(this.player.faction, this.player))
       .concat(stock.filter(x => !keys.includes(x.key)))
@@ -833,7 +847,8 @@ export class ShipBuilderPanel {
       hs = s.hangar,
       lim = hs.limits,
       H = lim.stock;
-    this.el.hangarBox.hidden = false;
+    this.el.hangarBox.hidden = sd.isOrbitalStructure(this.hull) && !H; // a platform with no hangar of its own gets none
+    if (this.el.hangarBox.hidden) return void (this.el.hangar.innerHTML = '');
     const size = hs.size;
     const list = this.design.hangar ?? hs.list.map(e => ({ ...e }));
     const name = t => (db.type(t) ? label(db.type(t)) : t);

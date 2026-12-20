@@ -95,8 +95,11 @@ export function currentCount(g, owner, type, snap, seen = new Set()) {
   seen.delete(type);
   return own + most;
 }
-const limitCount = (g, owner, type, snap) =>
-  currentCount(g, owner, type, snap) + (snap ? snap.queued.get(upperName(type)) || 0 : queuedCount(g, owner, type));
+// Build limits belong to the hull: a ship builder design counts against (and with) the hull it is built on.
+const limitCount = (g, owner, type, snap) => {
+  type = designHull(type);
+  return currentCount(g, owner, type, snap) + (snap ? snap.queued.get(upperName(type)) || 0 : queuedCount(g, owner, type));
+};
 function queuedCount(g, owner, type) {
   const name = upperName(type);
   let n = 0;
@@ -220,7 +223,8 @@ function readStructureRequirements(type) {
 function hasStructures(g, p, owner, type, viewer) {
   const groups = structureRequirements(type);
   if (!groups.length) return true;
-  const own = viewedStructureNames(g, p, owner, viewer);
+  // ship builder: a design of a structure stands in for the structure it is built on
+  const own = [...viewedStructureNames(g, p, owner, viewer), ...structures(p, owner).map(u => upperName(designHull(u.type)))];
   return groups.every(group => group.some(n => !db.type(n) || own.includes(n)));
 }
 // Whether a faction could ever build a type, whatever it has built so far: every group of required shipyard structures
@@ -400,7 +404,8 @@ export function productionTime(g, p, owner, type, context = productionContext(g,
   );
 }
 
-function prerequisite(g, p, owner, type, strategic = false, snap = null, viewer = undefined) {
+// ignoreLimits: a refit makes no new ship, so the hull's build limits (which the ship already counts against) don't apply.
+function prerequisite(g, p, owner, type, strategic = false, snap = null, viewer = undefined, ignoreLimits = false) {
   strategic = strategic || strategicItem(type);
   const player = playerOf(g, owner),
     kind = strategic ? strategicProductionKind(type) : productionKind(type),
@@ -449,11 +454,13 @@ function prerequisite(g, p, owner, type, strategic = false, snap = null, viewer 
     if (force === 'station' && type.num('Base_Level', 0) !== nextStarbaseLevel(g, p)) return 'Invalid starbase level';
     if (force === 'station' && enemyInOrbit(g, p, owner)) return 'Cannot be produced here';
   }
-  if (type.bool('Build_Requires_Initial_Placement') && !(p.specialProduction || []).includes(upperName(type))) return 'Cannot be produced here';
+  // a design is built wherever its hull is (a special-case planet lists the hull, not the player's variants)
+  if (type.bool('Build_Requires_Initial_Placement') && !(p.specialProduction || []).includes(upperName(designHull(type)))) return 'Cannot be produced here';
   if (planetLimited(p, type)) return 'Cannot be produced here';
   const current = type.num('Build_Limit_Current_Per_Player', -1),
     lifetime = type.num('Build_Limit_Lifetime_Per_Player', -1);
-  if (lifetime >= 0 && (player.builtCounts?.[type.name] || 0) >= lifetime) return 'TEXT_PRODUCTION_POP_CAP_REACHED';
+  if (ignoreLimits) return null;
+  if (lifetime >= 0 && (player.builtCounts?.[designHull(type).name] || 0) >= lifetime) return 'TEXT_PRODUCTION_POP_CAP_REACHED';
   if (current >= 0 && limitCount(g, owner, type, snap) >= current) return 'TEXT_PRODUCTION_POP_CAP_REACHED';
   return null;
 }
@@ -472,8 +479,8 @@ const enemyInOrbit = (g, p, owner) =>
 function planetLimited(p, type) {
   const max = type.num('Build_Max_Instances_Per_Planet', -1);
   if (max < 0 || !(hasBehavior(type, 'DUMMY_GROUND_STRUCTURE') || hasBehavior(type, 'DUMMY_ORBITAL_STRUCTURE'))) return false;
-  const name = upperName(type),
-    is = t => t === type || upperName(t) === name;
+  const name = upperName(designHull(type)), // a design of a structure counts as the structure
+    is = t => upperName(designHull(t)) === name;
   let n = 0;
   for (const list of [p.groundStructures, p.orbitalStructures]) for (const u of list) if (is(u.type)) n++;
   for (const q of Object.values(p.production || {})) for (const job of q) if (is(job.type)) n++;
@@ -502,7 +509,7 @@ export function aiTypeBlocked(g, owner, type, room = null, snap = null) {
   const current = type.num('Build_Limit_Current_Per_Player', -1),
     lifetime = type.num('Build_Limit_Lifetime_Per_Player', -1);
   if (current >= 0 && limitCount(g, owner, type, snap) >= current) return true;
-  if (lifetime >= 0 && (player.builtCounts?.[type.name] || 0) >= lifetime) return true;
+  if (lifetime >= 0 && (player.builtCounts?.[designHull(type).name] || 0) >= lifetime) return true;
   if (
     aiUsesPopCap() &&
     type.num('Population_Value', 0) > Math.max(0, room ?? populationCap(g, owner) - populationUsed(g, owner))
@@ -566,7 +573,7 @@ export const groundProduced = t =>
 const spaceProduced = t =>
   t.num('Build_Cost_Credits', 0) > 0 &&
   (t.num('Required_Star_Base_Level', 0) !== 0 || (hasBehavior(t, 'DUMMY_STAR_BASE') && t.num('Base_Level', 0) === 1));
-export function availableUnits(g, planet, owner, kind, viewer = undefined) {
+export function availableUnits(g, planet, owner, kind, viewer = undefined, ignoreLimits = false) {
   const key = owner + ':' + kind;
   if (candidatesVersion !== (db.typesVersion || 0)) {
     candidates.clear();
@@ -586,7 +593,7 @@ export function availableUnits(g, planet, owner, kind, viewer = undefined) {
       )
     );
   const p = g.planets[planet];
-  return candidates.get(key).filter(t => !prerequisite(g, p, owner, t, false, null, viewer));
+  return candidates.get(key).filter(t => !prerequisite(g, p, owner, t, false, null, viewer, ignoreLimits));
 }
 
 export function productionBlock(g, planet, owner, type, context, viewer = undefined) {
@@ -744,7 +751,8 @@ enemyInOrbit(g, p, q.owner)
         adjustCredits(g, q.owner, q.ai || q.payg ? q.paid || 0 : q.cost, true);
       const player = playerOf(g, q.owner),
         counts = player.builtCounts || (player.builtCounts = {});
-      counts[q.type.name] = (counts[q.type.name] || 0) + 1;
+      const countedAs = designHull(q.type).name; // the lifetime cap is the hull's, whichever design it was built as
+      counts[countedAs] = (counts[countedAs] || 0) + 1;
       completed.push({
         planet: p.index,
         type: q.type,

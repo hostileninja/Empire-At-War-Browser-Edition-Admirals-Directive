@@ -72,8 +72,21 @@ Model axes (EaW `.alo`): bow −Y, port +X, up +Z. The UI shows facing as a bear
 
 Space-buildable non-squadron, non-hero, with at least one swappable weapon. Not `Cinematic_Object_Only`,
 `Tech_Level` ≤ 5, not locked with no way to unlock. That removes the story and tutorial copies (`CIN_`, `Fin_`,
-`Intro2_`, `MOV_`, `_E3`). **No per-player build limit**: limits are counted by type name, so the Executor is out for
-now. In-game, the list is also limited to the player's tech level and lock state (`designableHulls(player)`).
+`Intro2_`, `MOV_`, `_E3`) and the **heroes** (`Is_Named_Hero`, and the generic heroes Awakening of the Rebellion builds from
+its Heroes tab: `Is_Generic_Hero` or `Build_Tab_Heroes`). In-game, the list is also limited to the player's tech level and
+lock state (`designableHulls(player)`).
+
+### Build-limited hulls
+
+A hull with `Build_Limit_Current_Per_Player` or `Build_Limit_Lifetime_Per_Player` (the Executor, the Dark Times / AOTR
+faction flagships, the Corellian and CorSec ranges) is designable. **The limit stays the hull's.** A design counts as its
+hull everywhere the game counts (`galacticproduction.js`): `limitCount` looks up the hull, so a stock ship, a queued
+design and a standing design all draw on one cap, whichever variant is asked for; the lifetime counter (`builtCounts`)
+is kept under the hull's name; a hull that needs `Build_Requires_Initial_Placement` (a special-case planet) is built
+where the hull was placed. `Required_Planets`, tech, locks and the shipyard requirements are inherited from the hull
+as before. A limit of 0 (never buildable) is not designable. A refit makes no new ship, so it ignores the limits: a
+ship at its cap can still change variant (`availableUnits(..., ignoreLimits)`).
+Tested in `tools/test-shipdesign-limits.mjs`.
 
 ## Slots and mounts
 
@@ -267,6 +280,20 @@ are size XL (anything fits), and station-only batteries join the catalog as XL, 
 **ships** (a star base's Tartans and Acclamators) stay as stock. The garrison's **squadrons** are the hangar, with
 bays only, because a station replaces its squadrons forever (reserve −1, shown as ∞). Engines don't apply. Existing
 stations can be refitted (above).
+
+## Orbital structures
+
+The special structures a planet builds into its orbit (`DUMMY_ORBITAL_STRUCTURE` in the `Behavior` list, `Build_Tab_Special_Structures`:
+a mod's defense satellites, gun platforms, Golans) are designable like stations (`isDesignableStructure`): their swappable
+weapons can be changed, placed mounts added, shields and armor tuned; size XL, no engines, no added abilities, no hangar
+unless the structure came with one. The designer lists them under **Orbital structures**. A design is a variant of the
+structure, so the per-planet limit (`Build_Max_Instances_Per_Planet`), the structure slots, the starbase requirement and
+any income or tech effects the structure has carry over (`planetLimited` counts a design as its structure), and a ship
+that needs the structure in `Required_Special_Structures` is satisfied by a design of it (`hasStructures`).
+A structure that other types **require** is not offered (scripts and requirement lists find it by name). The base game
+has no armed orbital structure (its satellites carry no hardpoints), so the designer shows none there; Awakening of the
+Rebellion and Dark Times have about twenty. Not done: refitting a standing structure, AI choosing a structure design, and
+**ground** structures (the turbolaser towers): they fight in land battles, which the land designer owns.
 
 ## Land designer (phase 1: infantry platoons)
 
@@ -466,7 +493,8 @@ role. Switch it off for a campaign with `galaxy.aiDesignOff = true` (saved). Not
    with a design hasn't been played through in the browser yet.
 5. **Moving a mount:** for now it's remove and re-place.
 7. Station garrison **ships** editable (needs a rule for what a ship slot weighs). AI picking station designs.
-6. Tuning (above). Build-limited hulls (Executor). Encyclopedia text for designs.
+6. Tuning (above). Encyclopedia text for designs.
+8. Orbital structures: refit a standing one, battle-test one with a real mod's model, ground structures (turbolaser towers).
 
 ## Fleet rosters
 

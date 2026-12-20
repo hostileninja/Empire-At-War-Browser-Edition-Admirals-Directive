@@ -27,7 +27,7 @@ const refitting = (p, nid) => (p.production?.space || []).some(q => q.refit?.nid
 // What a ship can be refitted into at this planet: variants of its hull the planet can build now.
 export function refitOptions(g, planet, owner, record) {
   const hull = designHull(record.type);
-  const buildable = availableUnits(g, planet, owner, 'space');
+  const buildable = availableUnits(g, planet, owner, 'space', undefined, true); // a limited hull can still change variant at its limit
   return buildable.filter(t => t !== record.type && designHull(t) === hull && !t.bool('Cinematic_Object_Only'));
 }
 

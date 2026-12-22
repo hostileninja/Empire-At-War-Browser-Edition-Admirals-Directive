@@ -36,5 +36,8 @@ assert.ok(at > 0 && lines.slice(at + 1).every(l => /^• .+ \d+\/(\d+|unlimited)
 for (const name of ['TIE_Fighter_Squadron', 'Imperial_Stormtrooper_Squad']) if (db.type(name)) assert.equal(shipStats(db.type(name), 3), null, name);
 for (const file of ['hud.js', 'galacticencyclopedia.js'])
   assert.match(readFileSync(new URL('../public/js/game/' + file, import.meta.url), 'utf8'), /shipStats\(type, /, 'a hook in ' + file);
+// the game's own description is kept; the numbers follow it, never replace it
+assert.doesNotMatch(readFileSync(new URL('../public/js/game/galacticencyclopedia.js', import.meta.url), 'utf8'), /stats \? \[\] : type\.list\('Encyclopedia_Text'\)/, 'the encyclopedia keeps the description');
+assert.doesNotMatch(readFileSync(new URL('../public/js/game/hud.js', import.meta.url), 'utf8'), /if \(stats\) text = stats\.join/, 'the battle popup keeps the description');
 console.log('ship stats ok: hull, shield, weapons, fighters, both popups');
 process.exit(0);

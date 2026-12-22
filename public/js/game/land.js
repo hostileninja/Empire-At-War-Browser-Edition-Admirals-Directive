@@ -7251,7 +7251,8 @@ export class LandWorld {
     let hidden = null,
       hideG = null,
       seen = false,
-      face = null;
+      face = null,
+      faceGun = null;
     const own = u.squad.direct && !(this.shooter && this.shooter.artyOf(u.squad)) ? u.squad.direct : null,
       foe = u.squad.foe && u.squad.foe.members.length ? u.squad.foe : null;
     for (const g of u.guns) {
@@ -7331,7 +7332,10 @@ export class LandWorld {
           let off = rel - T.yaw;
           off = Math.atan2(Math.sin(off), Math.cos(off));
           if (Math.abs(off) > Math.max(0.12, Math.min(g.cone / 2, 0.3))) {
-            if (!D && face === null && Math.abs(rel) > T.extent / 2) face = rel;
+            if (!D && face === null && Math.abs(rel) > T.extent / 2) {
+              face = rel;
+              faceGun = g;
+            }
             g.target = t;
             g.left = 0;
             continue;
@@ -7356,7 +7360,9 @@ export class LandWorld {
       if (this.shooter && !this.shooter.footGun(u, t, dt)) continue;
       this.burst(u, t, g, dt);
     }
-    if (face !== null && !seen && this.headTurns(u)) {
+    // The hull also turns when the gun that cannot reach is the unit's longest-ranged one: a walker's top gun (the AT-TE's
+    // main cannon, the AAT's turret) otherwise sat at the end of its arc while a short-ranged blaster kept firing.
+    if (face !== null && (!seen || (faceGun && faceGun.range >= u.range)) && this.headTurns(u)) {
       const step = u.turn * dt;
       u.heading += Math.abs(face) <= step ? face : Math.sign(face) * step;
     }

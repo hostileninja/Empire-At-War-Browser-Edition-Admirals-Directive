@@ -1672,7 +1672,7 @@ export class CommandBar {
       .filter(s => s !== undefined)
       .join('\n')
       .replace(/\\n/g, '\n');
-    if (stats) text = stats.join('\n'); // ship builder
+    if (stats) text = (text ? text + '\n\n' : '') + stats.join('\n'); // ship builder: the numbers follow the game's own description
     const icons = k =>
       src(k)
         .list(k)

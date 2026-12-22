@@ -1,4 +1,4 @@
-// Ship builder: a space ship's or station's description is its numbers, in place of the game's text: hull, shield,
+// Ship builder: a space ship's or station's description gains its numbers after the game's own text: hull, shield,
 // weapons with their counts, and fighters as "launched at once / held in reserve". Fighter squadrons and ground units
 // keep their own descriptions (null here).
 import { db, spawnList } from '../gamedata.js';

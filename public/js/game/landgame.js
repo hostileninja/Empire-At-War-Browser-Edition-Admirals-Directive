@@ -4852,8 +4852,12 @@ export class LandGame {
     if (!this.fx || this.disposed) return;
     // On the living model only the attachments switched by the death clip belong to the collapse.
     const switched = new Set(unit.anim?.bound.filter(binding => binding.t.vis).map(binding => binding.bone));
+    // A vehicle with no death animation (Dark Times' AAT) switches nothing on, so it used to die with no sign of it: its
+    // model's own death emitters (the blast, the cook-off, the ground fire) burn on the wreck instead.
+    const bare = !replacement && !unit.anim && !switched.size;
     const belongs = proxy => {
       if (replacement) return true;
+      if (bare && /^P_(EXPLOSION|GROUND_FIRE_DEATH)/i.test(proxy.name)) return true;
       for (let bone = proxy.bone; bone && bone !== unit.inst.root; bone = bone.parent)
         if (switched.has(bone)) return true;
       return false;
@@ -5698,8 +5702,13 @@ export class LandGame {
       for (const pt of w.points)
         if (pt.taker !== -1)
           bar(pt.x, pt.y, pt.z + 60, pt.progress, (pt.taker >= 0 ? w.ally(pt.taker, me) : !w.ally(pt.side, me)) ? '#35e04a' : '#e04535');
-    for (const s of w.sites)
-      if (s.building) bar(s.x, s.y, s.z + 40, 1 - s.building.left / s.building.total, w.ally(s.building.side, me) ? '#ffd421' : '#e08a35');
+    for (const s of w.sites) {
+      if (!s.building) continue;
+      const mine = w.ally(s.building.side, me);
+      // an enemy build shows its progress only where the player sees it: the bar used to give away a turret going up in fog
+      if (!mine && (s.building.unit ? !s.building.unit.seen : w.viewFogged(s.x, s.y))) continue;
+      bar(s.x, s.y, s.z + 40, 1 - s.building.left / s.building.total, mine ? '#ffd421' : '#e08a35');
+    }
     if (this.pings && this.pings.length) {
       let n = 0;
       for (const pg of this.pings) {

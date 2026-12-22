@@ -427,10 +427,12 @@ export class GalacticBar extends CommandBar {
         c = this.comp(name),
         m = this.shell.get(name.toUpperCase());
       const state = this.tabDisabled(kind) ? 'disabled' : kind === this.tab ? 'selected' : this.tabHover === kind ? 'over' : 'normal';
+      // A mod's tab that names no Selected_Texture_Name (Dark Times' land and space tabs) keeps its normal picture while
+      // selected: with no picture the tab art was hidden, and the ground tab vanished the moment it was clicked.
       const prop =
         state === 'disabled' && c?.val('Disabled_Texture_Name')
           ? 'Disabled_Texture_Name'
-          : state === 'selected'
+          : state === 'selected' && c?.val('Selected_Texture_Name')?.trim()
           ? 'Selected_Texture_Name'
           : state === 'over' && c?.val('Mouse_Over_Texture_Name')
             ? 'Mouse_Over_Texture_Name'

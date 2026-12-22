@@ -497,6 +497,9 @@ export class LandInstances {
         inst.lazy = true;
         inst.dirty = true;
         const bones = new Set(inst.bones);
+        // A model attached to a hardpoint (a walker's top gun, a turret's head) hangs under one of these bones, and its own
+        // bones are the ones that turn the gun: frozen with the rest, the turret was aimed but never drawn turning.
+        for (const a of inst.attachedModels || []) for (const b of a.bones) bones.add(b);
         inst.root.traverse(o => {
           if (o !== inst.root && !bones.has(o)) {
             o.updateMatrix();

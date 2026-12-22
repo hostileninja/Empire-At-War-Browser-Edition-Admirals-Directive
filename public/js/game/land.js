@@ -426,8 +426,15 @@ function hardpointFacing(inst, h, mobile = false, infantry = false) {
 }
 
 // The turning head a type names with Turret_Bone_Name, for vehicles and structures alike.
+// A model can hold two bones of one name (Dark Times' turret models name the head and a stray copy under it alike). The
+// lookup by name returns the last, but the head the muzzle hangs under is the first: turn that one.
+const firstBone = (inst, name) => {
+  const key = String(name || '').trim().toUpperCase();
+  return (key && inst.bones.find(b => String(b.name).toUpperCase() === key)) || inst.bone(name);
+};
+
 function typeTurret(type, inst) {
-  const bone = inst.bone(type.str('Turret_Bone_Name'));
+  const bone = firstBone(inst, type.str('Turret_Bone_Name'));
   if (!bone) return null;
   return {
     bone,
@@ -435,7 +442,7 @@ function typeTurret(type, inst) {
     extent: (type.num('Turret_Rotate_Extent_Degrees', 360) * DEG) / 2,
     speed: type.num('Turret_Rotate_Speed', 3),
     axis: type.num('Apply_Z_Turret_Rotate_To_Axis', 2),
-    barrel: inst.bone(type.str('Barrel_Bone_Name')),
+    barrel: firstBone(inst, type.str('Barrel_Bone_Name')),
     pitch: 0,
     wantPitch: 0,
     lift: type.num('Turret_Elevate_Extent_Degrees', 30) * DEG,
@@ -4894,7 +4901,7 @@ export class LandWorld {
           }
         for (const g of u.guns || [])
           if (g.turret && !g.turret.bone && inst.bone) {
-            const b = inst.bone(g.turret.name);
+            const b = firstBone(inst, g.turret.name);
             if (b) {
               g.turret.bone = b;
               g.turret.base = b.quaternion.clone();
@@ -5800,7 +5807,7 @@ export class LandWorld {
     }
     if (!u.guns) return;
     for (const g of u.guns) {
-      const b = g.turret && inst.bone(g.turret.name);
+      const b = g.turret && firstBone(inst, g.turret.name);
       if (b) {
         g.turret.bone = b;
         g.turret.base = b.quaternion.clone();
